@@ -1,7 +1,9 @@
 ﻿import type { BranchManagementRouteOptions } from "./branchManagementRouteTypes.js";
 import { getCurrentTenantId } from "../../utils/tenantStore.js";
 
-const SQLITE_NOW_ISO = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
+function currentTimestampIso() {
+  return new Date().toISOString();
+}
 
 function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
   const {
@@ -80,6 +82,7 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
       }
 
       const code = await ensureUniqueBranchCode(payload.branchCode || `${payload.town}-${payload.county}`);
+      const createdAt = currentTimestampIso();
       const insert = await run(
         `
           INSERT INTO branches (
@@ -96,7 +99,7 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
             created_at,
             updated_at
           )
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ${SQLITE_NOW_ISO}, ${SQLITE_NOW_ISO})
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
         `,
         [
           getCurrentTenantId(),
@@ -108,6 +111,8 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
           payload.contactPhone || null,
           payload.contactEmail || null,
           payload.regionId,
+          createdAt,
+          createdAt,
         ],
       );
 
@@ -249,7 +254,8 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
         return;
       }
 
-      setClauses.push(`updated_at = ${SQLITE_NOW_ISO}`);
+      setClauses.push("updated_at = ?");
+      params.push(currentTimestampIso());
       await run(
         `
           UPDATE branches
@@ -411,7 +417,8 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
         return;
       }
 
-      setClauses.push(`updated_at = ${SQLITE_NOW_ISO}`);
+      setClauses.push("updated_at = ?");
+      params.push(currentTimestampIso());
       await run(
         `
           UPDATE branches
@@ -469,7 +476,11 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
         return;
       }
 
-      await run(`UPDATE branches SET is_active = 0, updated_at = ${SQLITE_NOW_ISO} WHERE id = ? AND tenant_id = ?`, [branchId, getCurrentTenantId()]);
+      await run("UPDATE branches SET is_active = 0, updated_at = ? WHERE id = ? AND tenant_id = ?", [
+        currentTimestampIso(),
+        branchId,
+        getCurrentTenantId(),
+      ]);
       await run("DELETE FROM area_manager_branch_assignments WHERE branch_id = ?", [branchId]);
       hierarchyService.invalidateHierarchyCaches();
 
