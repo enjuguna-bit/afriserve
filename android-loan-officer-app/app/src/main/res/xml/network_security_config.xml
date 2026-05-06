@@ -3,5 +3,7 @@
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="true">10.0.2.2</domain>
         <domain includeSubdomains="true">localhost</domain>
+        <domain includeSubdomains="true">ec2-54-166-248-24.compute-1.amazonaws.com</domain>
+        <domain includeSubdomains="false">54.166.248.24</domain>
     </domain-config>
 </network-security-config>

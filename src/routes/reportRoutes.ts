@@ -8,6 +8,7 @@ import { registerFinancialReports } from "./reports/financialReports.js";
 import { registerOfficerReports } from "./reports/officerReports.js";
 import { registerGlReports } from "./reports/glReports.js";
 import { registerPerformanceReports } from "./reports/performanceReports.js";
+import { registerMonitorReports } from "./reports/monitorReports.js";
 // Gap 8: six new report methods wired to HTTP endpoints
 import { registerAdvancedReports } from "./reports/advancedReports.js";
 import type { ReportRouteDeps, RouteRegistrar } from "../types/routeDeps.js";
@@ -704,6 +705,7 @@ function registerReportRoutes(app: RouteRegistrar, deps: ReportRouteDeps) {
   registerOfficerReports(app, context);
   registerGlReports(app, context);
   registerPerformanceReports(app, context);
+  registerMonitorReports(app, context);
   // Gap 8: register the six new report endpoints
   registerAdvancedReports(app, context);
 }

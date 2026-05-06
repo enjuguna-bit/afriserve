@@ -1,0 +1,139 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Low-cost Afriserve EC2 host for Docker Compose deployment.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: afriserve
+    AllowedPattern: "^[a-zA-Z][a-zA-Z0-9-]{2,31}$"
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: Existing EC2 key pair for SSH access.
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+  InstanceType:
+    Type: String
+    Default: t3.small
+    AllowedValues:
+      - t3.micro
+      - t3.small
+    Description: Use t3.small for new AWS Free Plan accounts if available; use t3.micro for older legacy free-tier accounts.
+  AmiSsmParameter:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  RootVolumeSize:
+    Type: Number
+    Default: 30
+    MinValue: 20
+    MaxValue: 30
+    Description: Keep at or below 30 GiB to stay within the common EBS free-tier storage allowance.
+  SshAllowedCidr:
+    Type: String
+    Default: 0.0.0.0/0
+    Description: Replace with your current public IP in CIDR form, for example 203.0.113.10/32.
+
+Resources:
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref InstanceRole
+
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: !Sub "${ProjectName} web host"
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref SshAllowedCidr
+          Description: SSH
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+          Description: HTTP for Caddy certificate issuance
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+          Description: HTTPS
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+
+  Host:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref AmiSsmParameter
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref InstanceProfile
+      KeyName: !Ref KeyName
+      SubnetId: !Ref SubnetId
+      SecurityGroupIds:
+        - !Ref SecurityGroup
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeType: gp3
+            VolumeSize: !Ref RootVolumeSize
+            Encrypted: true
+            DeleteOnTermination: false
+      Tags:
+        - Key: Name
+          Value: !Sub "${ProjectName}-host"
+        - Key: Project
+          Value: !Ref ProjectName
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          dnf update -y
+          dnf install -y docker git curl
+          systemctl enable --now docker
+          usermod -aG docker ec2-user
+          mkdir -p /opt/${ProjectName}
+          chown -R ec2-user:ec2-user /opt/${ProjectName}
+          mkdir -p /usr/local/lib/docker/cli-plugins
+          ARCH="$(uname -m)"
+          if [ "$ARCH" = "x86_64" ]; then COMPOSE_ARCH="x86_64"; else COMPOSE_ARCH="aarch64"; fi
+          curl -fsSL "https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-linux-${COMPOSE_ARCH}" -o /usr/local/lib/docker/cli-plugins/docker-compose
+          chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+          docker compose version
+          mkdir -p /etc/motd.d
+          cat >/etc/motd.d/afriserve <<'MOTD'
+          Afriserve host is ready.
+          Next steps:
+            cd /opt/afriserve
+            clone or upload the repo
+            cp infra/aws/env.aws.example .env.aws
+            edit .env.aws
+            docker compose -f infra/aws/docker-compose.aws.yml --env-file .env.aws up -d --build
+          MOTD
+
+Outputs:
+  InstanceId:
+    Value: !Ref Host
+  PublicDnsName:
+    Value: !GetAtt Host.PublicDnsName
+  PublicIp:
+    Value: !GetAtt Host.PublicIp
+  SecurityGroupId:
+    Value: !Ref SecurityGroup

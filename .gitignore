@@ -123,6 +123,7 @@ lcov.info
 
 # Azure Container Apps build contexts (large, auto-generated, may contain credentials)
 /aca-build-context-*/
+/monitor-build-context-*/
 
 # Temporary validation / presentable output dirs
 /loan_tracker_validation_presentable/
@@ -168,6 +169,7 @@ replay_*.log
 /webapp-source-live/
 /webapp-staging-live/
 /aca-build-context-*/
+/monitor-build-context-*/
 /appservice-logs-*/
 /docx_tmp/
 
@@ -193,4 +195,3 @@ replay_*.log
 !/android-loan-officer-app/*.gradle.kts
 !/android-customer-app/gradle/
 !/android-loan-officer-app/gradle/
-

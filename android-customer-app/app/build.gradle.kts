@@ -9,7 +9,7 @@ plugins {
 import java.io.File
 
 val apiBaseUrl = providers.environmentVariable("AFRISERVE_API_BASE_URL")
-  .orElse("https://aca-afriserve-dev-web-4jf5ap.greenbeach-37755cdd.southafricanorth.azurecontainerapps.io/")
+  .orElse("http://ec2-54-166-248-24.compute-1.amazonaws.com/")
   .get()
 
 val normalizedApiUrl = if (apiBaseUrl.endsWith("/")) apiBaseUrl else "$apiBaseUrl/"

@@ -9,6 +9,8 @@ coverage
 deploy*.zip
 webapp-logs*
 .env
+.env.*
+!.env.example
 .npmrc
 _verify-built
 webapp-package
@@ -36,6 +38,7 @@ android-customer-app
 *.aab
 aca-app.json
 aca-build-context*/
+monitor-build-context*/
 blueprints*.txt
 cli_help.txt
 list_out.txt

@@ -163,6 +163,24 @@ function buildImageSourceList(): string[] {
   return [...new Set(["'self'", "data:", "blob:", ...origins])];
 }
 
+function shouldSendHttpsOnlyHeaders(): boolean {
+  const explicitSetting = String(process.env.SECURE_HTTPS_HEADERS || "").trim();
+  if (explicitSetting) {
+    return parseBooleanEnv(explicitSetting, true);
+  }
+
+  const apiBaseUrl = String(process.env.API_BASE_URL || "").trim();
+  if (apiBaseUrl) {
+    try {
+      return new URL(apiBaseUrl).protocol === "https:";
+    } catch (_error) {
+      return true;
+    }
+  }
+
+  return parseBooleanEnv(process.env.HTTPS_ENFORCE_IN_PRODUCTION, true);
+}
+
 function sanitizeForLogs(value: unknown): unknown {
   const redactKeys = new Set([
     "password",
@@ -325,14 +343,16 @@ function applySecurityMiddleware(
 
     corsMiddleware(req as never, res as never, next as never);
   });
+  const sendHttpsOnlyHeaders = shouldSendHttpsOnlyHeaders();
   app.use(
     helmet({
-      // HSTS: Enforce HTTPS for 1 year, include subdomains, preload
-      hsts: {
-        maxAge: 31536000, // 1 year in seconds
-        includeSubDomains: true,
-        preload: true,
-      },
+      hsts: sendHttpsOnlyHeaders
+        ? {
+            maxAge: 31536000,
+            includeSubDomains: true,
+            preload: true,
+          }
+        : false,
       // Content Security Policy
       contentSecurityPolicy: {
         directives: {
@@ -353,6 +373,7 @@ function applySecurityMiddleware(
           frameSrc: ["'none'"],
           workerSrc: ["'self'"],
           manifestSrc: ["'self'"],
+          upgradeInsecureRequests: sendHttpsOnlyHeaders ? [] : null,
         },
       },
       // Cross-Origin policies

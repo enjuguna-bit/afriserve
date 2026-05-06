@@ -1,0 +1,22 @@
+{
+	email {$AFRISERVE_TLS_EMAIL}
+}
+
+{$AFRISERVE_HOSTNAME} {
+	encode zstd gzip
+
+	redir /monitor /monitor/ 308
+
+	handle_path /monitor/* {
+		reverse_proxy monitor:8080
+	}
+
+	handle {
+		reverse_proxy api:3000 {
+			header_up X-Forwarded-Host {host}
+			header_up X-Real-IP {remote_host}
+			header_down -Content-Security-Policy
+			header_down -Strict-Transport-Security
+		}
+	}
+}
