@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AsyncState } from '../../../components/common/AsyncState'
 import { queryPolicies } from '../../../services/queryPolicies'
-import { createBranch, deactivateBranch, getHierarchyPerformance, listBranches, listRegions, updateBranch } from '../../../services/branchService'
+import { createBranch, deactivateBranch, getHierarchyPerformance, listBranches, listRegions, reactivateBranch, updateBranch } from '../../../services/branchService'
 import { useUpdateUserProfile, useUsers } from '../hooks/useAdmin'
 import { useToastStore } from '../../../store/toastStore'
 import { formatDisplayText } from '../../../utils/displayFormatting'
@@ -91,8 +91,10 @@ export function BranchManagementPage() {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'hierarchy-performance'] })
     },
   })
-  const deactivateBranchMutation = useMutation({
-    mutationFn: (branchId: number) => deactivateBranch(branchId),
+  const branchStatusMutation = useMutation({
+    mutationFn: ({ branchId, isActive }: { branchId: number; isActive: boolean }) => (
+      isActive ? reactivateBranch(branchId) : deactivateBranch(branchId)
+    ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'branches'] })
       void queryClient.invalidateQueries({ queryKey: ['admin', 'hierarchy-performance'] })
@@ -258,6 +260,7 @@ export function BranchManagementPage() {
                   const assignedManager = managerByBranchId.get(branch.id)
                   const selectedManager = managerSelection[branch.id] ?? String(assignedManager?.id || '')
                   const isEditing = editingBranchId === branch.id
+                  const isBranchActive = Number(branch.is_active) === 1
                   return (
                     <tr key={branch.id}>
                       <td>
@@ -344,19 +347,24 @@ export function BranchManagementPage() {
                               <button type="button" onClick={() => openEdit(branch)}>Edit</button>
                               <button
                                 type="button"
-                                disabled={deactivateBranchMutation.isPending || branch.is_active !== 1}
+                                disabled={branchStatusMutation.isPending}
                                 onClick={() => {
-                                  deactivateBranchMutation.mutate(branch.id, {
+                                  const nextIsActive = !isBranchActive
+                                  branchStatusMutation.mutate({ branchId: branch.id, isActive: nextIsActive }, {
                                     onSuccess: () => {
-                                      pushToast({ type: 'success', message: `${formatDisplayText(branch.name, `Branch #${branch.id}`)} deactivated.` })
+                                      const action = nextIsActive ? 'reactivated' : 'deactivated'
+                                      pushToast({ type: 'success', message: `${formatDisplayText(branch.name, `Branch #${branch.id}`)} ${action}.` })
                                     },
                                     onError: () => {
-                                      pushToast({ type: 'error', message: `Failed to deactivate ${formatDisplayText(branch.name, `Branch #${branch.id}`)}.` })
+                                      const action = nextIsActive ? 'reactivate' : 'deactivate'
+                                      pushToast({ type: 'error', message: `Failed to ${action} ${formatDisplayText(branch.name, `Branch #${branch.id}`)}.` })
                                     },
                                   })
                                 }}
                               >
-                                Deactivate
+                                {branchStatusMutation.isPending
+                                  ? (isBranchActive ? 'Deactivating...' : 'Reactivating...')
+                                  : (isBranchActive ? 'Deactivate' : 'Reactivate')}
                               </button>
                             </>
                           )}

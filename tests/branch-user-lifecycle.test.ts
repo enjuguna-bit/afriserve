@@ -254,6 +254,7 @@ test("branch creation, tenant isolation, assignment, archival, and reactivation 
       `).all(branchId) as Array<{ action: string }>;
       assert.ok(auditRows.some((row) => row.action === "branch.created"));
       assert.ok(auditRows.some((row) => row.action === "branch.updated"));
+      assert.ok(auditRows.some((row) => row.action === "branch.activated"));
       const branchUpdateDetails = integrityDb.prepare(`
         SELECT details FROM audit_logs
         WHERE tenant_id = 'default' AND target_type = 'branch' AND target_id = ? AND action = 'branch.updated'

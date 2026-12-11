@@ -178,6 +178,7 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
         return;
       }
       const isDeactivationRequested = payload.isActive === false && Number(existing.is_active) === 1;
+      const isActivationRequested = payload.isActive === true && Number(existing.is_active) !== 1;
 
       const setClauses: string[] = [];
       const params: unknown[] = [];
@@ -313,7 +314,7 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
         }
         await writeAuditLog({
           userId: req.user.sub,
-          action: "branch.updated",
+          action: isActivationRequested ? "branch.activated" : isDeactivationRequested ? "branch.deactivated" : "branch.updated",
           targetType: "branch",
           targetId: branchId,
           details: JSON.stringify({ ...changes, previousValues: previousBranchValues(existing, changes) }),
@@ -328,7 +329,11 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
         return;
       }
       await publishHierarchyEvent({
-        eventType: "hierarchy.branch.updated",
+        eventType: isActivationRequested
+          ? "hierarchy.branch.activated"
+          : isDeactivationRequested
+            ? "hierarchy.branch.deactivated"
+            : "hierarchy.branch.updated",
         scopeLevel: "branch",
         regionId: updated.region_id,
         branchId,
@@ -337,7 +342,10 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
       });
       await invalidateReportCaches();
 
-      res.status(200).json({ message: "Branch updated", branch: updated });
+      res.status(200).json({
+        message: isActivationRequested ? "Branch reactivated" : isDeactivationRequested ? "Branch deactivated" : "Branch updated",
+        branch: updated,
+      });
     } catch (error) {
       next(error);
     }
@@ -357,6 +365,7 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
         return;
       }
       const isDeactivationRequested = payload.isActive === false && Number(existing.is_active) === 1;
+      const isActivationRequested = payload.isActive === true && Number(existing.is_active) !== 1;
 
       const setClauses: string[] = [];
       const params: unknown[] = [];
@@ -483,7 +492,7 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
         }
         await writeAuditLog({
           userId: req.user.sub,
-          action: "branch.updated",
+          action: isActivationRequested ? "branch.activated" : isDeactivationRequested ? "branch.deactivated" : "branch.updated",
           targetType: "branch",
           targetId: branchId,
           details: JSON.stringify({ ...changes, previousValues: previousBranchValues(existing, changes) }),
@@ -494,7 +503,11 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
       hierarchyService.invalidateHierarchyCaches();
       const updatedBranch = await hierarchyService.getBranchById(branchId, { requireActive: false });
       await publishHierarchyEvent({
-        eventType: "hierarchy.branch.updated",
+        eventType: isActivationRequested
+          ? "hierarchy.branch.activated"
+          : isDeactivationRequested
+            ? "hierarchy.branch.deactivated"
+            : "hierarchy.branch.updated",
         scopeLevel: "branch",
         regionId: updatedBranch?.region_id || existing.region_id,
         branchId,
@@ -503,7 +516,10 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
       });
       await invalidateReportCaches();
 
-      res.status(200).json({ message: "Branch updated", branch: updatedBranch });
+      res.status(200).json({
+        message: isActivationRequested ? "Branch reactivated" : isDeactivationRequested ? "Branch deactivated" : "Branch updated",
+        branch: updatedBranch,
+      });
     } catch (error) {
       next(error);
     }

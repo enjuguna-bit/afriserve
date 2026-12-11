@@ -37,6 +37,11 @@ export async function updateBranch(branchId: number, payload: Record<string, unk
   return data
 }
 
+export async function reactivateBranch(branchId: number) {
+  const { data } = await apiClient.patch(`/branches/${branchId}`, { isActive: true })
+  return data
+}
+
 export async function deactivateBranch(branchId: number) {
   const { data } = await apiClient.delete(`/branches/${branchId}`)
   return data
