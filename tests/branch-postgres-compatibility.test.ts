@@ -103,6 +103,7 @@ function registerBranchRoutesForTest(runCalls: SqlCall[], getCalls: SqlCall[] = 
       runCalls.push({ sql, params });
       return { lastID: 55, changes: 1 };
     },
+    executeTransaction: async <T>(callback: () => Promise<T>) => callback(),
     get: async (sql: string, params: unknown[] = []) => {
       getCalls.push({ sql, params });
       if (compactSql(sql).includes("COUNT(*) AS total FROM users")) {

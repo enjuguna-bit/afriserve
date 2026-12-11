@@ -1,10 +1,11 @@
-import type { RoleAliasMap, RoleCatalog, RoleId } from "../types/roles.js";
+import type { RoleAliasMap, RoleCatalog, RoleDefinition, RoleId } from "../types/roles.js";
 
-/** @type {RoleCatalog} */
 const roleCatalog = {
   admin: {
     label: "Administrator",
     description: "Full system access including security and user administration.",
+    scopePriority: 3,
+    branchAssignment: "prohibited",
     capabilities: [
       "users:create",
       "users:view",
@@ -24,6 +25,8 @@ const roleCatalog = {
   ceo: {
     label: "CEO",
     description: "Executive oversight for portfolio health, performance, and governance.",
+    scopePriority: 3,
+    branchAssignment: "prohibited",
     capabilities: [
       "clients:view",
       "loans:view",
@@ -34,6 +37,8 @@ const roleCatalog = {
   finance: {
     label: "Finance",
     description: "Financial operations, reconciliations, and repayment processing support.",
+    scopePriority: 3,
+    branchAssignment: "prohibited",
     capabilities: [
       "loans:view",
       "repayments:create",
@@ -44,7 +49,9 @@ const roleCatalog = {
   investor: {
     label: "Investor",
     description: "Portfolio visibility for investment oversight and performance tracking.",
-    scopeRule: "Assign one or more active branches. Assignments can be updated over time.",
+    scopePriority: 2,
+    scopeRule: "Tenant-wide portfolio visibility, optionally limited to selected active branches.",
+    branchAssignment: "optional_multiple",
     capabilities: [
       "reports:view",
     ],
@@ -52,7 +59,9 @@ const roleCatalog = {
   partner: {
     label: "Partner",
     description: "External partner visibility for monitored program performance.",
+    scopePriority: 2,
     scopeRule: "Assign one or more active branches. Assignments can be updated over time.",
+    branchAssignment: "required_multiple",
     capabilities: [
       "reports:view",
     ],
@@ -60,7 +69,9 @@ const roleCatalog = {
   operations_manager: {
     label: "Branch Manager",
     description: "Branch operations leadership for approval oversight, portfolio monitoring, and collections execution.",
+    scopePriority: 1,
     scopeRule: "Must be assigned to exactly one active branch.",
+    branchAssignment: "required_single",
     capabilities: [
       "clients:view",
       "loans:view",
@@ -73,6 +84,8 @@ const roleCatalog = {
   it: {
     label: "IT",
     description: "Technical support and operational visibility for system maintenance.",
+    scopePriority: 3,
+    branchAssignment: "prohibited",
     capabilities: [
       "users:create",
       "users:view",
@@ -91,7 +104,9 @@ const roleCatalog = {
   area_manager: {
     label: "Area Manager",
     description: "Regional oversight of assigned branches for portfolio quality and collection activity.",
+    scopePriority: 2,
     scopeRule: "Assign one region and one or more active branches in that region.",
+    branchAssignment: "required_multiple",
     capabilities: [
       "clients:view",
       "loans:view",
@@ -104,7 +119,9 @@ const roleCatalog = {
   loan_officer: {
     label: "Loan Officer",
     description: "Client onboarding, loan origination, and collections operations.",
+    scopePriority: 1,
     scopeRule: "Must be assigned to exactly one active branch.",
+    branchAssignment: "required_single",
     capabilities: [
       "clients:create",
       "clients:view",
@@ -120,7 +137,9 @@ const roleCatalog = {
   cashier: {
     label: "Cashier",
     description: "Repayment posting and collection support visibility.",
+    scopePriority: 1,
     scopeRule: "Must be assigned to exactly one active branch.",
+    branchAssignment: "required_single",
     capabilities: [
       "loans:view",
       "repayments:create",
@@ -129,7 +148,7 @@ const roleCatalog = {
       "reports:view",
     ],
   },
-};
+} satisfies RoleCatalog;
 
 const roleAliases: RoleAliasMap = {
   investor: "investor",
@@ -192,9 +211,22 @@ function getRoleCatalog(): RoleCatalog {
   return roleCatalog;
 }
 
+/**
+ * @param {unknown} role
+ * @returns {RoleDefinition["branchAssignment"]}
+ */
+function getBranchAssignmentRule(role: unknown): RoleDefinition["branchAssignment"] {
+  const normalizedRole = normalizeRoleInput(role);
+  if (typeof normalizedRole !== "string" || !Object.prototype.hasOwnProperty.call(roleCatalog, normalizedRole)) {
+    return "prohibited";
+  }
+  return roleCatalog[normalizedRole as RoleId].branchAssignment;
+}
+
 export {
   getAllowedRoles,
   isValidRole,
   getRoleCatalog,
+  getBranchAssignmentRule,
   normalizeRoleInput,
 };

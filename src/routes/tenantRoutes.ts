@@ -47,6 +47,7 @@ type TenantRouteDeps = {
   run: (sql: string, params?: unknown[]) => Promise<unknown>;
   get: (sql: string, params?: unknown[]) => Promise<Record<string, unknown> | null | undefined>;
   all: (sql: string, params?: unknown[]) => Promise<Array<Record<string, unknown>>>;
+  executeTransaction: <T>(callback: () => Promise<T>) => Promise<T>;
   authenticate: (...args: any[]) => any;
   authorize: (...roles: string[]) => any;
   writeAuditLog: (payload: {
@@ -60,7 +61,7 @@ type TenantRouteDeps = {
 };
 
 export function registerTenantRoutes(app: RouteRegistrarApp, deps: TenantRouteDeps): void {
-  const { run, get, all, authenticate, authorize, writeAuditLog } = deps;
+  const { run, get, all, executeTransaction, authenticate, authorize, writeAuditLog } = deps;
   const adminOnly = authorize("admin");
   const requirePlatformTenant = (_req: Request, res: Response, next: NextFunction) => {
     if (getCurrentTenantId() !== getDefaultTenantId()) {
@@ -176,23 +177,26 @@ export function registerTenantRoutes(app: RouteRegistrarApp, deps: TenantRouteDe
         }
 
         const nowIso = new Date().toISOString();
-        await run(
-          `INSERT INTO tenants (id, name, status, created_at, updated_at)
-           VALUES (?, ?, 'active', ?, ?)`,
-          [rawId, rawName, nowIso, nowIso],
-        );
+        let created: TenantRow | null | undefined;
+        await executeTransaction(async () => {
+          await run(
+            `INSERT INTO tenants (id, name, status, created_at, updated_at)
+             VALUES (?, ?, 'active', ?, ?)`,
+            [rawId, rawName, nowIso, nowIso],
+          );
 
-        const created = await get(
-          `SELECT id, name, status, created_at, updated_at FROM tenants WHERE id = ? LIMIT 1`,
-          [rawId],
-        ) as TenantRow;
+          created = await get(
+            `SELECT id, name, status, created_at, updated_at FROM tenants WHERE id = ? LIMIT 1`,
+            [rawId],
+          ) as TenantRow;
 
-        await writeAuditLog({
-          userId: Number(req.user?.sub || req.user?.id || 0) || null,
-          action: "tenant.created",
-          targetType: "tenant",
-          details: JSON.stringify({ tenantId: rawId, name: rawName }),
-          ipAddress: req.ip || null,
+          await writeAuditLog({
+            userId: Number(req.user?.sub || req.user?.id || 0) || null,
+            action: "tenant.created",
+            targetType: "tenant",
+            details: JSON.stringify({ tenantId: rawId, name: rawName }),
+            ipAddress: req.ip || null,
+          });
         });
 
         res.status(201).json({
@@ -282,22 +286,29 @@ export function registerTenantRoutes(app: RouteRegistrarApp, deps: TenantRouteDe
         params.push(nowIso);
         params.push(tenantId);
 
-        await run(
-          `UPDATE tenants SET ${updates.join(", ")} WHERE id = ?`,
-          params,
-        );
+        let updated: TenantRow | null | undefined;
+        await executeTransaction(async () => {
+          await run(
+            `UPDATE tenants SET ${updates.join(", ")} WHERE id = ?`,
+            params,
+          );
 
-        const updated = await get(
-          `SELECT id, name, status, created_at, updated_at FROM tenants WHERE id = ? LIMIT 1`,
-          [tenantId],
-        ) as TenantRow;
+          updated = await get(
+            `SELECT id, name, status, created_at, updated_at FROM tenants WHERE id = ? LIMIT 1`,
+            [tenantId],
+          ) as TenantRow;
 
-        await writeAuditLog({
-          userId: Number(req.user?.sub || req.user?.id || 0) || null,
-          action: "tenant.updated",
-          targetType: "tenant",
-          details: JSON.stringify({ tenantId, changes: { name: newName, status: newStatus } }),
-          ipAddress: req.ip || null,
+          await writeAuditLog({
+            userId: Number(req.user?.sub || req.user?.id || 0) || null,
+            action: "tenant.updated",
+            targetType: "tenant",
+            details: JSON.stringify({
+              tenantId,
+              previousValues: { name: existing.name, status: existing.status },
+              newValues: { name: newName ?? existing.name, status: newStatus ?? existing.status },
+            }),
+            ipAddress: req.ip || null,
+          });
         });
 
         res.status(200).json({

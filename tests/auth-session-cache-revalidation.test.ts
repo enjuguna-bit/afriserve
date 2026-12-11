@@ -28,6 +28,10 @@ test("non-privileged sessions are revalidated after the configured cache window"
     });
     assert.equal(adminLogin.status, 200);
     const adminToken = String(adminLogin.data?.token || "");
+    const branches = await api(baseUrl, "/api/branches?isActive=true&limit=200", { token: adminToken });
+    assert.equal(branches.status, 200);
+    const branchId = Number(branches.data.data[0]?.id || 0);
+    assert.ok(Number.isInteger(branchId) && branchId > 0);
 
     const createUser = await api(baseUrl, "/api/users", {
       method: "POST",
@@ -37,6 +41,7 @@ test("non-privileged sessions are revalidated after the configured cache window"
         email: `cache.revalidate.${suffix}@example.com`,
         password: "Password@123",
         role: "loan_officer",
+        branchId,
       },
     });
     assert.equal(createUser.status, 201);

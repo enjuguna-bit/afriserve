@@ -202,6 +202,7 @@ test("rbac contract matrix enforces sensitive route policies", async () => {
         email: `rbac.cashier.${suffix}@example.com`,
         password: "Password@123",
         role: "cashier",
+        branchId,
       },
     });
     assert.equal(itCreateCashier.status, 201);

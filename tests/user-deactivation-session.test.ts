@@ -7,6 +7,10 @@ test("user deactivation immediately revokes active JWT and blocks new login", as
 
   try {
     const adminToken = await loginAsAdmin(baseUrl);
+    const branches = await api(baseUrl, "/api/branches?isActive=true&limit=200", { token: adminToken });
+    assert.equal(branches.status, 200);
+    const branchId = Number(branches.data.data[0]?.id || 0);
+    assert.ok(Number.isInteger(branchId) && branchId > 0);
 
     const createUser = await api(baseUrl, "/api/users", {
       method: "POST",
@@ -16,6 +20,7 @@ test("user deactivation immediately revokes active JWT and blocks new login", as
         email: "session.revoke.target@example.com",
         password: "Password@123",
         role: "cashier",
+        branchId,
       },
     });
     assert.equal(createUser.status, 201);
@@ -77,6 +82,10 @@ test("session revocation updates security state and blocks stale access tokens",
 
   try {
     const adminToken = await loginAsAdmin(baseUrl);
+    const branches = await api(baseUrl, "/api/branches?isActive=true&limit=200", { token: adminToken });
+    assert.equal(branches.status, 200);
+    const branchId = Number(branches.data.data[0]?.id || 0);
+    assert.ok(Number.isInteger(branchId) && branchId > 0);
 
     const createUser = await api(baseUrl, "/api/users", {
       method: "POST",
@@ -86,6 +95,7 @@ test("session revocation updates security state and blocks stale access tokens",
         email: `security.state.${suffix}@example.com`,
         password: "Password@123",
         role: "cashier",
+        branchId,
       },
     });
     assert.equal(createUser.status, 201);

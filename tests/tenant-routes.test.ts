@@ -101,7 +101,18 @@ function buildDbHelpers(db: Database.Database) {
   const run = async (sql: string, params: unknown[] = []) => { db.prepare(sql).run(...(params as any[])); return {}; };
   const get = async (sql: string, params: unknown[] = []) => db.prepare(sql).get(...(params as any[])) as Record<string, unknown> | undefined;
   const all = async (sql: string, params: unknown[] = []) => db.prepare(sql).all(...(params as any[])) as Array<Record<string, unknown>>;
-  return { run, get, all };
+  const executeTransaction = async <T>(callback: () => Promise<T>): Promise<T> => {
+    db.exec("BEGIN");
+    try {
+      const result = await callback();
+      db.exec("COMMIT");
+      return result;
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  };
+  return { run, get, all, executeTransaction };
 }
 
 async function startTestServer(db: Database.Database): Promise<{ base: string; close: () => Promise<void> }> {

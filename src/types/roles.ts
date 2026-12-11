@@ -10,10 +10,14 @@ export type RoleId =
   | "loan_officer"
   | "cashier";
 
+export type BranchAssignmentRule = "prohibited" | "optional_multiple" | "required_single" | "required_multiple";
+
 export interface RoleDefinition {
   label: string;
   description: string;
+  scopePriority: number;
   scopeRule?: string;
+  branchAssignment: BranchAssignmentRule;
   capabilities: string[];
 }
 

@@ -1,6 +1,7 @@
 import type { HierarchyScope, HierarchyServiceOptions } from "../types/dataLayer.js";
 import { ForbiddenScopeError } from "../domain/errors.js";
 import { prisma, type PrismaTransactionClient } from "../db/prismaClient.js";
+import { getAllowedRoles, getBranchAssignmentRule } from "../config/roles.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
 import { resolveAssignedRoles, selectMostRestrictiveRole } from "./userRoleService.js";
 
@@ -16,9 +17,12 @@ function createHierarchyService({ get: _get, all: _all, executeTransaction: _exe
     allBranchesByTenant: new Map(),
   };
   const userScopeCache = new Map<string, { value: HierarchyScope | null; expiresAt: number }>();
-  const hqRoles = new Set(["admin", "ceo", "finance", "it"]);
-  const singleBranchRoles = new Set(["operations_manager", "loan_officer", "cashier"]);
-  const branchAssignmentRoles = new Set(["area_manager", "investor", "partner"]);
+  const roleIds = getAllowedRoles();
+  const hqRoles = new Set<string>(roleIds.filter((role) => getBranchAssignmentRule(role) === "prohibited"));
+  const singleBranchRoles = new Set<string>(roleIds.filter((role) => getBranchAssignmentRule(role) === "required_single"));
+  const branchAssignmentRoles = new Set<string>(roleIds.filter((role) =>
+    ["optional_multiple", "required_multiple"].includes(getBranchAssignmentRule(role)),
+  ));
 
   function now(): number {
     return Date.now();
@@ -498,6 +502,17 @@ function createHierarchyService({ get: _get, all: _all, executeTransaction: _exe
         .filter((id: any) => Number.isInteger(id) && id > 0);
 
       if (activeBranchIds.length === 0) {
+        if (assignedBranchIds.length === 0 && getBranchAssignmentRule(role) === "optional_multiple") {
+          const tenantScope: HierarchyScope = {
+            level: "hq",
+            role,
+            branchIds: [],
+            branchId: null,
+            regionId: null,
+          };
+          cacheScope(scopedUser.sub, roleKey, tenantScope);
+          return tenantScope;
+        }
         throw new ForbiddenScopeError(`${role} has no active branch assignments`);
       }
 

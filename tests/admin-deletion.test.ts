@@ -5,11 +5,20 @@ function uniqueSuffix() {
   return `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
 }
 
+async function getFirstActiveBranchId(baseUrl: string, token: string): Promise<number> {
+  const branches = await api(baseUrl, "/api/branches?isActive=true&limit=200", { token });
+  assert.equal(branches.status, 200);
+  const branchId = Number(branches.data.data[0]?.id || 0);
+  assert.ok(Number.isInteger(branchId) && branchId > 0);
+  return branchId;
+}
+
 test("admin delete endpoint soft-deactivates a user without removing their record", async () => {
   const { baseUrl, stop } = await startServer();
 
   try {
     const adminToken = await loginAsAdmin(baseUrl);
+    const branchId = await getFirstActiveBranchId(baseUrl, adminToken);
     const suffix = uniqueSuffix();
     const email = `delete.user.${suffix}@example.com`;
 
@@ -21,6 +30,7 @@ test("admin delete endpoint soft-deactivates a user without removing their recor
         email,
         password: "Password@123",
         role: "cashier",
+        branchId,
       },
     });
     assert.equal(createUser.status, 201);
@@ -52,6 +62,7 @@ test("admin delete endpoint soft-deactivates users even when they have audit his
 
   try {
     const adminToken = await loginAsAdmin(baseUrl);
+    const branchId = await getFirstActiveBranchId(baseUrl, adminToken);
     const suffix = uniqueSuffix();
     const email = `delete.blocked.${suffix}@example.com`;
     const password = "Password@123";
@@ -64,6 +75,7 @@ test("admin delete endpoint soft-deactivates users even when they have audit his
         email,
         password,
         role: "cashier",
+        branchId,
       },
     });
     assert.equal(createUser.status, 201);
@@ -127,7 +139,7 @@ test("admin can permanently delete a branch when no linked records exist", async
       method: "DELETE",
       token: adminToken,
     });
-    assert.equal(deleteBranch.status, 200);
+    assert.equal(deleteBranch.status, 200, JSON.stringify(deleteBranch.data));
     assert.equal(deleteBranch.data.message, "Branch deleted permanently");
 
     const fetchDeletedBranch = await api(baseUrl, `/api/branches/${branchId}`, {

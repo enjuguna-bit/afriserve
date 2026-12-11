@@ -1,4 +1,4 @@
-import { getAllowedRoles, normalizeRoleInput } from "../config/roles.js";
+import { getAllowedRoles, getRoleCatalog, normalizeRoleInput } from "../config/roles.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
 
 type DbRun = (sql: string, params?: unknown[]) => Promise<unknown>;
@@ -7,18 +7,7 @@ type DbAll = (sql: string, params?: unknown[]) => Promise<Array<Record<string, a
 
 const allowedRoleSet = new Set(getAllowedRoles().map((role) => String(role).trim().toLowerCase()).filter(Boolean));
 let ensureTablePromise: Promise<void> | null = null;
-const roleScopePriority: Record<string, number> = {
-  operations_manager: 1,
-  loan_officer: 1,
-  cashier: 1,
-  area_manager: 2,
-  investor: 2,
-  partner: 2,
-  admin: 3,
-  ceo: 3,
-  finance: 3,
-  it: 3,
-};
+const roleCatalog = getRoleCatalog();
 
 function normalizeRole(role: unknown): string | null {
   const normalized = normalizeRoleInput(role);
@@ -51,7 +40,7 @@ function getRoleScopePriority(role: unknown): number {
   if (!normalizedRole) {
     return Number.MAX_SAFE_INTEGER;
   }
-  return roleScopePriority[normalizedRole] ?? Number.MAX_SAFE_INTEGER;
+  return Number(roleCatalog[normalizedRole as keyof typeof roleCatalog]?.scopePriority) || Number.MAX_SAFE_INTEGER;
 }
 
 function selectMostRestrictiveRole(roles: unknown): string | null {

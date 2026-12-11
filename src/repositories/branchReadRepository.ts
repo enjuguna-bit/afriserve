@@ -14,6 +14,7 @@ interface ScopeCondition {
 }
 
 interface ListBranchesFilters {
+  tenantId: string;
   search?: string;
   regionId?: number;
   isActive?: number;
@@ -39,6 +40,7 @@ function createBranchReadRepository(deps: BranchReadRepositoryDeps) {
 
   async function listBranches(filters: ListBranchesFilters) {
     const where = createSqlWhereBuilder();
+    where.addEquals("b.tenant_id", filters.tenantId);
 
     if (filters.search) {
       const pattern = `%${String(filters.search).toLowerCase()}%`;

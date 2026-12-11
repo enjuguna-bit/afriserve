@@ -9,6 +9,10 @@ test("granting a custom permission revokes stale tokens and persists a domain ev
 
   try {
     const adminToken = await loginAsAdmin(baseUrl);
+    const branches = await api(baseUrl, "/api/branches?isActive=true&limit=200", { token: adminToken });
+    assert.equal(branches.status, 200);
+    const branchId = Number(branches.data.data[0]?.id || 0);
+    assert.ok(Number.isInteger(branchId) && branchId > 0);
 
     const createItUser = await api(baseUrl, "/api/users", {
       method: "POST",
@@ -30,6 +34,7 @@ test("granting a custom permission revokes stale tokens and persists a domain ev
         email: `permission.officer.${suffix}@example.com`,
         password: "Password@123",
         role: "loan_officer",
+        branchId,
       },
     });
     assert.equal(createOfficer.status, 201);

@@ -19,6 +19,14 @@ const isPostgresTestMode = String(
   process.env.TEST_DB_CLIENT || process.env.DB_CLIENT || "",
 ).toLowerCase() === "postgres";
 
+async function getFirstActiveBranchId(baseUrl: string, token: string): Promise<number> {
+  const branches = await api(baseUrl, "/api/branches?isActive=true&limit=200", { token });
+  assert.equal(branches.status, 200);
+  const branchId = Number(branches.data.data[0]?.id || 0);
+  assert.ok(Number.isInteger(branchId) && branchId > 0, "Expected an active branch for branch-scoped test users");
+  return branchId;
+}
+
 test("email normalization is enforced and login is case-insensitive", async () => {
   const { baseUrl, stop } = await startServer();
 
@@ -32,6 +40,7 @@ test("email normalization is enforced and login is case-insensitive", async () =
     });
     assert.equal(adminLogin.status, 200);
     const adminToken = adminLogin.data.token;
+    const branchId = await getFirstActiveBranchId(baseUrl, adminToken);
 
     const createUser = await api(baseUrl, "/api/users", {
       method: "POST",
@@ -41,6 +50,7 @@ test("email normalization is enforced and login is case-insensitive", async () =
         email: "Mixed.Case@Example.com",
         password: "Password@123",
         role: "cashier",
+        branchId,
       },
     });
     assert.equal(createUser.status, 201);
@@ -179,6 +189,7 @@ test("non-privileged users cannot authenticate through privileged tenant fallbac
 
   try {
     const adminToken = await loginAsAdmin(baseUrl);
+    const branchId = await getFirstActiveBranchId(baseUrl, adminToken);
     const createUser = await api(baseUrl, "/api/users", {
       method: "POST",
       token: adminToken,
@@ -187,6 +198,7 @@ test("non-privileged users cannot authenticate through privileged tenant fallbac
         email: "tenant.scoped.cashier@example.com",
         password: "Password@123",
         role: "cashier",
+        branchId,
       },
     });
     assert.equal(createUser.status, 201);
@@ -382,6 +394,7 @@ test("deactivating a user immediately invalidates existing token", async () => {
     });
     assert.equal(adminLogin.status, 200);
     const adminToken = adminLogin.data.token;
+    const branchId = await getFirstActiveBranchId(baseUrl, adminToken);
 
     const createUser = await api(baseUrl, "/api/users", {
       method: "POST",
@@ -391,6 +404,7 @@ test("deactivating a user immediately invalidates existing token", async () => {
         email: "deactivation.target@example.com",
         password: "Password@123",
         role: "cashier",
+        branchId,
       },
     });
     assert.equal(createUser.status, 201);
@@ -434,6 +448,7 @@ test("admin can reset a user's password directly and invalidate existing session
     });
     assert.equal(adminLogin.status, 200);
     const adminToken = adminLogin.data.token;
+    const branchId = await getFirstActiveBranchId(baseUrl, adminToken);
 
     const createUser = await api(baseUrl, "/api/users", {
       method: "POST",
@@ -443,6 +458,7 @@ test("admin can reset a user's password directly and invalidate existing session
         email: "password.reset.target@example.com",
         password: "Password@123",
         role: "cashier",
+        branchId,
       },
     });
     assert.equal(createUser.status, 201);
@@ -563,6 +579,7 @@ test("admin can allocate roles and force re-authentication", async () => {
     });
     assert.equal(adminLogin.status, 200);
     const adminToken = adminLogin.data.token;
+    const branchId = await getFirstActiveBranchId(baseUrl, adminToken);
 
     const createUser = await api(baseUrl, "/api/users", {
       method: "POST",
@@ -572,6 +589,7 @@ test("admin can allocate roles and force re-authentication", async () => {
         email: "roles.target@example.com",
         password: "Password@123",
         role: "cashier",
+        branchId,
       },
     });
     assert.equal(createUser.status, 201);
@@ -794,6 +812,7 @@ test("admin can update user profile and retrieve admin user summaries", async ()
     });
     assert.equal(adminLogin.status, 200);
     const adminToken = adminLogin.data.token;
+    const branchId = await getFirstActiveBranchId(baseUrl, adminToken);
 
     const createUser = await api(baseUrl, "/api/users", {
       method: "POST",
@@ -803,6 +822,7 @@ test("admin can update user profile and retrieve admin user summaries", async ()
         email: "profile.target@example.com",
         password: "Password@123",
         role: "cashier",
+        branchId,
       },
     });
     assert.equal(createUser.status, 201);
@@ -892,7 +912,9 @@ test("new role policies enforce officer origination while preserving manager app
     assert.ok(Array.isArray(branchesResult.data.data));
     assert.ok(branchesResult.data.data.length > 0, "Expected seeded branches to include at least one entry");
     const sharedBranchId = Number(branchesResult.data.data[0].id);
+    const sharedRegionId = Number(branchesResult.data.data[0].region_id);
     assert.ok(Number.isInteger(sharedBranchId) && sharedBranchId > 0);
+    assert.ok(Number.isInteger(sharedRegionId) && sharedRegionId > 0);
 
     const provisionedUsers = [
       {
@@ -900,12 +922,21 @@ test("new role policies enforce officer origination while preserving manager app
         expectedRole: "operations_manager",
         email: "branch.manager@example.com",
         branchId: sharedBranchId,
+        branchIds: undefined,
+        primaryRegionId: undefined,
       },
-      { roleInput: "FINANCE", expectedRole: "finance", email: "finance.user@example.com" },
-      { roleInput: "CEO", expectedRole: "ceo", email: "ceo.user@example.com" },
-      { roleInput: "Area Managers", expectedRole: "area_manager", email: "area.manager@example.com" },
-      { roleInput: "IT", expectedRole: "it", email: "it.user@example.com" },
-      { roleInput: "Cashier", expectedRole: "cashier", email: "cashier.user@example.com" },
+      { roleInput: "FINANCE", expectedRole: "finance", email: "finance.user@example.com", branchId: undefined, branchIds: undefined, primaryRegionId: undefined },
+      { roleInput: "CEO", expectedRole: "ceo", email: "ceo.user@example.com", branchId: undefined, branchIds: undefined, primaryRegionId: undefined },
+      {
+        roleInput: "Area Managers",
+        expectedRole: "area_manager",
+        email: "area.manager@example.com",
+        branchId: undefined,
+        branchIds: [sharedBranchId],
+        primaryRegionId: sharedRegionId,
+      },
+      { roleInput: "IT", expectedRole: "it", email: "it.user@example.com", branchId: undefined, branchIds: undefined, primaryRegionId: undefined },
+      { roleInput: "Cashier", expectedRole: "cashier", email: "cashier.user@example.com", branchId: sharedBranchId, branchIds: undefined, primaryRegionId: undefined },
     ];
 
     const roleTokens = {};
@@ -919,6 +950,8 @@ test("new role policies enforce officer origination while preserving manager app
           password: "Password@123",
           role: user.roleInput,
           ...(Number.isInteger(user.branchId) ? { branchId: user.branchId } : {}),
+          ...(Array.isArray(user.branchIds) ? { branchIds: user.branchIds } : {}),
+          ...(Number.isInteger(user.primaryRegionId) ? { primaryRegionId: user.primaryRegionId } : {}),
         },
       });
       assert.equal(createUser.status, 201);
@@ -2995,6 +3028,7 @@ test("explicit branch assignment is required for multi-branch roles while branch
         email: "branch.count.role.target@example.com",
         password: "Password@123",
         role: "cashier",
+        branchId: targetRegionBranchIds[0],
       },
     });
     assert.equal(createCashier.status, 201);
@@ -3079,7 +3113,8 @@ test("investor and partner branch assignments support create and post-create add
         role: "investor",
       },
     });
-    assert.equal(createInvestorWithoutBranches.status, 400);
+    assert.equal(createInvestorWithoutBranches.status, 201);
+    assert.deepEqual(createInvestorWithoutBranches.data.assigned_branch_ids, []);
 
     const createInvestorByBranchCount = await api(baseUrl, "/api/users", {
       method: "POST",

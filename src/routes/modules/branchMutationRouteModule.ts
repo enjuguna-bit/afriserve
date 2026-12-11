@@ -5,6 +5,23 @@ function currentTimestampIso() {
   return new Date().toISOString();
 }
 
+function previousBranchValues(existing: Record<string, any>, changes: Record<string, unknown>) {
+  const values: Record<string, unknown> = {
+    name: existing.name,
+    locationAddress: existing.location_address,
+    county: existing.county,
+    town: existing.town,
+    contactPhone: existing.contact_phone || null,
+    contactEmail: existing.contact_email || null,
+    regionId: existing.region_id,
+    code: existing.code,
+    isActive: Number(existing.is_active) === 1,
+  };
+  return Object.fromEntries(Object.keys(changes).flatMap((key) =>
+    Object.prototype.hasOwnProperty.call(values, key) ? [[key, values[key]]] : [],
+  ));
+}
+
 function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
   const {
     app,
@@ -17,6 +34,7 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
     run,
     get,
     all,
+    executeTransaction,
     writeAuditLog,
     normalizeBranchCode,
     ensureUniqueBranchCode,
@@ -83,50 +101,53 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
 
       const code = await ensureUniqueBranchCode(payload.branchCode || `${payload.town}-${payload.county}`);
       const createdAt = currentTimestampIso();
-      const insert = await run(
-        `
-          INSERT INTO branches (
-            tenant_id,
-            name,
+      let insert: { lastID?: number } = {};
+      await executeTransaction(async () => {
+        insert = await run(
+          `
+            INSERT INTO branches (
+              tenant_id,
+              name,
+              code,
+              location_address,
+              county,
+              town,
+              contact_phone,
+              contact_email,
+              region_id,
+              is_active,
+              created_at,
+              updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+          `,
+          [
+            getCurrentTenantId(),
+            payload.name,
             code,
-            location_address,
-            county,
-            town,
-            contact_phone,
-            contact_email,
-            region_id,
-            is_active,
-            created_at,
-            updated_at
-          )
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-        `,
-        [
-          getCurrentTenantId(),
-          payload.name,
-          code,
-          payload.locationAddress,
-          payload.county,
-          payload.town,
-          payload.contactPhone || null,
-          payload.contactEmail || null,
-          payload.regionId,
-          createdAt,
-          createdAt,
-        ],
-      );
+            payload.locationAddress,
+            payload.county,
+            payload.town,
+            payload.contactPhone || null,
+            payload.contactEmail || null,
+            payload.regionId,
+            createdAt,
+            createdAt,
+          ],
+        );
+        await writeAuditLog({
+          userId: req.user.sub,
+          action: "branch.created",
+          targetType: "branch",
+          targetId: insert.lastID,
+          details: JSON.stringify({ code, regionId: payload.regionId, name: payload.name }),
+          ipAddress: req.ip,
+        });
+      });
 
       hierarchyService.invalidateHierarchyCaches();
       const createdBranch = await hierarchyService.getBranchById(Number(insert.lastID), { requireActive: false });
 
-      await writeAuditLog({
-        userId: req.user.sub,
-        action: "branch.created",
-        targetType: "branch",
-        targetId: insert.lastID,
-        details: JSON.stringify({ code, regionId: payload.regionId, name: payload.name }),
-        ipAddress: req.ip,
-      });
       await publishHierarchyEvent({
         eventType: "hierarchy.branch.created",
         scopeLevel: "branch",
@@ -157,16 +178,9 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
         return;
       }
       const isDeactivationRequested = payload.isActive === false && Number(existing.is_active) === 1;
-      if (isDeactivationRequested) {
-        const activeUsers = await get("SELECT COUNT(*) AS total FROM users WHERE branch_id = ? AND is_active = 1", [branchId]);
-        if (Number(activeUsers?.total || 0) > 0) {
-          res.status(409).json({ message: "Cannot deactivate branch while active users are assigned" });
-          return;
-        }
-      }
 
-      const setClauses = [];
-      const params = [];
+      const setClauses: string[] = [];
+      const params: unknown[] = [];
       const changes: Record<string, unknown> = {};
 
       if (typeof payload.name === "string" && payload.name !== existing.name) {
@@ -238,7 +252,7 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
           return;
         }
         if (normalizedCode !== existing.code) {
-          const duplicate = await get("SELECT id FROM branches WHERE code = ? AND id != ? AND tenant_id = ?", [normalizedCode, branchId, getCurrentTenantId()]);
+          const duplicate = await get("SELECT id FROM branches WHERE code = ? AND id != ?", [normalizedCode, branchId]);
           if (duplicate) {
             res.status(409).json({ message: "Branch code already exists" });
             return;
@@ -256,25 +270,56 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
 
       setClauses.push("updated_at = ?");
       params.push(currentTimestampIso());
-      await run(
-        `
-          UPDATE branches
-          SET ${setClauses.join(", ")}
-          WHERE id = ?
-        `,
-        [...params, branchId],
-      );
-      if (isDeactivationRequested) {
-        const assignmentCount = await get(
-          "SELECT COUNT(*) AS total FROM area_manager_branch_assignments WHERE branch_id = ?",
-          [branchId],
-        );
-        const removedAssignments = Number(assignmentCount?.total || 0);
-        if (removedAssignments > 0) {
-          await run("DELETE FROM area_manager_branch_assignments WHERE branch_id = ?", [branchId]);
-          changes.removedBranchAssignments = removedAssignments;
+      await executeTransaction(async () => {
+        if (isDeactivationRequested) {
+          const lock = await run(
+            "UPDATE branches SET updated_at = updated_at WHERE id = ? AND tenant_id = ? AND is_active = 1",
+            [branchId, getCurrentTenantId()],
+          );
+          if (Number(lock.changes || 0) !== 1) {
+            const error = new Error("Branch status changed; reload it and retry");
+            (error as Error & { status?: number }).status = 409;
+            throw error;
+          }
+          const activeUsers = await get(
+            "SELECT COUNT(*) AS total FROM users WHERE branch_id = ? AND tenant_id = ? AND is_active = 1",
+            [branchId, getCurrentTenantId()],
+          );
+          if (Number(activeUsers?.total || 0) > 0) {
+            const error = new Error("Cannot deactivate branch while active users are assigned");
+            (error as Error & { status?: number }).status = 409;
+            throw error;
+          }
         }
-      }
+
+        await run(
+          `
+            UPDATE branches
+            SET ${setClauses.join(", ")}
+            WHERE id = ? AND tenant_id = ?
+          `,
+          [...params, branchId, getCurrentTenantId()],
+        );
+        if (isDeactivationRequested) {
+          const assignmentCount = await get(
+            "SELECT COUNT(*) AS total FROM area_manager_branch_assignments WHERE branch_id = ?",
+            [branchId],
+          );
+          const removedAssignments = Number(assignmentCount?.total || 0);
+          if (removedAssignments > 0) {
+            await run("DELETE FROM area_manager_branch_assignments WHERE branch_id = ?", [branchId]);
+            changes.removedBranchAssignments = removedAssignments;
+          }
+        }
+        await writeAuditLog({
+          userId: req.user.sub,
+          action: "branch.updated",
+          targetType: "branch",
+          targetId: branchId,
+          details: JSON.stringify({ ...changes, previousValues: previousBranchValues(existing, changes) }),
+          ipAddress: req.ip,
+        });
+      });
 
       hierarchyService.invalidateHierarchyCaches();
       const updated = await hierarchyService.getBranchById(branchId, { requireActive: false });
@@ -282,14 +327,6 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
         res.status(500).json({ message: "Branch update could not be verified" });
         return;
       }
-      await writeAuditLog({
-        userId: req.user.sub,
-        action: "branch.updated",
-        targetType: "branch",
-        targetId: branchId,
-        details: JSON.stringify(changes),
-        ipAddress: req.ip,
-      });
       await publishHierarchyEvent({
         eventType: "hierarchy.branch.updated",
         scopeLevel: "branch",
@@ -320,16 +357,9 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
         return;
       }
       const isDeactivationRequested = payload.isActive === false && Number(existing.is_active) === 1;
-      if (isDeactivationRequested) {
-        const activeUsers = await get("SELECT COUNT(*) AS total FROM users WHERE branch_id = ? AND is_active = 1", [branchId]);
-        if (Number(activeUsers?.total || 0) > 0) {
-          res.status(409).json({ message: "Cannot deactivate branch while active users are assigned" });
-          return;
-        }
-      }
 
-      const setClauses = [];
-      const params = [];
+      const setClauses: string[] = [];
+      const params: unknown[] = [];
       const changes: Record<string, unknown> = {};
 
       if (typeof payload.name === "string" && payload.name !== existing.name) {
@@ -401,7 +431,7 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
           return;
         }
         if (normalizedCode !== existing.code) {
-          const duplicate = await get("SELECT id FROM branches WHERE code = ? AND id != ? AND tenant_id = ?", [normalizedCode, branchId, getCurrentTenantId()]);
+          const duplicate = await get("SELECT id FROM branches WHERE code = ? AND id != ?", [normalizedCode, branchId]);
           if (duplicate) {
             res.status(409).json({ message: "Branch code already exists" });
             return;
@@ -419,26 +449,50 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
 
       setClauses.push("updated_at = ?");
       params.push(currentTimestampIso());
-      await run(
-        `
-          UPDATE branches
-          SET ${setClauses.join(", ")}
-          WHERE id = ?
-        `,
-        [...params, branchId],
-      );
+      await executeTransaction(async () => {
+        if (isDeactivationRequested) {
+          const lock = await run(
+            "UPDATE branches SET updated_at = updated_at WHERE id = ? AND tenant_id = ? AND is_active = 1",
+            [branchId, getCurrentTenantId()],
+          );
+          if (Number(lock.changes || 0) !== 1) {
+            const error = new Error("Branch status changed; reload it and retry");
+            (error as Error & { status?: number }).status = 409;
+            throw error;
+          }
+          const activeUsers = await get(
+            "SELECT COUNT(*) AS total FROM users WHERE branch_id = ? AND tenant_id = ? AND is_active = 1",
+            [branchId, getCurrentTenantId()],
+          );
+          if (Number(activeUsers?.total || 0) > 0) {
+            const error = new Error("Cannot deactivate branch while active users are assigned");
+            (error as Error & { status?: number }).status = 409;
+            throw error;
+          }
+        }
+        await run(
+          `
+            UPDATE branches
+            SET ${setClauses.join(", ")}
+            WHERE id = ? AND tenant_id = ?
+          `,
+          [...params, branchId, getCurrentTenantId()],
+        );
+        if (isDeactivationRequested) {
+          await run("DELETE FROM area_manager_branch_assignments WHERE branch_id = ?", [branchId]);
+        }
+        await writeAuditLog({
+          userId: req.user.sub,
+          action: "branch.updated",
+          targetType: "branch",
+          targetId: branchId,
+          details: JSON.stringify({ ...changes, previousValues: previousBranchValues(existing, changes) }),
+          ipAddress: req.ip,
+        });
+      });
 
       hierarchyService.invalidateHierarchyCaches();
       const updatedBranch = await hierarchyService.getBranchById(branchId, { requireActive: false });
-
-      await writeAuditLog({
-        userId: req.user.sub,
-        action: "branch.updated",
-        targetType: "branch",
-        targetId: branchId,
-        details: JSON.stringify(changes),
-        ipAddress: req.ip,
-      });
       await publishHierarchyEvent({
         eventType: "hierarchy.branch.updated",
         scopeLevel: "branch",
@@ -467,31 +521,41 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
         res.status(404).json({ message: "Branch not found" });
         return;
       }
-      const activeUsers = await get(
-        "SELECT COUNT(*) AS total FROM users WHERE branch_id = ? AND is_active = 1",
-        [branchId],
-      );
-      if (Number(activeUsers?.total || 0) > 0) {
-        res.status(409).json({ message: "Cannot deactivate branch while active users are assigned" });
-        return;
-      }
-
-      await run("UPDATE branches SET is_active = 0, updated_at = ? WHERE id = ? AND tenant_id = ?", [
-        currentTimestampIso(),
-        branchId,
-        getCurrentTenantId(),
-      ]);
-      await run("DELETE FROM area_manager_branch_assignments WHERE branch_id = ?", [branchId]);
-      hierarchyService.invalidateHierarchyCaches();
-
-      await writeAuditLog({
-        userId: req.user.sub,
-        action: "branch.deactivated",
-        targetType: "branch",
-        targetId: branchId,
-        details: JSON.stringify({ code: branch.code, name: branch.name }),
-        ipAddress: req.ip,
+      await executeTransaction(async () => {
+        const lock = await run(
+          "UPDATE branches SET updated_at = updated_at WHERE id = ? AND tenant_id = ? AND is_active = 1",
+          [branchId, getCurrentTenantId()],
+        );
+        if (Number(lock.changes || 0) !== 1) {
+          const error = new Error("Branch status changed; reload it and retry");
+          (error as Error & { status?: number }).status = 409;
+          throw error;
+        }
+        const activeUsers = await get(
+          "SELECT COUNT(*) AS total FROM users WHERE branch_id = ? AND tenant_id = ? AND is_active = 1",
+          [branchId, getCurrentTenantId()],
+        );
+        if (Number(activeUsers?.total || 0) > 0) {
+          const error = new Error("Cannot deactivate branch while active users are assigned");
+          (error as Error & { status?: number }).status = 409;
+          throw error;
+        }
+        await run("UPDATE branches SET is_active = 0, updated_at = ? WHERE id = ? AND tenant_id = ?", [
+          currentTimestampIso(),
+          branchId,
+          getCurrentTenantId(),
+        ]);
+        await run("DELETE FROM area_manager_branch_assignments WHERE branch_id = ?", [branchId]);
+        await writeAuditLog({
+          userId: req.user.sub,
+          action: "branch.deactivated",
+          targetType: "branch",
+          targetId: branchId,
+          details: JSON.stringify({ code: branch.code, name: branch.name }),
+          ipAddress: req.ip,
+        });
       });
+      hierarchyService.invalidateHierarchyCaches();
       await publishHierarchyEvent({
         eventType: "hierarchy.branch.deactivated",
         scopeLevel: "branch",
@@ -531,23 +595,40 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
         return;
       }
 
-      await run("UPDATE hierarchy_events SET branch_id = NULL WHERE branch_id = ?", [branchId]);
-      await run("DELETE FROM branches WHERE id = ? AND tenant_id = ?", [branchId, getCurrentTenantId()]);
-      hierarchyService.invalidateHierarchyCaches();
-
-      await writeAuditLog({
-        userId: req.user.sub,
-        action: "branch.deleted",
-        targetType: "branch",
-        targetId: branchId,
-        details: JSON.stringify({
-          name: branch.name,
-          code: branch.code,
-          regionId: branch.region_id,
-          permanent: true,
-        }),
-        ipAddress: req.ip,
+      await executeTransaction(async () => {
+        const lock = await run(
+          "UPDATE branches SET updated_at = updated_at WHERE id = ? AND tenant_id = ?",
+          [branchId, getCurrentTenantId()],
+        );
+        if (Number(lock.changes || 0) !== 1) {
+          const error = new Error("Branch was not found in this tenant");
+          (error as Error & { status?: number }).status = 404;
+          throw error;
+        }
+        const currentDependencies = await getBranchDeletionDependencies(branchId);
+        if (hasDeletionDependencies(currentDependencies)) {
+          const error = new Error("Cannot permanently delete branch with linked records. Reassign or remove linked records first.");
+          (error as Error & { status?: number; dependencies?: Record<string, number> }).status = 409;
+          (error as Error & { dependencies?: Record<string, number> }).dependencies = currentDependencies;
+          throw error;
+        }
+        await run("UPDATE hierarchy_events SET branch_id = NULL WHERE branch_id = ?", [branchId]);
+        await run("DELETE FROM branches WHERE id = ? AND tenant_id = ?", [branchId, getCurrentTenantId()]);
+        await writeAuditLog({
+          userId: req.user.sub,
+          action: "branch.deleted",
+          targetType: "branch",
+          targetId: branchId,
+          details: JSON.stringify({
+            name: branch.name,
+            code: branch.code,
+            regionId: branch.region_id,
+            permanent: true,
+          }),
+          ipAddress: req.ip,
+        });
       });
+      hierarchyService.invalidateHierarchyCaches();
       await publishHierarchyEvent({
         eventType: "hierarchy.branch.deleted",
         scopeLevel: "region",

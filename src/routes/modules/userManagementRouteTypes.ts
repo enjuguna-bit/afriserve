@@ -58,6 +58,7 @@ type UserManagementRouteOptions = {
   get: (sql: string, params?: unknown[]) => Promise<Record<string, any> | null | undefined>;
   all: (sql: string, params?: unknown[]) => Promise<Array<Record<string, any>>>;
   run: (sql: string, params?: unknown[]) => Promise<{ lastID?: number; changes?: number; [key: string]: unknown }>;
+  executeTransaction: (callback: (tx: any) => any) => Promise<any>;
   writeAuditLog: (payload: Record<string, any>) => Promise<void> | void;
 };
 

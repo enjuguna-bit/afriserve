@@ -1,4 +1,4 @@
-﻿import type { RouteRegistrar, UserRouteDeps } from "../../types/routeDeps.js";
+import type { RouteRegistrar, UserRouteDeps } from "../../types/routeDeps.js";
 import { getCurrentTenantId } from "../../utils/tenantStore.js";
 import { registerUserManagementRoutes } from "../modules/userManagementRouteModule.js";
 import { getUserRolesForUser, resolveAssignedRoles, sameRoleList } from "../../services/userRoleService.js";
@@ -9,7 +9,7 @@ import { getUserRolesForUser, resolveAssignedRoles, sameRoleList } from "../../s
  */
 function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
   const {
-    run, get, all, authenticate, authorize, writeAuditLog, issuePasswordResetToken,
+    run, get, all, executeTransaction, authenticate, authorize, writeAuditLog, issuePasswordResetToken,
     normalizeEmail, createHttpError, parseId, createUserSchema, updateUserProfileSchema, allocateUserRoleSchema,
     adminResetPasswordSchema,
     getAllowedRoles, getRoleCatalog, normalizeRoleInput, hierarchyService, hierarchyEventService, bcrypt,
@@ -21,10 +21,29 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
   const allowedRoles = getAllowedRoles();
   const roleCatalog = getRoleCatalog();
   const roleListLabel = allowedRoles.join(", ");
-  const branchAssignmentRoles = new Set(["area_manager", "investor", "partner"]);
 
   function supportsBranchAssignments(role: unknown): boolean {
-    return branchAssignmentRoles.has(String(normalizeRoleInput(role) || "").trim().toLowerCase());
+    const normalizedRole = String(normalizeRoleInput(role) || "").trim().toLowerCase();
+    return roleCatalog[normalizedRole]?.branchAssignment !== "prohibited";
+  }
+
+  async function getAssignableBranches(branchIds: number[], role: string) {
+    const branches = await hierarchyService.getBranchesByIds(branchIds, { requireActive: false });
+    const byId = new Map(branches.map((branch: Record<string, any>) => [Number(branch.id), branch]));
+    const issues = branchIds.flatMap((branchId) => {
+      const branch = byId.get(branchId);
+      if (!branch) {
+        return [`Branch #${branchId} is unavailable in this tenant or does not exist`];
+      }
+      if (Number(branch.is_active) !== 1) {
+        return [`${String(branch.name || `Branch #${branchId}`)} (#${branchId}) is inactive`];
+      }
+      return [];
+    });
+    if (issues.length > 0) {
+      throw createHttpError(400, `Cannot assign branches to ${role}: ${issues.join("; ")}.`);
+    }
+    return branches;
   }
 
   function hasOwn(payload: Record<string, unknown> | null | undefined, key: string) {
@@ -114,16 +133,26 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
     const branchCount = branchCountInput == null ? null : parseId(branchCountInput);
     let primaryRegionId = primaryRegionIdInput == null ? null : parseId(primaryRegionIdInput);
     let selectedBranch: Record<string, any> | null | undefined = null;
+    const assignmentRule = roleCatalog[String(normalizeRoleInput(role) || "").trim().toLowerCase()]?.branchAssignment || "prohibited";
+    if (assignmentRule === "prohibited" && (branchIdInput != null || branchIds.length > 0)) {
+      throw createHttpError(400, `The ${String(normalizedRole)} role does not support branch assignments`);
+    }
+    if (branchIdInput != null && !branchId) {
+      throw createHttpError(400, "branchId must be a positive branch ID");
+    }
     if (branchId) {
-      selectedBranch = await hierarchyService.getBranchById(branchId, { requireActive: true });
-      if (!selectedBranch) throw createHttpError(400, "Assigned branch was not found or is inactive");
+      selectedBranch = await hierarchyService.getBranchById(branchId, { requireActive: false });
+      if (!selectedBranch) throw createHttpError(400, `Branch #${branchId} is unavailable in this tenant or does not exist`);
+      if (Number(selectedBranch.is_active) !== 1) {
+        throw createHttpError(400, `${String(selectedBranch.name || `Branch #${branchId}`)} (#${branchId}) is inactive`);
+      }
     }
     if (primaryRegionId) {
       const region = await hierarchyService.getRegionById(primaryRegionId);
       if (!region || Number(region.is_active) !== 1) throw createHttpError(400, "Assigned region was not found or is inactive");
     }
 
-    if (normalizedRole === "operations_manager" || normalizedRole === "loan_officer" || normalizedRole === "cashier") {
+    if (assignmentRule === "required_single") {
       if (branchCount) {
         throw createHttpError(400, "branchCount is only supported for area_manager, investor, and partner roles");
       }
@@ -134,20 +163,11 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
       let resolvedBranchId = branchId;
       if (!resolvedBranchId && branchIds.length === 1) {
         resolvedBranchId = branchIds[0] ?? null;
-        resolvedBranch = await hierarchyService.getBranchById(resolvedBranchId!, { requireActive: true });
+        const branches = await getAssignableBranches([resolvedBranchId!], String(normalizedRole));
+        resolvedBranch = branches[0];
       }
       if (!resolvedBranchId) {
-        const candidateBranches = await hierarchyService.getBranches({
-          includeInactive: false,
-          regionId: primaryRegionId || null,
-        });
-        if (candidateBranches.length === 0) {
-          throw createHttpError(400, primaryRegionId
-            ? "No active branches are available in the selected region"
-            : "No active branches are available for assignment");
-        }
-        resolvedBranch = candidateBranches[0]!;
-        resolvedBranchId = Number(resolvedBranch.id);
+        throw createHttpError(400, `Select one active branch for the ${String(normalizedRole)} role`);
       }
       if (!resolvedBranch || !resolvedBranchId) {
         throw createHttpError(400, "Assigned branch was not found or is inactive");
@@ -166,7 +186,7 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
       if (branchId && branchIds.length > 0 && !branchIds.includes(branchId)) {
         throw createHttpError(400, "branchId must be included in branchIds for area_manager role");
       }
-      let resolvedBranchIds = branchIds.length > 0 ? [...branchIds] : (branchId ? [branchId] : []);
+      const resolvedBranchIds = branchIds.length > 0 ? [...branchIds] : (branchId ? [branchId] : []);
       if (branchCount) {
         if (resolvedBranchIds.length > 0 && resolvedBranchIds.length !== branchCount) {
           throw createHttpError(400, "branchCount must match the number of provided branchIds");
@@ -176,19 +196,9 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
         }
       }
       if (resolvedBranchIds.length === 0) {
-        const candidateBranches = await hierarchyService.getBranches({
-          includeInactive: false,
-          regionId: primaryRegionId || null,
-        });
-        if (candidateBranches.length === 0) {
-          throw createHttpError(400, primaryRegionId
-            ? "No active branches are available in the selected region"
-            : "No active branches are available for assignment");
-        }
-        resolvedBranchIds = [Number(candidateBranches[0]!.id)];
+        throw createHttpError(400, "Select an area with at least one active branch for the area_manager role");
       }
-      const branches = await hierarchyService.getBranchesByIds(resolvedBranchIds, { requireActive: true });
-      if (branches.length !== resolvedBranchIds.length) throw createHttpError(400, "One or more assigned branches are invalid or inactive");
+      const branches = await getAssignableBranches(resolvedBranchIds, "area_manager");
       const regionIds = [...new Set(branches.map((branch: Record<string, any>) => Number(branch.region_id)).filter(Boolean))];
       if (regionIds.length !== 1) throw createHttpError(400, "Area Manager branches must belong to one region");
       if (branchCount && resolvedBranchIds.length !== branchCount) {
@@ -198,7 +208,7 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
       return { branchId: null, primaryRegionId: regionIds[0] ?? null, areaBranchIds: resolvedBranchIds };
     }
 
-    if (normalizedRole === "investor" || normalizedRole === "partner") {
+    if (assignmentRule === "optional_multiple" || assignmentRule === "required_multiple") {
       if (branchId && branchIds.length > 0 && !branchIds.includes(branchId)) {
         throw createHttpError(400, `branchId must be included in branchIds for ${normalizedRole} role`);
       }
@@ -211,14 +221,12 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
           throw createHttpError(400, `Explicit branchIds are required when branchCount is provided for ${normalizedRole} role`);
         }
       }
-      if (resolvedBranchIds.length === 0) {
-        throw createHttpError(
-          400,
-          `${normalizedRole === "investor" ? "Investors" : "Partners"} must be assigned using branchIds or branchId`,
-        );
+      if (resolvedBranchIds.length === 0 && assignmentRule === "required_multiple") {
+        throw createHttpError(400, `Select at least one active branch for the ${String(normalizedRole)} role`);
       }
-      const branches = await hierarchyService.getBranchesByIds(resolvedBranchIds, { requireActive: true });
-      if (branches.length !== resolvedBranchIds.length) throw createHttpError(400, "One or more assigned branches are invalid or inactive");
+      const branches = resolvedBranchIds.length > 0
+        ? await getAssignableBranches(resolvedBranchIds, String(normalizedRole))
+        : [];
       if (primaryRegionId) {
         const hasRegionMatch = branches.some((branch: Record<string, any>) => Number(branch.region_id) === primaryRegionId);
         if (!hasRegionMatch) throw createHttpError(400, "Assigned region must match at least one assigned branch");
@@ -232,7 +240,7 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
     if (branchCount) {
       throw createHttpError(400, "branchCount is only supported for area_manager, investor, and partner roles");
     }
-    if (branchIds.length > 0) throw createHttpError(400, "branchIds are only supported for area_manager, investor, and partner roles");
+    if (branchIds.length > 0) throw createHttpError(400, `Branch assignments are not supported for the ${String(normalizedRole)} role`);
     if (branchId && primaryRegionId && selectedBranch && Number(selectedBranch.region_id) !== primaryRegionId) {
       throw createHttpError(400, "Assigned branch does not belong to the selected region");
     }
@@ -395,6 +403,7 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
     get,
     all,
     run,
+    executeTransaction,
     writeAuditLog,
   });
 }

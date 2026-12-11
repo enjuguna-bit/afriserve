@@ -156,6 +156,7 @@ export interface BranchRouteDeps {
   run: (sql: string, params?: unknown[]) => Promise<DatabaseRunResult>;
   get: (sql: string, params?: unknown[]) => Promise<Record<string, any> | null | undefined>;
   all: (sql: string, params?: unknown[]) => Promise<Array<Record<string, any>>>;
+  executeTransaction: (callback: (tx: TransactionContext) => any) => Promise<any>;
   parseId: (value: unknown) => number | null;
   authenticate: (...args: any[]) => any;
   authorize: (...roles: string[]) => (...args: any[]) => any;
@@ -172,6 +173,7 @@ export interface UserRouteDeps {
   run: (sql: string, params?: unknown[]) => Promise<DatabaseRunResult>;
   get: (sql: string, params?: unknown[]) => Promise<Record<string, any> | null | undefined>;
   all: (sql: string, params?: unknown[]) => Promise<Array<Record<string, any>>>;
+  executeTransaction: (callback: (tx: TransactionContext) => any) => Promise<any>;
   authenticate: (...args: any[]) => any;
   authorize: (...roles: string[]) => (...args: any[]) => any;
   writeAuditLog: (payload: Record<string, any>) => Promise<void> | void;

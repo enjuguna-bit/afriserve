@@ -6,6 +6,7 @@ import { getPermissionCatalog, getRolePermissionMatrix, SUPPORTED_PERMISSION_COD
 import { invalidateCachedAuthSessionUser } from "../../services/authSessionCache.js";
 import { applyRbacPolicy } from "../../middleware/rbacPolicy.js";
 import { replaceUserRoles, resolveAssignedRoles, resolvePrimaryRole } from "../../services/userRoleService.js";
+import { getBranchAssignmentRule } from "../../config/roles.js";
 
 function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
   const {
@@ -35,11 +36,11 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
     get,
     all,
     run,
+    executeTransaction,
     writeAuditLog,
   } = options;
   const manageUsersPermission = requirePermission("user.manage");
   const manageUserPermissionsPolicy = applyRbacPolicy("users.permission.manage", authorize);
-  const branchAssignmentRoles = new Set(["area_manager", "investor", "partner"]);
 
   async function publishUserDomainEvent(
     eventType: string,
@@ -60,7 +61,45 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
   }
 
   function supportsBranchAssignments(role: unknown): boolean {
-    return branchAssignmentRoles.has(String(role || "").trim().toLowerCase());
+    const assignmentRule = getBranchAssignmentRule(role);
+    return assignmentRule === "optional_multiple" || assignmentRule === "required_multiple";
+  }
+
+  async function lockActiveBranchAssignments(branchIds: number[]) {
+    for (const branchId of [...new Set(branchIds.filter((id) => Number.isInteger(id) && id > 0))]) {
+      const lock = await run(
+        "UPDATE branches SET updated_at = updated_at WHERE id = ? AND tenant_id = ? AND is_active = 1",
+        [branchId, getCurrentTenantId()],
+      );
+      if (Number(lock.changes || 0) !== 1) {
+        const error = new Error(`Branch #${branchId} is no longer active in this tenant`);
+        (error as Error & { status?: number }).status = 409;
+        throw error;
+      }
+    }
+  }
+
+  async function replaceBranchAssignmentLinks(userId: number, branchIds: number[]) {
+    await run("DELETE FROM area_manager_branch_assignments WHERE user_id = ?", [userId]);
+    for (const branchId of branchIds) {
+      const inserted = await run(
+        `
+          INSERT INTO area_manager_branch_assignments (user_id, branch_id, created_at)
+          SELECT ?, ?, ?
+          WHERE EXISTS (
+            SELECT 1 FROM users u
+            INNER JOIN branches b ON b.id = ? AND b.tenant_id = u.tenant_id
+            WHERE u.id = ? AND u.tenant_id = ? AND b.is_active = 1
+          )
+        `,
+        [userId, branchId, new Date().toISOString(), branchId, userId, getCurrentTenantId()],
+      );
+      if (Number(inserted.changes || 0) !== 1) {
+        const error = new Error(`Branch #${branchId} is no longer active in this tenant`);
+        (error as Error & { status?: number }).status = 409;
+        throw error;
+      }
+    }
   }
 
   function resolveAssignmentScopeLevel(role: unknown, branchId: unknown, assignedBranchIds: unknown[] = []): "hq" | "region" | "branch" {
@@ -83,6 +122,18 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
     }
     const fallbackBranchId = Array.isArray(assignedBranchIds) ? Number(assignedBranchIds[0]) : NaN;
     return Number.isInteger(fallbackBranchId) && fallbackBranchId > 0 ? fallbackBranchId : null;
+  }
+
+  function previousUserValues(user: Record<string, any>, changedFields: Record<string, unknown>) {
+    const values: Record<string, unknown> = {
+      fullName: user.full_name,
+      email: user.email,
+      isActive: Number(user.is_active) === 1,
+      branchId: user.branch_id || null,
+      primaryRegionId: user.primary_region_id || null,
+      assignedBranchIds: user.assigned_branch_ids || [],
+    };
+    return Object.fromEntries(Object.keys(changedFields).map((key) => [key, values[key]]));
   }
 
   function parsePermissionId(input: unknown): string | null {
@@ -117,48 +168,83 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
       const existingUser = await get("SELECT id FROM users WHERE LOWER(email) = ? AND tenant_id = ?", [normalizedEmail, getCurrentTenantId()]);
       if (existingUser) { res.status(409).json({ message: "A user with this email already exists" }); return; }
 
-      const assignments = await resolveRoleAssignments({
-        role: primaryRole,
-        branchIdInput: payload.branchId,
-        branchIdsInput: payload.branchIds,
-        branchCountInput: payload.branchCount,
-        primaryRegionIdInput: payload.primaryRegionId,
-      });
-      const passwordHash = await bcrypt.hash(payload.password, bcryptRounds);
-      const insert = await run(
-        `
-          INSERT INTO users (tenant_id, full_name, email, password_hash, role, branch_id, primary_region_id, created_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
-        `,
-        [getCurrentTenantId(), payload.fullName, normalizedEmail, passwordHash, primaryRole, assignments.branchId, assignments.primaryRegionId],
-      );
-      const assignedRoles = await replaceUserRoles({
-        run,
-        userId: Number(insert.lastID),
-        roles: requestedRoles,
-        primaryRole,
-      });
-      if (supportsBranchAssignments(primaryRole)) {
-        await hierarchyService.replaceAreaManagerAssignments(Number(insert.lastID), assignments.areaBranchIds);
-      }
-      hierarchyService.invalidateHierarchyCaches({ userId: Number(insert.lastID) });
-
-      await writeAuditLog({
-        userId: req.user.sub,
-        action: "user.created",
-        targetType: "user",
-        targetId: insert.lastID,
-        details: JSON.stringify({
-          email: payload.email,
+      let assignments: Awaited<ReturnType<typeof resolveRoleAssignments>>;
+      try {
+        assignments = await resolveRoleAssignments({
           role: primaryRole,
-          roles: assignedRoles,
-          branchId: assignments.branchId,
-          primaryRegionId: assignments.primaryRegionId,
-          branchIds: assignments.areaBranchIds,
-          branchCount: payload.branchCount || null,
-        }),
-        ipAddress: req.ip,
+          branchIdInput: payload.branchId,
+          branchIdsInput: payload.branchIds,
+          branchCountInput: payload.branchCount,
+          primaryRegionIdInput: payload.primaryRegionId,
+        });
+      } catch (error) {
+        try {
+          const requestedBranchIds = [
+            ...(Number.isInteger(Number(payload.branchId)) && Number(payload.branchId) > 0 ? [Number(payload.branchId)] : []),
+            ...(Array.isArray(payload.branchIds) ? payload.branchIds.map(Number).filter((id: number) => Number.isInteger(id) && id > 0) : []),
+          ];
+          await writeAuditLog({
+            userId: req.user.sub,
+            action: "user.branch_assignment.rejected",
+            targetType: "user",
+            details: JSON.stringify({
+              email: normalizeEmail(payload.email),
+              role: primaryRole,
+              requestedBranchIds: [...new Set(requestedBranchIds)],
+              reason: error instanceof Error ? error.message : "Branch assignment rejected",
+            }),
+            ipAddress: req.ip,
+          });
+        } catch (_auditError) {
+          // Preserve the validation error if a failed-operation audit write fails.
+        }
+        throw error;
+      }
+      const passwordHash = await bcrypt.hash(payload.password, bcryptRounds);
+      let insert: { lastID?: number } = {};
+      let assignedRoles: string[] = [];
+      await executeTransaction(async () => {
+        const assignmentIds = [...new Set([
+          ...assignments.areaBranchIds,
+          ...(assignments.branchId ? [assignments.branchId] : []),
+        ])];
+        await lockActiveBranchAssignments(assignmentIds);
+
+        insert = await run(
+          `
+            INSERT INTO users (tenant_id, full_name, email, password_hash, role, branch_id, primary_region_id, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
+          `,
+          [getCurrentTenantId(), payload.fullName, normalizedEmail, passwordHash, primaryRole, assignments.branchId, assignments.primaryRegionId],
+        );
+        assignedRoles = await replaceUserRoles({
+          run,
+          userId: Number(insert.lastID),
+          roles: requestedRoles,
+          primaryRole,
+        });
+        if (supportsBranchAssignments(primaryRole)) {
+          await replaceBranchAssignmentLinks(Number(insert.lastID), assignments.areaBranchIds);
+        }
+
+        await writeAuditLog({
+          userId: req.user.sub,
+          action: "user.created",
+          targetType: "user",
+          targetId: insert.lastID,
+          details: JSON.stringify({
+            email: payload.email,
+            role: primaryRole,
+            roles: assignedRoles,
+            branchId: assignments.branchId,
+            primaryRegionId: assignments.primaryRegionId,
+            branchIds: assignments.areaBranchIds,
+            branchCount: payload.branchCount || null,
+          }),
+          ipAddress: req.ip,
+        });
       });
+      hierarchyService.invalidateHierarchyCaches({ userId: Number(insert.lastID) });
       await publishHierarchyEvent({
         eventType: "hierarchy.user.assigned",
         scopeLevel: resolveAssignmentScopeLevel(primaryRole, assignments.branchId, assignments.areaBranchIds),
@@ -201,8 +287,8 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
       });
       if (continuityViolation) { res.status(continuityViolation.status).json({ message: continuityViolation.message }); return; }
 
-      const setClauses = [];
-      const queryParams = [];
+      const setClauses: string[] = [];
+      const queryParams: unknown[] = [];
       const changedFields: Record<string, unknown> = {};
 
       if (typeof payload.fullName === "string" && payload.fullName !== user.full_name) {
@@ -245,6 +331,7 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
         || hasOwn(payload, "branchCount")
         || hasOwn(payload, "primaryRegionId");
       let nextAreaBranchIds = user.assigned_branch_ids || [];
+      let nextBranchId = user.branch_id || null;
       let areaAssignmentsChanged = false;
       if (assignmentTouched) {
         const shouldReuseExistingAreaBranchIds = !hasOwn(payload, "branchIds") && !hasOwn(payload, "branchCount");
@@ -257,7 +344,7 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
           branchCountInput: hasOwn(payload, "branchCount") ? payload.branchCount : undefined,
           primaryRegionIdInput: hasOwn(payload, "primaryRegionId") ? payload.primaryRegionId : user.primary_region_id,
         });
-        const nextBranchId = assignment.branchId || null;
+        nextBranchId = assignment.branchId || null;
         const nextRegionId = assignment.primaryRegionId || null;
         nextAreaBranchIds = assignment.areaBranchIds;
 
@@ -287,31 +374,38 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
         return;
       }
 
-      if (setClauses.length > 0) {
-        await run(
-          `
-            UPDATE users
-            SET ${setClauses.join(", ")}
-            WHERE id = ? AND tenant_id = ?
-          `,
-          [...queryParams, userId, getCurrentTenantId()],
-        );
-        await invalidateCachedAuthSessionUser(userId);
-      }
-
-      if (supportsBranchAssignments(user.role) && areaAssignmentsChanged) {
-        await hierarchyService.replaceAreaManagerAssignments(userId, nextAreaBranchIds);
-      }
+      await executeTransaction(async () => {
+        if (assignmentTouched) {
+          await lockActiveBranchAssignments([
+            ...nextAreaBranchIds,
+            ...(nextBranchId ? [Number(nextBranchId)] : []),
+          ]);
+        }
+        if (setClauses.length > 0) {
+          await run(
+            `
+              UPDATE users
+              SET ${setClauses.join(", ")}
+              WHERE id = ? AND tenant_id = ?
+            `,
+            [...queryParams, userId, getCurrentTenantId()],
+          );
+        }
+        if (supportsBranchAssignments(user.role) && areaAssignmentsChanged) {
+          await replaceBranchAssignmentLinks(userId, nextAreaBranchIds);
+        }
+        await writeAuditLog({
+          userId: req.user.sub,
+          action: "user.profile.updated",
+          targetType: "user",
+          targetId: userId,
+          details: JSON.stringify({ ...changedFields, previousValues: previousUserValues(user, changedFields) }),
+          ipAddress: req.ip,
+        });
+      });
+      if (setClauses.length > 0) await invalidateCachedAuthSessionUser(userId);
 
       hierarchyService.invalidateHierarchyCaches({ userId });
-      await writeAuditLog({
-        userId: req.user.sub,
-        action: "user.profile.updated",
-        targetType: "user",
-        targetId: userId,
-        details: JSON.stringify(changedFields),
-        ipAddress: req.ip,
-      });
       if (assignmentTouched) {
         const eventBranchId = hasOwn(changedFields, "branchId")
           ? changedFields.branchId
@@ -358,8 +452,8 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
       });
       if (continuityViolation) { res.status(continuityViolation.status).json({ message: continuityViolation.message }); return; }
 
-      const setClauses = [];
-      const queryParams = [];
+      const setClauses: string[] = [];
+      const queryParams: unknown[] = [];
       const changedFields: Record<string, unknown> = {};
 
       if (typeof payload.fullName === "string" && payload.fullName !== user.full_name) {
@@ -402,6 +496,7 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
         || hasOwn(payload, "branchCount")
         || hasOwn(payload, "primaryRegionId");
       let nextAreaBranchIds = user.assigned_branch_ids || [];
+      let nextBranchId = user.branch_id || null;
       let areaAssignmentsChanged = false;
       if (assignmentTouched) {
         const shouldReuseExistingAreaBranchIds = !hasOwn(payload, "branchIds") && !hasOwn(payload, "branchCount");
@@ -414,7 +509,7 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
           branchCountInput: hasOwn(payload, "branchCount") ? payload.branchCount : undefined,
           primaryRegionIdInput: hasOwn(payload, "primaryRegionId") ? payload.primaryRegionId : user.primary_region_id,
         });
-        const nextBranchId = assignment.branchId || null;
+        nextBranchId = assignment.branchId || null;
         const nextRegionId = assignment.primaryRegionId || null;
         nextAreaBranchIds = assignment.areaBranchIds;
 
@@ -444,31 +539,38 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
         return;
       }
 
-      if (setClauses.length > 0) {
-        await run(
-          `
-            UPDATE users
-            SET ${setClauses.join(", ")}
-            WHERE id = ? AND tenant_id = ?
-          `,
-          [...queryParams, userId, getCurrentTenantId()],
-        );
-        await invalidateCachedAuthSessionUser(userId);
-      }
-
-      if (supportsBranchAssignments(user.role) && areaAssignmentsChanged) {
-        await hierarchyService.replaceAreaManagerAssignments(userId, nextAreaBranchIds);
-      }
+      await executeTransaction(async () => {
+        if (assignmentTouched) {
+          await lockActiveBranchAssignments([
+            ...nextAreaBranchIds,
+            ...(nextBranchId ? [Number(nextBranchId)] : []),
+          ]);
+        }
+        if (setClauses.length > 0) {
+          await run(
+            `
+              UPDATE users
+              SET ${setClauses.join(", ")}
+              WHERE id = ? AND tenant_id = ?
+            `,
+            [...queryParams, userId, getCurrentTenantId()],
+          );
+        }
+        if (supportsBranchAssignments(user.role) && areaAssignmentsChanged) {
+          await replaceBranchAssignmentLinks(userId, nextAreaBranchIds);
+        }
+        await writeAuditLog({
+          userId: req.user.sub,
+          action: "user.profile.updated",
+          targetType: "user",
+          targetId: userId,
+          details: JSON.stringify({ ...changedFields, previousValues: previousUserValues(user, changedFields) }),
+          ipAddress: req.ip,
+        });
+      });
+      if (setClauses.length > 0) await invalidateCachedAuthSessionUser(userId);
 
       hierarchyService.invalidateHierarchyCaches({ userId });
-      await writeAuditLog({
-        userId: req.user.sub,
-        action: "user.profile.updated",
-        targetType: "user",
-        targetId: userId,
-        details: JSON.stringify(changedFields),
-        ipAddress: req.ip,
-      });
       if (assignmentTouched) {
         const eventBranchId = hasOwn(changedFields, "branchId")
           ? changedFields.branchId
@@ -553,44 +655,50 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
         return;
       }
 
-      await run(
-        `
-          UPDATE users
-          SET role = ?, branch_id = ?, primary_region_id = ?, token_version = token_version + 1
-          WHERE id = ? AND tenant_id = ?
-        `,
-        [nextPrimaryRole, assignment.branchId, assignment.primaryRegionId, userId, getCurrentTenantId()],
-      );
-      const updatedRoles = await replaceUserRoles({
-        run,
-        userId,
-        roles: requestedRoles,
-        primaryRole: nextPrimaryRole,
+      let updatedRoles: string[] = [];
+      await executeTransaction(async () => {
+        await lockActiveBranchAssignments([
+          ...assignment.areaBranchIds,
+          ...(assignment.branchId ? [assignment.branchId] : []),
+        ]);
+        await run(
+          `
+            UPDATE users
+            SET role = ?, branch_id = ?, primary_region_id = ?, token_version = token_version + 1
+            WHERE id = ? AND tenant_id = ?
+          `,
+          [nextPrimaryRole, assignment.branchId, assignment.primaryRegionId, userId, getCurrentTenantId()],
+        );
+        updatedRoles = await replaceUserRoles({
+          run,
+          userId,
+          roles: requestedRoles,
+          primaryRole: nextPrimaryRole,
+        });
+        await replaceBranchAssignmentLinks(
+          userId,
+          supportsBranchAssignments(nextPrimaryRole) ? assignment.areaBranchIds : [],
+        );
+        await writeAuditLog({
+          userId: req.user.sub,
+          action: "user.role.allocated",
+          targetType: "user",
+          targetId: userId,
+          details: JSON.stringify({
+            previousRole: user.role,
+            previousRoles: currentRoles,
+            newRole: nextPrimaryRole,
+            newRoles: updatedRoles,
+            branchId: assignment.branchId,
+            primaryRegionId: assignment.primaryRegionId,
+            assignedBranchIds: assignment.areaBranchIds,
+          }),
+          ipAddress: req.ip,
+        });
       });
       await invalidateCachedAuthSessionUser(userId);
-      if (supportsBranchAssignments(nextPrimaryRole)) {
-        await hierarchyService.replaceAreaManagerAssignments(userId, assignment.areaBranchIds);
-      } else {
-        await hierarchyService.replaceAreaManagerAssignments(userId, []);
-      }
 
       hierarchyService.invalidateHierarchyCaches({ userId });
-      await writeAuditLog({
-        userId: req.user.sub,
-        action: "user.role.allocated",
-        targetType: "user",
-        targetId: userId,
-        details: JSON.stringify({
-          previousRole: user.role,
-          previousRoles: currentRoles,
-          newRole: nextPrimaryRole,
-          newRoles: updatedRoles,
-          branchId: assignment.branchId,
-          primaryRegionId: assignment.primaryRegionId,
-          assignedBranchIds: assignment.areaBranchIds,
-        }),
-        ipAddress: req.ip,
-      });
       await publishHierarchyEvent({
         eventType: "hierarchy.user.assigned",
         scopeLevel: resolveAssignmentScopeLevel(nextPrimaryRole, assignment.branchId, assignment.areaBranchIds),
@@ -679,44 +787,50 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
         return;
       }
 
-      await run(
-        `
-          UPDATE users
-          SET role = ?, branch_id = ?, primary_region_id = ?, token_version = token_version + 1
-          WHERE id = ? AND tenant_id = ?
-        `,
-        [nextPrimaryRole, assignment.branchId, assignment.primaryRegionId, userId, getCurrentTenantId()],
-      );
-      const updatedRoles = await replaceUserRoles({
-        run,
-        userId,
-        roles: requestedRoles,
-        primaryRole: nextPrimaryRole,
+      let updatedRoles: string[] = [];
+      await executeTransaction(async () => {
+        await lockActiveBranchAssignments([
+          ...assignment.areaBranchIds,
+          ...(assignment.branchId ? [assignment.branchId] : []),
+        ]);
+        await run(
+          `
+            UPDATE users
+            SET role = ?, branch_id = ?, primary_region_id = ?, token_version = token_version + 1
+            WHERE id = ? AND tenant_id = ?
+          `,
+          [nextPrimaryRole, assignment.branchId, assignment.primaryRegionId, userId, getCurrentTenantId()],
+        );
+        updatedRoles = await replaceUserRoles({
+          run,
+          userId,
+          roles: requestedRoles,
+          primaryRole: nextPrimaryRole,
+        });
+        await replaceBranchAssignmentLinks(
+          userId,
+          supportsBranchAssignments(nextPrimaryRole) ? assignment.areaBranchIds : [],
+        );
+        await writeAuditLog({
+          userId: req.user.sub,
+          action: "user.role.allocated",
+          targetType: "user",
+          targetId: userId,
+          details: JSON.stringify({
+            previousRole: user.role,
+            previousRoles: currentRoles,
+            nextRole: nextPrimaryRole,
+            nextRoles: updatedRoles,
+            branchId: assignment.branchId,
+            primaryRegionId: assignment.primaryRegionId,
+            assignedBranchIds: assignment.areaBranchIds,
+          }),
+          ipAddress: req.ip,
+        });
       });
       await invalidateCachedAuthSessionUser(userId);
-      if (supportsBranchAssignments(nextPrimaryRole)) {
-        await hierarchyService.replaceAreaManagerAssignments(userId, assignment.areaBranchIds);
-      } else {
-        await hierarchyService.replaceAreaManagerAssignments(userId, []);
-      }
 
       hierarchyService.invalidateHierarchyCaches({ userId });
-      await writeAuditLog({
-        userId: req.user.sub,
-        action: "user.role.allocated",
-        targetType: "user",
-        targetId: userId,
-        details: JSON.stringify({
-          previousRole: user.role,
-          previousRoles: currentRoles,
-          nextRole: nextPrimaryRole,
-          nextRoles: updatedRoles,
-          branchId: assignment.branchId,
-          primaryRegionId: assignment.primaryRegionId,
-          assignedBranchIds: assignment.areaBranchIds,
-        }),
-        ipAddress: req.ip,
-      });
       await publishHierarchyEvent({
         eventType: "hierarchy.user.assigned",
         scopeLevel: resolveAssignmentScopeLevel(nextPrimaryRole, assignment.branchId, assignment.areaBranchIds),
@@ -988,31 +1102,41 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
         return;
       }
 
-      await run(
-        `
-          INSERT INTO user_custom_permissions (user_id, permission_id, granted_at, granted_by_user_id)
-          SELECT ?, ?, datetime('now'), ?
-          WHERE EXISTS (
-            SELECT 1
-            FROM users
-            WHERE id = ? AND tenant_id = ?
-          )
-        `,
-        [userId, permissionId, req.user.sub, userId, getCurrentTenantId()],
-      );
+      const grantedAt = new Date().toISOString();
+      let insertResult: { changes?: number } = {};
+      await executeTransaction(async () => {
+        insertResult = await run(
+          `
+            INSERT INTO user_custom_permissions (user_id, permission_id, granted_at, granted_by_user_id)
+            SELECT ?, ?, ?, ?
+            WHERE EXISTS (
+              SELECT 1
+              FROM users
+              WHERE id = ? AND tenant_id = ?
+            )
+            ON CONFLICT (user_id, permission_id) DO NOTHING
+          `,
+          [userId, permissionId, grantedAt, req.user.sub, userId, getCurrentTenantId()],
+        ) as { changes?: number };
+        if (Number(insertResult.changes || 0) > 0) {
+          await run("UPDATE users SET token_version = token_version + 1 WHERE id = ? AND tenant_id = ?", [userId, getCurrentTenantId()]);
+          await writeAuditLog({
+            userId: req.user.sub,
+            action: "user.permission.granted",
+            targetType: "user",
+            targetId: userId,
+            details: JSON.stringify({ permissionId, previousValue: false, newValue: true, grantedByUserId: req.user.sub }),
+            ipAddress: req.ip,
+          });
+        }
+      });
+      if (Number(insertResult.changes || 0) === 0) {
+        res.status(200).json({ message: "Permission already granted", userId, permissionId });
+        return;
+      }
 
-      await run("UPDATE users SET token_version = token_version + 1 WHERE id = ? AND tenant_id = ?", [userId, getCurrentTenantId()]);
       await invalidateCachedAuthSessionUser(userId);
       hierarchyService.invalidateHierarchyCaches({ userId });
-
-      await writeAuditLog({
-        userId: req.user.sub,
-        action: "user.permission.granted",
-        targetType: "user",
-        targetId: userId,
-        details: JSON.stringify({ permissionId, grantedByUserId: req.user.sub }),
-        ipAddress: req.ip,
-      });
       await publishUserDomainEvent("user.permission.granted", userId, req.user.sub, {
         permissionId,
       });
@@ -1053,35 +1177,39 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
           return;
         }
 
-        const deleteResult = await run(
-          `
-            DELETE FROM user_custom_permissions
-            WHERE user_id = ? AND permission_id = ?
-              AND EXISTS (
-                SELECT 1
-                FROM users
-                WHERE id = ? AND tenant_id = ?
-              )
-          `,
-          [userId, permissionId, userId, getCurrentTenantId()],
-        );
+        let deleteResult: { changes?: number } = {};
+        await executeTransaction(async () => {
+          deleteResult = await run(
+            `
+              DELETE FROM user_custom_permissions
+              WHERE user_id = ? AND permission_id = ?
+                AND EXISTS (
+                  SELECT 1
+                  FROM users
+                  WHERE id = ? AND tenant_id = ?
+                )
+            `,
+            [userId, permissionId, userId, getCurrentTenantId()],
+          ) as { changes?: number };
+          if (Number(deleteResult.changes || 0) > 0) {
+            await run("UPDATE users SET token_version = token_version + 1 WHERE id = ? AND tenant_id = ?", [userId, getCurrentTenantId()]);
+            await writeAuditLog({
+              userId: req.user.sub,
+              action: "user.permission.revoked",
+              targetType: "user",
+              targetId: userId,
+              details: JSON.stringify({ permissionId, previousValue: true, newValue: false, revokedByUserId: req.user.sub }),
+              ipAddress: req.ip,
+            });
+          }
+        });
         if (Number(deleteResult?.changes || 0) === 0) {
           res.status(404).json({ message: "Permission not found for user" });
           return;
         }
 
-        await run("UPDATE users SET token_version = token_version + 1 WHERE id = ? AND tenant_id = ?", [userId, getCurrentTenantId()]);
         await invalidateCachedAuthSessionUser(userId);
         hierarchyService.invalidateHierarchyCaches({ userId });
-
-        await writeAuditLog({
-          userId: req.user.sub,
-          action: "user.permission.revoked",
-          targetType: "user",
-          targetId: userId,
-          details: JSON.stringify({ permissionId, revokedByUserId: req.user.sub }),
-          ipAddress: req.ip,
-        });
         await publishUserDomainEvent("user.permission.revoked", userId, req.user.sub, {
           permissionId,
         });

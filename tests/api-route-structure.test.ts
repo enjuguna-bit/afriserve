@@ -7,6 +7,10 @@ test("canonical api route aliases and structure are available", async () => {
 
   try {
     const adminToken = await loginAsAdmin(baseUrl);
+    const branches = await api(baseUrl, "/api/branches?isActive=true&limit=200", { token: adminToken });
+    assert.equal(branches.status, 200);
+    const branchId = Number(branches.data.data[0]?.id || 0);
+    assert.ok(Number.isInteger(branchId) && branchId > 0);
 
     const refresh = await api(baseUrl, "/api/auth/refresh-token", {
       method: "POST",
@@ -22,6 +26,7 @@ test("canonical api route aliases and structure are available", async () => {
         email: `route-structure-${Date.now()}@example.com`,
         password: "StrongPass123!",
         role: "loan_officer",
+        branchId,
       },
     });
     assert.equal(createUser.status, 201);

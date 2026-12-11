@@ -101,6 +101,10 @@ export type UserRoleSummary = {
   key: string
   label: string
   description: string | null
+  scopePriority?: number
+  scopeRule?: string
+  branchAssignment?: 'prohibited' | 'optional_multiple' | 'required_single' | 'required_multiple'
+  assignedUsers?: number
   totalUsers: number
   activeUsers: number
 }

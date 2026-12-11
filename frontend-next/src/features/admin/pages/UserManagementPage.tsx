@@ -36,9 +36,14 @@ type ResetPasswordFormState = {
   confirmPassword: string
 }
 
+type RoleOption = {
+  key: string
+  label: string
+  branchAssignment: 'prohibited' | 'optional_multiple' | 'required_single' | 'required_multiple'
+  scopePriority: number
+}
+
 const DEFAULT_ROLE = 'loan_officer'
-const multiBranchRoles = new Set(['area_manager', 'investor', 'partner'])
-const branchScopedRoles = new Set(['operations_manager', 'loan_officer', 'cashier'])
 
 function isStrongPassword(value: string): boolean {
   return /[a-z]/.test(value)
@@ -97,11 +102,16 @@ export function UserManagementPage() {
   const resetPasswordMutation = useResetUserPassword()
   const pushToast = useToastStore((state) => state.pushToast)
 
-  const roleOptions = useMemo(() => {
+  const roleOptions = useMemo<RoleOption[]>(() => {
     const fromApiRoles = Array.isArray(rolesQuery.data?.roles) ? rolesQuery.data.roles : []
     return fromApiRoles.length > 0
-      ? fromApiRoles.map((entry) => ({ key: entry.key, label: entry.label || entry.key }))
-      : [{ key: DEFAULT_ROLE, label: 'Loan Officer' }]
+      ? fromApiRoles.map((entry) => ({
+        key: entry.key,
+        label: entry.label || entry.key,
+        branchAssignment: entry.branchAssignment || 'prohibited',
+        scopePriority: entry.scopePriority || 0,
+      }))
+      : [{ key: DEFAULT_ROLE, label: 'Loan Officer', branchAssignment: 'required_single', scopePriority: 1 }]
   }, [rolesQuery.data])
   const activeBranches = useMemo(() => branchesQuery.data?.data || [], [branchesQuery.data])
   const branchOptions = useMemo(
@@ -126,25 +136,43 @@ export function UserManagementPage() {
     }
     return normalizedRoles.length > 0 ? normalizedRoles : (selectedRole ? [selectedRole] : [])
   }, [formState.roles, selectedRole])
-  const isAreaManagerRole = selectedRole === 'area_manager'
-  const isMultiBranchRole = multiBranchRoles.has(selectedRole)
-  const isBranchScopedRole = branchScopedRoles.has(selectedRole)
+  const effectiveAssignmentRole = useMemo(() => {
+    const candidateRoles = selectedRoles
+      .map((key) => roleOptions.find((entry) => entry.key === key))
+      .filter((entry): entry is RoleOption => Boolean(entry))
+    candidateRoles.sort((left, right) => {
+      const priorityDifference = left.scopePriority - right.scopePriority
+      if (priorityDifference !== 0) return priorityDifference
+      if (left.key === selectedRole) return -1
+      if (right.key === selectedRole) return 1
+      return left.key.localeCompare(right.key)
+    })
+    return candidateRoles[0]?.key || selectedRole
+  }, [roleOptions, selectedRole, selectedRoles])
+  const assignmentRule = roleOptions.find((entry) => entry.key === effectiveAssignmentRole)?.branchAssignment || 'prohibited'
+  const isAreaManagerRole = effectiveAssignmentRole === 'area_manager'
+  const isMultiBranchRole = assignmentRule === 'optional_multiple' || assignmentRule === 'required_multiple'
+  const isBranchScopedRole = assignmentRule === 'required_single'
+  const isOptionalBranchAssignment = assignmentRule === 'optional_multiple'
   const selectedAreaOption = useMemo(() => {
     if (!isAreaManagerRole || areaOptions.length === 0) {
       return null
     }
-    return areaOptions.find((option) => option.key === formState.areaKey) || areaOptions[0]
+    return areaOptions.find((option) => option.key === formState.areaKey) || null
   }, [areaOptions, formState.areaKey, isAreaManagerRole])
   const effectiveAreaKey = selectedAreaOption?.key || ''
   const effectiveBranchIds = isAreaManagerRole ? (selectedAreaOption?.branchIds || []) : formState.branchIds
+  const preferredRole = roleOptions.some((entry) => entry.key === DEFAULT_ROLE)
+    ? DEFAULT_ROLE
+    : (roleOptions[0]?.key || DEFAULT_ROLE)
 
   function resetForm() {
     setFormState({
       fullName: '',
       email: '',
       password: '',
-      role: roleOptions[0]?.key || DEFAULT_ROLE,
-      roles: [roleOptions[0]?.key || DEFAULT_ROLE],
+      role: preferredRole,
+      roles: [preferredRole],
       branchId: '',
       areaKey: '',
       branchIds: [],
@@ -210,13 +238,15 @@ export function UserManagementPage() {
         setCreateError('Select an area for this role.')
         return
       }
-      if (effectiveBranchIds.length === 0) {
+      if (effectiveBranchIds.length === 0 && !isOptionalBranchAssignment) {
         setCreateError(isAreaManagerRole
           ? 'The selected area does not contain any active branches.'
           : 'Select at least one branch for this role.')
         return
       }
-      payload.branchIds = effectiveBranchIds
+      if (effectiveBranchIds.length > 0) {
+        payload.branchIds = effectiveBranchIds
+      }
     }
 
     createUserMutation.mutate(payload, {
@@ -424,7 +454,7 @@ export function UserManagementPage() {
                     setFormState((prev) => ({
                       ...prev,
                       role: nextRole,
-                      roles: prev.roles.includes(nextRole) ? prev.roles : [nextRole, ...prev.roles],
+                      roles: [nextRole],
                       branchId: '',
                       areaKey: nextRole === 'area_manager' ? prev.areaKey : '',
                       branchIds: [],
@@ -511,7 +541,7 @@ export function UserManagementPage() {
 
               {isMultiBranchRole && !isAreaManagerRole ? (
                 <label className={styles.field}>
-                  <span>Branches</span>
+                  <span>Branches{isOptionalBranchAssignment ? ' (optional)' : ''}</span>
                   <select
                     multiple
                     className={styles.multiSelect}

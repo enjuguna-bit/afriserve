@@ -94,6 +94,7 @@ function registerBranchReadRoutes(options: BranchManagementRouteOptions) {
       });
 
       const { rows, total } = await branchReadRepository.listBranches({
+        tenantId: getCurrentTenantId(),
         search: search || undefined,
         regionId: parsedRegionId,
         isActive: parsedIsActive,

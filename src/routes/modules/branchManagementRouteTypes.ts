@@ -16,6 +16,7 @@ type BranchManagementRouteOptions = {
   run: (sql: string, params?: unknown[]) => Promise<any>;
   get: (sql: string, params?: unknown[]) => Promise<Record<string, any> | null | undefined>;
   all: (sql: string, params?: unknown[]) => Promise<Array<Record<string, any>>>;
+  executeTransaction: (callback: (tx: any) => any) => Promise<any>;
   writeAuditLog: (payload: Record<string, any>) => Promise<void> | void;
   normalizeBranchCode: (code: unknown) => string;
   ensureUniqueBranchCode: (initialCode: unknown) => Promise<string>;
