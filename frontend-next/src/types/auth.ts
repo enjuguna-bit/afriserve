@@ -4,6 +4,7 @@ export type AuthUser = {
   email: string
   role: string
   roles?: string[]
+  authorization_roles?: string[]
   permissions?: string[]
   branch_id: number | null
   primary_region_id: number | null
@@ -15,6 +16,7 @@ export type AuthUser = {
   branch_name?: string | null
   region_name?: string | null
   role_description?: string | null
+  role_label?: string | null
   assigned_branch_ids?: number[]
   created_at?: string
 }

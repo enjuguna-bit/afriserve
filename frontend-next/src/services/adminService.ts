@@ -1,6 +1,7 @@
 import { apiClient } from './apiClient'
 import type {
   AdminResetUserPasswordRequest,
+  AccessRolesResponse,
   BranchesPagedResponse,
   CreateTenantRequest,
   CreateUserRequest,
@@ -57,6 +58,45 @@ export async function getUserSecurityState(userId: number): Promise<UserSecurity
 
 export async function getPermissionCatalog(): Promise<PermissionCatalogResponse> {
   const { data } = await apiClient.get<PermissionCatalogResponse>('/permissions/catalog')
+  return data
+}
+
+export async function getAccessRoles(): Promise<AccessRolesResponse> {
+  const { data } = await apiClient.get<AccessRolesResponse>('/access/roles')
+  return data
+}
+
+export async function createAccessRole(payload: {
+  name: string
+  description: string
+  baseRole: string
+  permissions: string[]
+}) {
+  const { data } = await apiClient.post('/access/roles', payload)
+  return data
+}
+
+export async function updateAccessRole(roleKey: string, payload: {
+  name?: string
+  description?: string
+  permissions?: string[]
+  isActive?: boolean
+}) {
+  const { data } = await apiClient.patch(`/access/roles/${encodeURIComponent(roleKey)}`, payload)
+  return data
+}
+
+export async function getAccessRoleUsers(roleKey: string) {
+  const { data } = await apiClient.get<{ role: string; users: Array<Record<string, unknown>> }>(
+    `/access/roles/${encodeURIComponent(roleKey)}/users`,
+  )
+  return data
+}
+
+export async function getAccessRoleHistory(roleKey: string) {
+  const { data } = await apiClient.get<{ role: string; entries: Array<Record<string, unknown>> }>(
+    `/access/roles/${encodeURIComponent(roleKey)}/history`,
+  )
   return data
 }
 

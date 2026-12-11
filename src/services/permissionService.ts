@@ -1,7 +1,8 @@
-import { all, get, run } from "../db.js";
+import { all, run } from "../db.js";
 import { createLogger } from "./logger.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
 import { getSafeErrorType } from "../utils/logRedaction.js";
+import { ensureTenantRoleCatalog } from "./tenantRoleService.js";
 
 const PERMISSION_DEFINITIONS = [
   { permissionId: "user.manage", description: "Create, update, activate, deactivate, and revoke user accounts" },
@@ -97,6 +98,7 @@ const ROLE_PERMISSION_MATRIX: Record<string, PermissionCode[]> = {
   loan_officer: [
     "client.create",
     "client.view",
+    "client.update",
     "client.kyc.update",
     "client.profile_refresh.request",
     "client.profile_refresh.update",
@@ -104,6 +106,7 @@ const ROLE_PERMISSION_MATRIX: Record<string, PermissionCode[]> = {
     "loan.view",
     "collection.record",
     "mobile_money.manage",
+    "report.view",
   ],
   it: [
     "user.manage",
@@ -116,6 +119,7 @@ const ROLE_PERMISSION_MATRIX: Record<string, PermissionCode[]> = {
     "hierarchy.manage",
     "branch.manage",
     "system.config",
+    "report.view",
   ],
   branch_manager: [
     "client.view",
@@ -159,51 +163,8 @@ async function checkUserPermission(
   permissionCode: PermissionCode,
   options: PermissionLookupOptions = {},
 ): Promise<boolean> {
-  const normalizedRoles = normalizeRoles(role);
-  const tenantId = String(options.tenantId || getCurrentTenantId()).trim() || getCurrentTenantId();
-
-  try {
-    const customPermission = await get(
-      `
-        SELECT ucp.permission_id
-        FROM user_custom_permissions ucp
-        INNER JOIN users u ON u.id = ucp.user_id
-        WHERE ucp.user_id = ?
-          AND ucp.permission_id = ?
-          AND u.tenant_id = ?
-        LIMIT 1
-      `,
-      [userId, permissionCode, tenantId],
-    );
-    if (customPermission) {
-      return true;
-    }
-
-    if (normalizedRoles.length > 0) {
-      const placeholders = normalizedRoles.map(() => "?").join(", ");
-      const rolePermission = await get(
-        `
-          SELECT permission_id
-          FROM role_permissions
-          WHERE role IN (${placeholders}) AND permission_id = ?
-          LIMIT 1
-        `,
-        [...normalizedRoles, permissionCode],
-      );
-      if (rolePermission) {
-        return true;
-        }
-    }
-  } catch (error) {
-    logger.error("permissions.db_lookup_failed", {
-      userId,
-      roles: normalizedRoles,
-      permissionCode,
-      error,
-    });
-  }
-
-  return hasRolePermissionFallback(role, permissionCode);
+  const permissions = await getEffectivePermissionsForUser(userId, role, options);
+  return permissions.includes(permissionCode);
 }
 
 async function getEffectivePermissionsForUser(
@@ -222,14 +183,35 @@ async function getEffectivePermissionsForUser(
   }
 
   try {
-    const rolePermissions = normalizedRoles.length > 0
+    await ensureTenantRoleCatalog(tenantId);
+    const [customRoleRows, explicitRoleRows] = await Promise.all([
+      normalizedRoles.length > 0
+        ? all(
+          `SELECT role, base_role FROM tenant_roles
+          WHERE tenant_id = ? AND role LIKE 'custom_%'
+             AND role IN (${normalizedRoles.map(() => "?").join(", ")})`,
+          [tenantId, ...normalizedRoles],
+        )
+        : Promise.resolve([]),
+      all("SELECT role FROM user_roles WHERE user_id = ?", [userId]),
+    ]);
+    const explicitlyAssignedRoles = new Set(explicitRoleRows.map((entry) => String(entry.role || "").trim().toLowerCase()));
+    const implicitScopeRoles = new Set(
+      customRoleRows
+        .map((entry) => String(entry.base_role || "").trim().toLowerCase())
+        .filter((baseRole) => baseRole && !explicitlyAssignedRoles.has(baseRole)),
+    );
+    const permissionRoles = normalizedRoles.filter((roleId) => !implicitScopeRoles.has(roleId));
+    const rolePermissions = permissionRoles.length > 0
       ? await all(
         `
-          SELECT DISTINCT permission_id
-          FROM role_permissions
-          WHERE role IN (${normalizedRoles.map(() => "?").join(", ")})
+          SELECT DISTINCT rp.permission_id
+          FROM tenant_role_permissions rp
+          INNER JOIN tenant_roles tr
+            ON tr.tenant_id = rp.tenant_id AND tr.role = rp.role AND tr.is_active = 1
+          WHERE rp.tenant_id = ? AND rp.role IN (${permissionRoles.map(() => "?").join(", ")})
         `,
-        normalizedRoles,
+        [tenantId, ...permissionRoles],
       )
       : [];
     const customPermissions = await all(
@@ -253,7 +235,9 @@ async function getEffectivePermissionsForUser(
       roles: normalizedRoles,
       errorType: getSafeErrorType(error),
     });
-    return fallbackPermissions;
+    // Fail closed for an identified user; stale built-in defaults must not
+    // survive a permission store failure after an administrator revokes access.
+    return [];
   }
 }
 

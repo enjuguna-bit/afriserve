@@ -43,7 +43,16 @@ export function prefetchLoanWorkspace(queryClient: QueryClient, loanId: number) 
   ]).then(() => undefined)
 }
 
-export function prefetchWorkspaceWarmup(queryClient: QueryClient) {
+export function prefetchWorkspaceWarmup(queryClient: QueryClient, assignedRoles: readonly string[] = []) {
+  const normalizedRoles = new Set(
+    assignedRoles.map((role) => String(role || '').trim().toLowerCase()).filter(Boolean),
+  )
+  const canReadLoanProducts = ['admin', 'operations_manager', 'branch_manager', 'area_manager', 'loan_officer']
+    .some((role) => normalizedRoles.has(role))
+  const canReadClients = ['admin', 'ceo', 'finance', 'operations_manager', 'branch_manager', 'it', 'area_manager', 'loan_officer']
+    .some((role) => normalizedRoles.has(role))
+  const canReadLoans = ['admin', 'ceo', 'finance', 'operations_manager', 'branch_manager', 'it', 'area_manager', 'loan_officer', 'cashier']
+    .some((role) => normalizedRoles.has(role))
   const initialClientListQuery = {
     limit: 50,
     offset: 0,
@@ -57,21 +66,31 @@ export function prefetchWorkspaceWarmup(queryClient: QueryClient) {
     sortOrder: 'desc',
   }
 
-  return Promise.all([
-    queryClient.prefetchQuery({
+  const warmupQueries: Promise<unknown>[] = []
+
+  if (canReadLoanProducts) {
+    warmupQueries.push(queryClient.prefetchQuery({
       queryKey: ['loan-origination', 'loan-products'],
       queryFn: () => listLoanProducts(),
       staleTime: queryPolicies.list.staleTime,
-    }),
-    queryClient.prefetchQuery({
+    }))
+  }
+
+  if (canReadClients) {
+    warmupQueries.push(queryClient.prefetchQuery({
       queryKey: queryKeys.clients.list(initialClientListQuery),
       queryFn: () => listClients(initialClientListQuery),
       staleTime: queryPolicies.list.staleTime,
-    }),
-    queryClient.prefetchQuery({
+    }))
+  }
+
+  if (canReadLoans) {
+    warmupQueries.push(queryClient.prefetchQuery({
       queryKey: queryKeys.loans.list(initialLoanListQuery),
       queryFn: () => listLoans(initialLoanListQuery),
       staleTime: queryPolicies.list.staleTime,
-    }),
-  ]).then(() => undefined)
+    }))
+  }
+
+  return Promise.all(warmupQueries).then(() => undefined)
 }

@@ -43,12 +43,16 @@ function toCachePayload(user: Record<string, any>): AuthUserRow {
   const normalizedPermissions = Array.isArray(user.permissions)
     ? user.permissions.map((permission: unknown) => String(permission || "").trim()).filter(Boolean)
     : [];
+  const authorizationRoles = Array.isArray(user.authorizationRoles)
+    ? user.authorizationRoles.map((role: unknown) => String(role || "").trim().toLowerCase()).filter(Boolean)
+    : [];
   return {
     id: Number(user.id || 0),
     full_name: String(user.full_name || ""),
     email: String(user.email || ""),
     role: String(user.role || ""),
     roles: [...new Set(normalizedRoles)],
+    authorizationRoles: [...new Set(authorizationRoles)],
     permissions: [...new Set(normalizedPermissions)].sort((left, right) => left.localeCompare(right)),
     is_active: Number(user.is_active || 0),
     token_version: user.token_version == null ? null : Number(user.token_version),

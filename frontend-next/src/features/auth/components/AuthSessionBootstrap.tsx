@@ -11,26 +11,28 @@ export function AuthSessionBootstrap({ children }: PropsWithChildren) {
   const setUser = useAuthStore((state) => state.setUser)
   const clearSession = useAuthStore((state) => state.clearSession)
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, error } = useQuery({
     queryKey: queryKeys.auth.me(),
     queryFn: getCurrentUser,
-    enabled: Boolean(token) && !user,
+    enabled: Boolean(token),
     ...queryPolicies.auth,
     retry: false,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
+    refetchInterval: token ? 15000 : false,
   })
 
   useEffect(() => {
-    if (data && !user) {
+    if (data) {
       setUser(data)
     }
   }, [data, user, setUser])
 
   useEffect(() => {
-    if (isError && token) {
+    const status = Number((error as { response?: { status?: number } } | null)?.response?.status || 0)
+    if (status === 401 && token) {
       clearSession()
     }
-  }, [isError, token, clearSession])
+  }, [error, token, clearSession])
 
   if (token && !user && isLoading) {
     return <div style={{ padding: '20px' }}>Restoring session...</div>

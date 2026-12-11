@@ -19,6 +19,7 @@ export interface AuthSessionUser {
   email: string;
   role: string;
   roles?: string[];
+  authorizationRoles?: string[];
   permissions?: string[];
   fullName: string;
   tokenVersion: number;
@@ -38,6 +39,7 @@ export interface AuthUserRow {
   email: string;
   role: string;
   roles?: string[];
+  authorizationRoles?: string[];
   permissions?: string[];
   is_active: number;
   token_version: number | null;

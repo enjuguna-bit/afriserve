@@ -4,6 +4,7 @@ import { RouteLoadingShell } from '../components/common/RouteLoadingShell'
 import { PageShell } from '../components/layout/PageShell'
 import { RequireAuth } from '../features/auth/components/RequireAuth'
 import { RequireRole } from '../features/auth/components/RequireRole'
+import { RequirePermission } from '../features/auth/components/RequirePermission'
 import { PublicOnlyRoute } from '../features/auth/components/PublicOnlyRoute'
 
 const DashboardPage          = lazy(() => import('../features/dashboard/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
@@ -24,6 +25,7 @@ const CollectionsPage         = lazy(() => import('../features/collections/pages
 const ReportsPage             = lazy(() => import('../features/reports/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })))
 const AdminPage               = lazy(() => import('../features/admin/pages/AdminPage').then((m) => ({ default: m.AdminPage })))
 const UserManagementPage      = lazy(() => import('../features/admin/pages/UserManagementPage').then((m) => ({ default: m.UserManagementPage })))
+const RoleManagementPage      = lazy(() => import('../features/admin/pages/RoleManagementPage').then((m) => ({ default: m.RoleManagementPage })))
 const BranchManagementPage    = lazy(() => import('../features/admin/pages/BranchManagementPage').then((m) => ({ default: m.BranchManagementPage })))
 const GuarantorsPage          = lazy(() => import('../features/risk/pages/GuarantorsPage').then((m) => ({ default: m.GuarantorsPage })))
 const CollateralAssetsPage    = lazy(() => import('../features/risk/pages/CollateralAssetsPage').then((m) => ({ default: m.CollateralAssetsPage })))
@@ -64,7 +66,7 @@ export const appRouter = createBrowserRouter([
     element: <RequireAuth />,
     children: [
       {
-        element: <PageShell />,
+        element: <RequirePermission><PageShell /></RequirePermission>,
         children: [
           { index: true, element: <Navigate to="/dashboard" replace /> },
           { path: 'dashboard', element: withSuspense(<DashboardPage />) },
@@ -135,6 +137,7 @@ export const appRouter = createBrowserRouter([
               { path: 'admin/users', element: withSuspense(<UserManagementPage />) },
             ],
           },
+          { path: 'admin/roles', element: withSuspense(<RoleManagementPage />) },
 
           // Platform and organization setup routes are administrator-only.
           {

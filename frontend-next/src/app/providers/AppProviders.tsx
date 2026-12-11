@@ -11,6 +11,11 @@ function QueryWarmup() {
   const token = useAuthStore((state) => state.token)
   const user = useAuthStore((state) => state.user)
   const isWarmupEnabled = Boolean(token && user)
+  const assignedRolesKey = [...new Set([user?.role, ...(Array.isArray(user?.roles) ? user.roles : [])])]
+    .map((role) => String(role || '').trim().toLowerCase())
+    .filter(Boolean)
+    .sort()
+    .join('|')
 
   useEffect(() => {
     if (!isWarmupEnabled) {
@@ -33,7 +38,7 @@ function QueryWarmup() {
       if (win?.location?.pathname === '/login') {
         return
       }
-      void prefetchWorkspaceWarmup(client)
+      void prefetchWorkspaceWarmup(client, assignedRolesKey.split('|').filter(Boolean))
     }
 
     if (win?.requestIdleCallback) {
@@ -70,7 +75,7 @@ function QueryWarmup() {
         win.clearTimeout(timeoutHandle)
       }
     }
-  }, [client, isWarmupEnabled])
+  }, [assignedRolesKey, client, isWarmupEnabled])
 
   return null
 }

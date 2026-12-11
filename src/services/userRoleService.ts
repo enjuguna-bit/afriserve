@@ -12,7 +12,7 @@ const roleCatalog = getRoleCatalog();
 function normalizeRole(role: unknown): string | null {
   const normalized = normalizeRoleInput(role);
   const roleId = String(normalized || "").trim().toLowerCase();
-  if (!roleId || !allowedRoleSet.has(roleId)) {
+  if (!roleId || (!allowedRoleSet.has(roleId) && !/^custom_[a-z0-9_]{2,80}$/.test(roleId))) {
     return null;
   }
   return roleId;
@@ -239,6 +239,31 @@ async function getUserRolesForUser({
   return roleFromUser ? [roleFromUser] : [];
 }
 
+async function getExplicitUserRolesForUser({
+  all,
+  userId,
+  tenantId,
+}: {
+  all: DbAll;
+  userId: number;
+  tenantId?: string | null;
+}): Promise<string[]> {
+  if (!Number.isInteger(userId) || userId <= 0) return [];
+  const effectiveTenantId = String(tenantId || getCurrentTenantId()).trim() || getCurrentTenantId();
+  try {
+    const rows = await all(
+      `SELECT ur.role FROM user_roles ur
+       INNER JOIN users u ON u.id = ur.user_id
+       WHERE ur.user_id = ? AND u.tenant_id = ?
+       ORDER BY ur.role ASC`,
+      [userId, effectiveTenantId],
+    );
+    return normalizeRoleList(rows.map((row) => row.role));
+  } catch (_error) {
+    return [];
+  }
+}
+
 async function mapUserRolesByUserId({
   all,
   userIds,
@@ -303,5 +328,6 @@ export {
   ensureUserRolesTable,
   replaceUserRoles,
   getUserRolesForUser,
+  getExplicitUserRolesForUser,
   mapUserRolesByUserId,
 };

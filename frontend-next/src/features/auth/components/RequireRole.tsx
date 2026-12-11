@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore'
 import { hasAnyRole } from '../../../app/roleAccess'
+import { getMenuPermissionRequirements } from '../../../app/navigation'
 
 type RequireRoleProps = {
   allowedRoles: string[]
@@ -40,6 +41,13 @@ export function RequireRole({ allowedRoles }: RequireRoleProps) {
 
   if (!user) {
     return <div style={{ padding: '20px' }}>Restoring session...</div>
+  }
+
+  const requiredPermissions = getMenuPermissionRequirements(location.pathname)
+  if (requiredPermissions && Array.isArray(user.permissions)) {
+    const currentPermissions = new Set(user.permissions.map((permission) => String(permission || '').trim()))
+    if (requiredPermissions.some((permission) => currentPermissions.has(permission))) return <Outlet />
+    return <ForbiddenPage />
   }
 
   if (!hasAnyRole(user, allowedRoles)) {

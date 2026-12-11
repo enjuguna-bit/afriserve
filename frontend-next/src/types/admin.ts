@@ -4,6 +4,7 @@ export type AdminUser = {
   email: string
   role: string
   roles?: string[]
+  assigned_roles?: string[]
   is_active: number
   branch_id: number | null
   primary_region_id: number | null
@@ -111,6 +112,32 @@ export type UserRoleSummary = {
 
 export type UserRolesResponse = {
   roles: UserRoleSummary[]
+}
+
+export type AccessRolePermission = {
+  permission_id: string
+  description: string
+}
+
+export type AccessRole = {
+  key: string
+  role: string
+  label: string
+  description: string
+  base_role: string
+  branch_assignment: string
+  scope_priority: number
+  isSystem: boolean
+  isProtected: boolean
+  isActive: boolean
+  assigned_users: number
+  active_users: number
+  permissions: AccessRolePermission[]
+}
+
+export type AccessRolesResponse = {
+  roles: AccessRole[]
+  permissions: AccessRolePermission[]
 }
 
 export type AdminBranch = {

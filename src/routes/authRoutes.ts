@@ -7,6 +7,7 @@ import { loadUserWithPrivilegedTenantFallback } from "../services/authTenantLook
 import { changePasswordLimiter, passwordResetLimiter } from "../middleware/userRateLimit.js";
 import { getEffectivePermissionsForUser } from "../services/permissionService.js";
 import { resolveAssignedRoles } from "../services/userRoleService.js";
+import { getRoleAuthorizationAliases, getTenantRoleDefinition } from "../services/tenantRoleService.js";
 import { validate } from "../middleware/validate.js";
 
 /**
@@ -402,24 +403,32 @@ function registerAuthRoutes(app: RouteRegistrar, deps: AuthRouteDeps) {
         role: user.role,
         roles,
       });
-      const assignedBranchIds: number[] = normalizedRoles.some((role) => assignmentRoles.has(String(role || "").trim().toLowerCase()))
+      const roleDefinitions = await Promise.all(normalizedRoles.map((role) => getTenantRoleDefinition(role, lookupResult.lookupTenantId)));
+      const assignedBranchIds: number[] = normalizedRoles.some((role, index) => (
+        assignmentRoles.has(String(role || "").trim().toLowerCase())
+        || ["optional_multiple", "required_multiple"].includes(String(roleDefinitions[index]?.branch_assignment || ""))
+      ))
         ? await hierarchyService.getAreaManagerBranchIds(user.id)
         : [];
       const permissions = await getEffectivePermissionsForUser(Number(user.id), normalizedRoles, {
         tenantId: lookupResult.lookupTenantId,
       });
+      const authorizationRoles = await getRoleAuthorizationAliases(normalizedRoles, lookupResult.lookupTenantId);
 
       const roleCatalog = typeof getRoleCatalog === "function" ? getRoleCatalog() : {};
       const roleMetadata = roleCatalog && typeof roleCatalog === "object"
         ? roleCatalog[user.role] || null
         : null;
+      const tenantRoleMetadata = roleDefinitions.find((role) => String(role?.role || "") === String(user.role || ""));
 
       res.status(200).json({
         ...user,
         branch_name: user.branch_name || null,
         region_name: user.region_name || null,
-        role_description: roleMetadata?.description || null,
+        role_description: tenantRoleMetadata?.description || roleMetadata?.description || null,
+        role_label: tenantRoleMetadata?.label || roleMetadata?.label || user.role,
         roles: normalizedRoles,
+        authorization_roles: authorizationRoles,
         permissions,
         scope: {
           branchId: user.branch_id || null,

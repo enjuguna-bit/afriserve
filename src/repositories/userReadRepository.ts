@@ -1,6 +1,6 @@
 import { createSqlWhereBuilder } from "../utils/sqlBuilder.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
-import { mapUserRolesByUserId } from "../services/userRoleService.js";
+import { getExplicitUserRolesForUser, mapUserRolesByUserId } from "../services/userRoleService.js";
 import type { HierarchyScope } from "../types/dataLayer.js";
 
 type DbAll = (sql: string, params?: unknown[]) => Promise<Array<Record<string, any>>>;
@@ -224,6 +224,15 @@ function createUserReadRepository(deps: UserReadRepositoryDeps) {
     usersWithAssignments = usersWithAssignments.map((row) => ({
       ...row,
       roles: roleMap.get(Number(row.id)) || [],
+    }));
+    const explicitRoleEntries = await Promise.all(usersWithAssignments.map(async (row) => ({
+      id: Number(row.id),
+      roles: await getExplicitUserRolesForUser({ all, userId: Number(row.id) }),
+    })));
+    const explicitRoleMap = new Map(explicitRoleEntries.map((entry) => [entry.id, entry.roles]));
+    usersWithAssignments = usersWithAssignments.map((row) => ({
+      ...row,
+      assigned_roles: explicitRoleMap.get(Number(row.id)) || [],
     }));
 
     const totalRow = await get(

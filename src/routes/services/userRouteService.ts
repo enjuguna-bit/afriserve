@@ -1,7 +1,8 @@
 import type { RouteRegistrar, UserRouteDeps } from "../../types/routeDeps.js";
 import { getCurrentTenantId } from "../../utils/tenantStore.js";
 import { registerUserManagementRoutes } from "../modules/userManagementRouteModule.js";
-import { getUserRolesForUser, resolveAssignedRoles, sameRoleList } from "../../services/userRoleService.js";
+import { getExplicitUserRolesForUser, getUserRolesForUser, resolveAssignedRoles, sameRoleList } from "../../services/userRoleService.js";
+import { getTenantRoleDefinition } from "../../services/tenantRoleService.js";
 
 /**
  * @param {RouteRegistrar} app
@@ -24,6 +25,7 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
 
   function supportsBranchAssignments(role: unknown): boolean {
     const normalizedRole = String(normalizeRoleInput(role) || "").trim().toLowerCase();
+    if (normalizedRole.startsWith("custom_")) return true;
     return roleCatalog[normalizedRole]?.branchAssignment !== "prohibited";
   }
 
@@ -68,6 +70,7 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
       email: user.email,
       role: user.role,
       roles: Array.isArray(user.roles) ? user.roles : [],
+      assigned_roles: Array.isArray(user.assigned_roles) ? user.assigned_roles : [],
       is_active: user.is_active,
       deactivated_at: user.deactivated_at || null,
       failed_login_attempts: user.failed_login_attempts,
@@ -103,6 +106,7 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
       userId,
       primaryRole: user.role,
     });
+    user.assigned_roles = await getExplicitUserRolesForUser({ all, userId, tenantId });
     const effectiveRoles = resolveAssignedRoles({
       role: user.role,
       roles: user.roles,
@@ -133,7 +137,16 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
     const branchCount = branchCountInput == null ? null : parseId(branchCountInput);
     let primaryRegionId = primaryRegionIdInput == null ? null : parseId(primaryRegionIdInput);
     let selectedBranch: Record<string, any> | null | undefined = null;
-    const assignmentRule = roleCatalog[String(normalizeRoleInput(role) || "").trim().toLowerCase()]?.branchAssignment || "prohibited";
+    const customDefinition = String(normalizedRole || "").startsWith("custom_")
+      ? await getTenantRoleDefinition(normalizedRole)
+      : null;
+    if (String(normalizedRole || "").startsWith("custom_") && (!customDefinition || Number(customDefinition.is_active) !== 1)) {
+      throw createHttpError(400, `The selected role ${String(normalizedRole)} is unavailable`);
+    }
+    const assignmentRole = String(customDefinition?.base_role || normalizedRole || "").trim().toLowerCase();
+    const assignmentRule = customDefinition?.branch_assignment
+      || roleCatalog[assignmentRole]?.branchAssignment
+      || "prohibited";
     if (assignmentRule === "prohibited" && (branchIdInput != null || branchIds.length > 0)) {
       throw createHttpError(400, `The ${String(normalizedRole)} role does not support branch assignments`);
     }
@@ -182,7 +195,7 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
       return { branchId: resolvedBranchId, primaryRegionId: resolvedRegionId, areaBranchIds: [] };
     }
 
-    if (normalizedRole === "area_manager") {
+    if (assignmentRole === "area_manager") {
       if (branchId && branchIds.length > 0 && !branchIds.includes(branchId)) {
         throw createHttpError(400, "branchId must be included in branchIds for area_manager role");
       }

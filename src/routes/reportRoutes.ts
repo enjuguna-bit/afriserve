@@ -103,6 +103,81 @@ function registerReportRoutes(app: RouteRegistrar, deps: ReportRouteDeps) {
     "operations_manager",
     "area_manager",
   ];
+  const dashboardScopeRoles = new Set([
+    "admin", "ceo", "finance", "it", "operations_manager", "area_manager",
+  ]);
+
+  function reportContextAuthorize(...roles: string[]) {
+    const authorizeRole = authorize(...roles);
+    return (req: any, res: any, next: any) => authorizeRole(req, res, () => {
+      void (async () => {
+        const hasBranchFilter = String(req.query?.branchId || "").trim() !== "";
+        const branchId = hasBranchFilter ? parseId(req.query.branchId) : null;
+        if (hasBranchFilter && !branchId) {
+          res.status(400).json({ message: "Invalid branchId filter" });
+          return;
+        }
+
+        const officerTokens = [req.query?.officerIds, req.query?.officerId]
+          .flatMap((value: unknown) => Array.isArray(value) ? value : [value])
+          .flatMap((value: unknown) => String(value || "").split(","))
+          .map((value: string) => value.trim())
+          .filter((value: string) => value.length > 0 && value.toLowerCase() !== "all");
+        if (officerTokens.length === 0) {
+          next();
+          return;
+        }
+        const officerIds = [...new Set(officerTokens.map((value: string) => parseId(value)))].filter(
+          (value): value is number => Number.isInteger(value) && Number(value) > 0,
+        );
+        if (officerIds.length !== officerTokens.length) {
+          res.status(400).json({ message: "Invalid officerId or officerIds filter" });
+          return;
+        }
+
+        const user = req.user || {};
+        const assignedRoles = Array.isArray(user.authorizationRoles)
+          ? user.authorizationRoles
+          : [user.role, ...(Array.isArray(user.roles) ? user.roles : [])];
+        const hasOfficerManagementScope = assignedRoles
+          .map((role: unknown) => String(role || "").trim().toLowerCase())
+          .some((role: string) => dashboardScopeRoles.has(role));
+        if (!hasOfficerManagementScope && (officerIds.length !== 1 || officerIds[0] !== Number(user.sub))) {
+          res.status(403).json({ message: "Forbidden: loan officer dashboards are outside your scope." });
+          return;
+        }
+
+        const scope = await hierarchyService.resolveHierarchyScope(user);
+        if (branchId && !hierarchyService.isBranchInScope(scope, branchId)) {
+          res.status(403).json({ message: "Forbidden: branchId is outside your scope." });
+          return;
+        }
+        const scopedBranchIds = branchId
+          ? [branchId]
+          : (Array.isArray(scope?.branchIds) ? hierarchyService.normalizeIds(scope.branchIds) : []);
+        const branchClause = scopedBranchIds.length > 0
+          ? `AND u.branch_id IN (${scopedBranchIds.map(() => "?").join(", ")})`
+          : (scope?.level === "hq" ? "" : "AND 1 = 0");
+        const visibleOfficers = await (reportAll || all)(
+          `
+            SELECT u.id
+            FROM users u
+            WHERE u.tenant_id = ? AND u.is_active = 1
+              AND LOWER(TRIM(u.role)) = 'loan_officer'
+              AND u.id IN (${officerIds.map(() => "?").join(", ")})
+              ${branchClause}
+          `,
+          [getCurrentTenantId(), ...officerIds, ...scopedBranchIds],
+        );
+        const visibleIds = new Set(visibleOfficers.map((row: Record<string, unknown>) => Number(row.id)));
+        if (visibleIds.size !== officerIds.length) {
+          res.status(403).json({ message: "Forbidden: selected loan officer is inactive or outside your branch scope." });
+          return;
+        }
+        next();
+      })().catch(next);
+    });
+  }
   const reportCatalog: ReportFilterCatalogEntry[] = [
     {
       id: "operations-customers",
@@ -422,7 +497,7 @@ function registerReportRoutes(app: RouteRegistrar, deps: ReportRouteDeps) {
   app.get(
     "/api/reports/filter-options",
     authenticate,
-    authorize(...reportRoles),
+    reportContextAuthorize(...reportRoles),
     async (req, res, next) => {
       try {
         const scope = await hierarchyService.resolveHierarchyScope(req.user);
@@ -486,7 +561,7 @@ function registerReportRoutes(app: RouteRegistrar, deps: ReportRouteDeps) {
               scopeType: "overall",
             },
           ];
-        } else if (scopedOfficeIds.length > 0) {
+        } else if (scopedOfficeIds.length > 0 && !["investor", "partner"].includes(userRole)) {
           const scopedOfficePlaceholders = scopedOfficeIds.map(() => "?").join(", ");
           const tenantId = getCurrentTenantId();
           const scopedAgents = await readAll(
@@ -564,13 +639,29 @@ function registerReportRoutes(app: RouteRegistrar, deps: ReportRouteDeps) {
         const categories = categoryCatalog.filter((category) => availableCategories.has(category.id));
 
         let officeOptions: ReportFilterOfficeOption[] = [];
-        if (hqReportRoles.has(userRole)) {
+        if (userRole === "it") {
           officeOptions = [
             {
               id: "overall",
               name: "Overall Portfolio",
               scopeType: "overall",
             },
+          ];
+        } else if (hqReportRoles.has(userRole)) {
+          officeOptions = [
+            {
+              id: "overall",
+              name: "Overall Portfolio",
+              scopeType: "overall",
+            },
+            ...offices.map((row: Record<string, unknown>) => ({
+              id: Number(row.branch_id || 0),
+              name: String(row.branch_name || ""),
+              code: String(row.branch_code || ""),
+              regionId: Number(row.region_id || 0),
+              regionName: row.region_name ? String(row.region_name) : null,
+              scopeType: "branch" as const,
+            })),
           ];
         } else if (userRole === "area_manager") {
           const regions = new Map<number, ReportFilterOfficeOption>();
@@ -611,7 +702,7 @@ function registerReportRoutes(app: RouteRegistrar, deps: ReportRouteDeps) {
           agents,
           ui: {
             levelLocked: hqReportRoles.has(userRole) || userRole === "area_manager",
-            officeLocked: hqReportRoles.has(userRole),
+            officeLocked: userRole === "it",
             agentLocked: hqReportRoles.has(userRole),
             officeLabel: userRole === "area_manager" ? "Area" : "Office",
             officePlaceholder: hqReportRoles.has(userRole)
@@ -629,12 +720,12 @@ function registerReportRoutes(app: RouteRegistrar, deps: ReportRouteDeps) {
     },
   );
 
-  app.get("/api/reports/loans-due", authenticate, authorize(...reportRoles), async (req, res, next) => {
+  app.get("/api/reports/loans-due", authenticate, reportContextAuthorize(...reportRoles), async (req, res, next) => {
     req.url = req.originalUrl.replace("/api/reports/loans-due", "/api/reports/dues");
     next();
   });
 
-  app.get("/api/reports/mpesa-payments", authenticate, authorize(...reportRoles), async (req, res, next) => {
+  app.get("/api/reports/mpesa-payments", authenticate, reportContextAuthorize(...reportRoles), async (req, res, next) => {
     req.url = req.originalUrl.replace("/api/reports/mpesa-payments", "/api/reports/collections");
     next();
   });
@@ -679,7 +770,7 @@ function registerReportRoutes(app: RouteRegistrar, deps: ReportRouteDeps) {
     all: readAll,
     executeTransaction,
     authenticate,
-    authorize,
+    authorize: reportContextAuthorize,
     parseId,
     writeAuditLog,
     hierarchyService,

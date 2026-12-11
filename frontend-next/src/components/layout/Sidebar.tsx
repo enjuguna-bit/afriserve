@@ -64,7 +64,7 @@ export function Sidebar() {
   const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>({})
 
   const displayName = user?.full_name || 'Afriserve User'
-  const displayRole = user?.role_description || user?.role || 'Operations'
+  const displayRole = user?.role_label || user?.role_description || user?.role || 'Operations'
   const displayBranch = user?.branch_name || user?.region_name || 'Assigned portfolio'
 
   function itemMatchesPath(item: SidebarNavItem): boolean {

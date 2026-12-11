@@ -67,6 +67,9 @@ model users {
   user_custom_permissions        user_custom_permissions[]         @relation("UserCustomPermissionsUser")
   granted_custom_permissions     user_custom_permissions[]         @relation("UserCustomPermissionsGrantor")
   user_roles                     user_roles[]
+  tenant_roles_created           tenant_roles[]                    @relation("TenantRoleCreatedByUser")
+  tenant_roles_updated           tenant_roles[]                    @relation("TenantRoleUpdatedByUser")
+  tenant_role_permissions_updated tenant_role_permissions[]         @relation("TenantRolePermissionUpdatedByUser")
 
   @@index([branch_id])
   @@index([primary_region_id])
@@ -95,6 +98,7 @@ model permissions {
 
   role_permissions        role_permissions[]
   user_custom_permissions user_custom_permissions[]
+  tenant_role_permissions tenant_role_permissions[]
 
   @@map("permissions")
 }
@@ -125,6 +129,47 @@ model user_custom_permissions {
   @@index([permission_id])
   @@index([granted_by_user_id])
   @@map("user_custom_permissions")
+}
+
+model tenant_roles {
+  tenant_id          String
+  role               String
+  label              String
+  description        String   @default("")
+  base_role          String
+  branch_assignment  String   @default("prohibited")
+  scope_priority     Int      @default(3)
+  is_system          Int      @default(0)
+  is_protected       Int      @default(0)
+  is_active          Int      @default(1)
+  created_by_user_id Int?
+  updated_by_user_id Int?
+  created_at         DateTime @db.Timestamptz(3)
+  updated_at         DateTime @db.Timestamptz(3)
+
+  created_by_user users? @relation("TenantRoleCreatedByUser", fields: [created_by_user_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  updated_by_user users? @relation("TenantRoleUpdatedByUser", fields: [updated_by_user_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  permissions      tenant_role_permissions[]
+
+  @@id([tenant_id, role])
+  @@index([tenant_id, is_active, role], map: "idx_tenant_roles_active")
+  @@map("tenant_roles")
+}
+
+model tenant_role_permissions {
+  tenant_id          String
+  role               String
+  permission_id      String
+  created_at         DateTime @db.Timestamptz(3)
+  updated_by_user_id Int?
+
+  tenant_role tenant_roles @relation(fields: [tenant_id, role], references: [tenant_id, role], onDelete: Cascade, onUpdate: Cascade)
+  permission  permissions @relation(fields: [permission_id], references: [permission_id], onDelete: Cascade, onUpdate: Cascade)
+  updated_by  users? @relation("TenantRolePermissionUpdatedByUser", fields: [updated_by_user_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@id([tenant_id, role, permission_id])
+  @@index([tenant_id, role], map: "idx_tenant_role_permissions_lookup")
+  @@map("tenant_role_permissions")
 }
 
 model tenants {

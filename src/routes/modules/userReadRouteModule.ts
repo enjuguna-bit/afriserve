@@ -5,6 +5,7 @@ import { createUserReadRepository } from "../../repositories/userReadRepository.
 import { requirePermission } from "../../middleware/permissions.js";
 import type { HierarchyScope } from "../../types/dataLayer.js";
 import { resolveAssignedRoles, selectMostRestrictiveRole } from "../../services/userRoleService.js";
+import { listTenantRoleDefinitions } from "../../services/tenantRoleService.js";
 
 const hqVisibilityRoles = new Set(["admin", "ceo", "finance", "it"]);
 const assignmentVisibilityRoles = new Set(["area_manager", "investor", "partner"]);
@@ -153,21 +154,40 @@ function registerUserReadRoutes(options: UserManagementRouteOptions) {
       const scope = await hierarchyService.resolveHierarchyScope(req.user);
       const counts = await userReadRepository.listUserRoleCounts(scope);
       const countMap = new Map(counts.map((row) => [row.role, row]));
-      const roles = allowedRoles.map((roleKey) => {
-        const metadata = roleCatalog[roleKey] || {};
+      const definitions = await listTenantRoleDefinitions(getCurrentTenantId());
+      const roleOrder = new Map(allowedRoles.map((role, index) => [role, index]));
+      const roles = definitions
+        .filter((definition) => Number(definition.is_active) === 1)
+        .sort((left, right) => {
+          const leftRole = String(left.role || "");
+          const rightRole = String(right.role || "");
+          const leftIndex = roleOrder.get(leftRole);
+          const rightIndex = roleOrder.get(rightRole);
+          if (leftIndex !== undefined && rightIndex !== undefined) return leftIndex - rightIndex;
+          if (leftIndex !== undefined) return -1;
+          if (rightIndex !== undefined) return 1;
+          return String(left.label || leftRole).localeCompare(String(right.label || rightRole));
+        })
+        .map((definition) => {
+        const roleKey = String(definition.role || "");
+        const metadata = roleCatalog[String(definition.base_role || roleKey) as keyof typeof roleCatalog] || {};
         const aggregate = countMap.get(roleKey);
         return {
           key: roleKey,
-          label: metadata.label || roleKey,
-          description: metadata.description || "",
-          scopePriority: Number(metadata.scopePriority) || 0,
-          scopeRule: metadata.scopeRule || "",
-          branchAssignment: metadata.branchAssignment || "prohibited",
+          label: String(definition.label || roleKey),
+          description: String(definition.description || ""),
+          scopePriority: Number(definition.scope_priority) || 0,
+          scopeRule: String(definition.branch_assignment || ""),
+          branchAssignment: String(definition.branch_assignment || "prohibited"),
+          baseRole: String(definition.base_role || roleKey),
+          isSystem: Number(definition.is_system) === 1,
+          isProtected: Number(definition.is_protected) === 1,
+          isActive: Number(definition.is_active) === 1,
           capabilities: Array.isArray(metadata.capabilities) ? metadata.capabilities : [],
           assignedUsers: Number(aggregate?.total_users || 0),
           activeUsers: Number(aggregate?.active_users || 0),
         };
-      });
+        });
       res.status(200).json({ roles });
     } catch (error) { next(error); }
   });

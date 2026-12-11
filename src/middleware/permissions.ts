@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { checkUserPermission, hasRolePermissionFallback } from "../services/permissionService.js";
+import { getEffectivePermissionsForUser, hasRolePermissionFallback } from "../services/permissionService.js";
 import type { PermissionCode } from "../services/permissionService.js";
 import { resolveAssignedRoles } from "../services/userRoleService.js";
 import type { LoggerLike } from "../types/runtime.js";
@@ -71,17 +71,13 @@ function requireAnyPermission(...permissionCodes: PermissionCode[]) {
       return;
     }
 
-    const effectivePermissions = normalizePermissionList(user.permissions);
-    let permitted = effectivePermissions.some((permission) => requestedPermissions.includes(permission));
-
-    if (!permitted) {
-      for (const permission of requestedPermissions) {
-        if (await checkUserPermission(userId, roles, permission)) {
-          permitted = true;
-          break;
-        }
-      }
-    }
+    // Session permissions are for UI rendering only. Re-read the current role and
+    // user overrides on every protected request so revocations take effect even
+    // when an access token or another server's session cache is stale.
+    const currentPermissions = normalizePermissionList(
+      await getEffectivePermissionsForUser(userId, roles),
+    );
+    const permitted = currentPermissions.some((permission) => requestedPermissions.includes(permission));
 
     if (!permitted) {
       const denialPayload: Record<string, unknown> = {

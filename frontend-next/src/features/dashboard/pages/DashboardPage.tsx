@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AsyncState } from '../../../components/common/AsyncState'
 import { useAuth } from '../../../hooks/useAuth'
@@ -39,6 +39,7 @@ type DashboardFilterOptionsPayload = {
     name: string
     role?: string | null
     branchId?: number | null
+    branchName?: string | null
   }>
   scope?: {
     branchId?: number | null
@@ -162,6 +163,7 @@ function getFocusableElements(container: HTMLElement | null) {
 
 export function DashboardPage() {
   const { user } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [selectedOfficeId, setSelectedOfficeId] = useState('')
   const [selectedOfficerId, setSelectedOfficerId] = useState('')
   const [draftOfficeId, setDraftOfficeId] = useState('')
@@ -177,7 +179,26 @@ export function DashboardPage() {
   const monthStart = useMemo(() => startOfMonthIso(now), [now])
   const nowIso = useMemo(() => now.toISOString(), [now])
   const normalizedRole = String(user?.role || '').trim().toLowerCase()
-  const isBranchManager = normalizedRole === 'operations_manager' || normalizedRole === 'admin'
+  const normalizedRoles = new Set(
+    [user?.role, ...(Array.isArray(user?.roles) ? user.roles : []), ...(Array.isArray(user?.authorization_roles) ? user.authorization_roles : [])]
+      .map((role) => String(role || '').trim().toLowerCase())
+      .filter(Boolean),
+  )
+  const effectivePermissionSet = new Set(Array.isArray(user?.permissions) ? user.permissions : [])
+  const canReadClientDirectory = Array.isArray(user?.permissions)
+    ? effectivePermissionSet.has('client.view')
+    : [
+    'admin', 'ceo', 'finance', 'operations_manager', 'branch_manager', 'it', 'area_manager', 'loan_officer',
+    ].some((role) => normalizedRoles.has(role))
+  const canReadLoanRecords = Array.isArray(user?.permissions)
+    ? effectivePermissionSet.has('loan.view')
+    : [
+    'admin', 'ceo', 'finance', 'operations_manager', 'branch_manager', 'it', 'area_manager', 'loan_officer', 'cashier',
+    ].some((role) => normalizedRoles.has(role))
+  const isPortfolioViewer = ['investor', 'partner'].some((role) => normalizedRoles.has(role))
+  const isBranchScopedManager = normalizedRoles.has('operations_manager')
+  const isBranchManager = isBranchScopedManager || normalizedRoles.has('admin')
+  const canSwitchDashboardContext = isBranchManager || isPortfolioViewer
 
   useEffect(() => {
     function refreshDates() {
@@ -192,20 +213,31 @@ export function DashboardPage() {
   const dashboardFilterOptionsQuery = useQuery({
     queryKey: queryKeys.reports.filterOptions({ agentRole: 'loan_officer' }),
     queryFn: () => getReportFilterOptions({ agentRole: 'loan_officer' }),
-    enabled: isBranchManager,
+    enabled: canSwitchDashboardContext,
     ...queryPolicies.report,
   })
 
   const dashboardFilterOptions = dashboardFilterOptionsQuery.data as DashboardFilterOptionsPayload | undefined
-  const normalizedFilterOptions = useMemo(() => ({
-    offices: Array.isArray(dashboardFilterOptions?.offices) ? dashboardFilterOptions.offices : [],
+  const normalizedFilterOptions = useMemo(() => {
+    const serverOffices = Array.isArray(dashboardFilterOptions?.offices) ? dashboardFilterOptions.offices : []
+    const branchOffices = serverOffices.filter((entry) => String(entry.scopeType || '').toLowerCase() === 'branch')
+    const offices = isPortfolioViewer && branchOffices.length > 1
+      ? [{ id: 'all-assigned', name: 'All assigned branches', scopeType: 'overall' }, ...branchOffices]
+      : serverOffices
+    return {
+    offices,
     agents: Array.isArray(dashboardFilterOptions?.agents) ? dashboardFilterOptions.agents : [],
     officeLabel: dashboardFilterOptions?.ui?.officeLabel || 'Office',
     agentLabel: dashboardFilterOptions?.ui?.agentLabel || 'Agent',
     scopedBranchId: toPositiveNumber(dashboardFilterOptions?.scope?.branchId),
-  }), [dashboardFilterOptions])
+  }
+  }, [dashboardFilterOptions, isPortfolioViewer])
   const { offices, agents, officeLabel, agentLabel, scopedBranchId } = normalizedFilterOptions
   const fallbackOfficeId = useMemo(() => {
+    if (isPortfolioViewer) {
+      if (offices.some((entry) => String(entry.id) === 'all-assigned')) return 'all-assigned'
+      return String(offices.find((entry) => String(entry.scopeType || '').toLowerCase() === 'branch')?.id || '')
+    }
     if (!isBranchManager || offices.length === 0) {
       return ''
     }
@@ -216,10 +248,26 @@ export function DashboardPage() {
     ))
 
     return String(preferredOffice?.id ?? offices[0].id ?? '')
-  }, [isBranchManager, offices, scopedBranchId])
+  }, [isBranchManager, isPortfolioViewer, offices, scopedBranchId])
+  useEffect(() => {
+    const requestedBranchId = String(searchParams.get('branchId') || '')
+    const requestedScope = String(searchParams.get('dashboardScope') || '')
+    if (requestedBranchId && offices.some((entry) => String(entry.id) === requestedBranchId)) {
+      setSelectedOfficeId(requestedBranchId)
+    } else if (requestedScope === 'all' && offices.some((entry) => String(entry.id) === 'all-assigned')) {
+      setSelectedOfficeId('all-assigned')
+    } else {
+      setSelectedOfficeId(fallbackOfficeId)
+    }
+    setSelectedOfficerId(String(searchParams.get('officerId') || ''))
+  }, [fallbackOfficeId, offices, searchParams])
   const effectiveSelectedOfficeId = selectedOfficeId && offices.some((entry) => String(entry.id) === String(selectedOfficeId))
     ? selectedOfficeId
-    : fallbackOfficeId
+    : (searchParams.get('dashboardScope') === 'all' && offices.some((entry) => String(entry.id) === 'all-assigned')
+      ? 'all-assigned'
+      : (toPositiveNumber(searchParams.get('branchId')) && offices.some((entry) => String(entry.id) === searchParams.get('branchId'))
+        ? String(searchParams.get('branchId'))
+        : fallbackOfficeId))
 
   const selectedOffice = useMemo(
     () => offices.find((entry) => String(entry.id) === String(effectiveSelectedOfficeId)) || null,
@@ -270,7 +318,7 @@ export function DashboardPage() {
     : ''
   const selectedOfficeScopeType = String(selectedOffice?.scopeType || '').trim().toLowerCase()
   const isOverallOfficeScope = selectedOfficeScopeType === 'overall'
-  const branchIdFilter = isBranchManager
+  const branchIdFilter = canSwitchDashboardContext
     ? resolveDashboardBranchIdFilter({
       normalizedRole,
       selectedOffice,
@@ -287,20 +335,26 @@ export function DashboardPage() {
     () => availableAgents.find((entry) => String(entry.id) === String(effectiveSelectedOfficerId)) || null,
     [availableAgents, effectiveSelectedOfficerId],
   )
-  const canFilterDashboard = isBranchManager && agents.length > 0
+  const canFilterDashboard = isBranchManager && agents.length > 0 && !isBranchScopedManager
+  const canSwitchOfficerDirectly = isBranchScopedManager && agents.length > 0
+  const canSelectInvestorBranch = isPortfolioViewer && offices.filter((entry) => String(entry.scopeType || '').toLowerCase() === 'branch').length > 1
   const dashboardModeLabel = activeAgent
     ? `${activeAgent.name} dashboard`
-    : (isOverallOfficeScope ? 'Portfolio dashboard' : 'Branch dashboard')
+    : (isPortfolioViewer || isOverallOfficeScope ? 'Portfolio dashboard' : 'Branch dashboard')
   const loadingText = activeAgent
     ? 'Loading officer dashboard...'
-    : (isBranchManager
-      ? (isOverallOfficeScope ? 'Loading portfolio dashboard...' : 'Loading branch dashboard...')
-      : 'Loading dashboard...')
+    : (isPortfolioViewer
+      ? 'Loading portfolio dashboard...'
+      : (isBranchManager
+        ? (isOverallOfficeScope ? 'Loading portfolio dashboard...' : 'Loading branch dashboard...')
+        : 'Loading dashboard...'))
   const errorText = activeAgent
     ? 'Unable to load officer dashboard.'
-    : (isBranchManager
-      ? (isOverallOfficeScope ? 'Unable to load portfolio dashboard.' : 'Unable to load branch dashboard.')
-      : 'Unable to load dashboard.')
+    : (isPortfolioViewer
+      ? 'Unable to load portfolio dashboard.'
+      : (isBranchManager
+        ? (isOverallOfficeScope ? 'Unable to load portfolio dashboard.' : 'Unable to load branch dashboard.')
+        : 'Unable to load dashboard.'))
 
   const clientsQuery = useClients({
     limit: 1,
@@ -309,7 +363,7 @@ export function DashboardPage() {
     sortOrder: 'desc',
     ...(branchIdFilter ? { branchId: branchIdFilter } : {}),
     ...(officerIdFilter ? { officerId: officerIdFilter } : {}),
-  })
+  }, canReadClientDirectory)
   const portfolioQuery = useQuery({
     queryKey: ['dashboard', 'portfolio', reportParams],
     queryFn: () => getPortfolioReport(reportParams),
@@ -361,7 +415,7 @@ export function DashboardPage() {
   })
 
   const isLoading = (
-    clientsQuery.isLoading
+    (canReadClientDirectory && clientsQuery.isLoading)
     || portfolioQuery.isLoading
     || monthlyClientSummaryQuery.isLoading
     || monthlyDisbursementsQuery.isLoading
@@ -372,7 +426,7 @@ export function DashboardPage() {
     || arrearsQuery.isLoading
   )
   const isError = (
-    clientsQuery.isError
+    (canReadClientDirectory && clientsQuery.isError)
     || portfolioQuery.isError
     || monthlyClientSummaryQuery.isError
     || monthlyDisbursementsQuery.isError
@@ -395,7 +449,9 @@ export function DashboardPage() {
   } | undefined
   const arrearsSummary = (arrearsQuery.data as { summary?: SummaryPayload } | undefined)?.summary || {}
 
-  const borrowerCount = Number(clientsQuery.data?.paging.total || 0)
+  const borrowerCount = canReadClientDirectory
+    ? Number(clientsQuery.data?.paging.total || 0)
+    : Number(monthlyClientSummary.active_borrowers || monthlyClientSummary.total_active_clients || 0)
   const activeLoans = Number(portfolio?.active_loans || 0)
   const outstandingBalance = Number(portfolio?.outstanding_balance || 0)
   const monthlyNewCustomers = Number(monthlyClientSummary.new_clients_registered || 0)
@@ -708,10 +764,23 @@ export function DashboardPage() {
     par60ArrearsReportFilterParams,
     par90ArrearsReportFilterParams,
   ])
-  const branchLabel = user?.branch_name || 'Assigned branch'
+  const dashboardScaffoldShortcutTargets = isPortfolioViewer
+    ? {
+      ...scaffoldShortcutTargets,
+      overdueInstallments: {
+        ...scaffoldShortcutTargets.overdueInstallments,
+        destinationRoute: undefined,
+      },
+    }
+    : scaffoldShortcutTargets
+  const branchLabel = activeAgent?.branchName
+    || (String(selectedOffice?.scopeType || '').toLowerCase() === 'branch' ? selectedOffice?.name : null)
+    || (isPortfolioViewer ? 'All assigned branches' : null)
+    || user?.branch_name
+    || 'Assigned branch'
   const heroHeadline = activeAgent
     ? activeAgent.name
-    : (isOverallOfficeScope ? (selectedOffice?.name || 'Dashboard') : (isBranchManager ? branchLabel : 'Dashboard'))
+    : (selectedOffice?.name || (isBranchManager ? branchLabel : (isPortfolioViewer ? 'Investor portfolio' : 'Dashboard')))
 
   const heroSubtitle = activeAgent
     ? `${branchLabel} - ${activeAgent.name}`
@@ -764,9 +833,11 @@ export function DashboardPage() {
       label: 'Active loans',
       value: String(activeLoans),
       meta: `OLB Ksh ${formatCurrency(outstandingBalance)}`,
-      destinationRoute: '/loans',
-      filterParams: activePortfolioFilterParams,
-      ariaLabel: 'Open the active loan facilities for this dashboard scope',
+      destinationRoute: isPortfolioViewer ? '/reports' : (canReadLoanRecords ? '/loans' : undefined),
+      filterParams: isPortfolioViewer ? portfolioReportFilterParams : activePortfolioFilterParams,
+      ariaLabel: isPortfolioViewer
+        ? 'Open the portfolio report for this assigned branch scope'
+        : 'Open the active loan facilities for this dashboard scope',
       toneClass: '',
     },
   ]
@@ -842,7 +913,7 @@ export function DashboardPage() {
       label: 'Declined loans',
       value: String(monthlyDeclinedLoans),
       meta: 'Applications declined',
-      destinationRoute: '/loans',
+      destinationRoute: canReadLoanRecords ? '/loans' : undefined,
       filterParams: rejectedLoansFilterParams,
       ariaLabel: 'Open rejected loans for this dashboard scope',
       toneClass: monthlyDeclinedLoans > 0 ? styles.textAmber : '',
@@ -859,12 +930,52 @@ export function DashboardPage() {
   function applyDashboardFilter() {
     setSelectedOfficeId(effectiveDraftOfficeId)
     setSelectedOfficerId(effectiveDraftOfficerId)
+    const next = new URLSearchParams(searchParams)
+    next.delete('branchId')
+    next.delete('dashboardScope')
+    next.delete('officerId')
+    if (String(draftSelectedOffice?.scopeType || '').toLowerCase() === 'overall') {
+      next.set('dashboardScope', 'all')
+    } else {
+      const nextBranchId = toPositiveNumber(effectiveDraftOfficeId)
+      if (nextBranchId) next.set('branchId', String(nextBranchId))
+    }
+    const nextOfficerId = toPositiveNumber(effectiveDraftOfficerId)
+    if (nextOfficerId) next.set('officerId', String(nextOfficerId))
+    setSearchParams(next)
     closeFilter()
   }
 
   function resetOfficerFilter() {
     setSelectedOfficerId('')
     setDraftOfficerId('')
+    const next = new URLSearchParams(searchParams)
+    next.delete('officerId')
+    setSearchParams(next)
+  }
+
+  function switchInvestorDashboardContext(nextOfficeId: string) {
+    setSelectedOfficeId(nextOfficeId)
+    setSelectedOfficerId('')
+    const next = new URLSearchParams(searchParams)
+    next.delete('branchId')
+    next.delete('dashboardScope')
+    next.delete('officerId')
+    if (nextOfficeId === 'all-assigned') {
+      next.set('dashboardScope', 'all')
+    } else if (toPositiveNumber(nextOfficeId)) {
+      next.set('branchId', nextOfficeId)
+    }
+    setSearchParams(next)
+  }
+
+  function switchManagerDashboardContext(nextOfficerId: string) {
+    setSelectedOfficerId(nextOfficerId)
+    setDraftOfficerId(nextOfficerId)
+    const next = new URLSearchParams(searchParams)
+    if (nextOfficerId) next.set('officerId', nextOfficerId)
+    else next.delete('officerId')
+    setSearchParams(next, { replace: true })
   }
 
   function handleFilterModalKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
@@ -966,6 +1077,29 @@ export function DashboardPage() {
               Open approvals queue
             </Link>
           )}
+          {isPortfolioViewer && (
+            <div className={styles.scopeSummaryInline}>
+              {canSelectInvestorBranch ? (
+                <label className={styles.contextSelector}>
+                  <span>Viewing performance for</span>
+                  <select
+                    aria-label="Select investor dashboard branch"
+                    value={effectiveSelectedOfficeId}
+                    onChange={(event) => switchInvestorDashboardContext(event.target.value)}
+                  >
+                    {offices.map((entry) => (
+                      <option key={entry.id} value={entry.id}>{entry.name}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <span className={styles.scopeChip}>
+                  Viewing: <strong>{selectedOffice?.name || (offices.length === 0 ? 'Institution portfolio' : branchLabel)}</strong>
+                </span>
+              )}
+              <span className={styles.scopeChip}>{dashboardModeLabel}</span>
+            </div>
+          )}
           {canFilterDashboard && (
             <div className={styles.scopeSummaryInline}>
               <span className={styles.scopeChip}>
@@ -990,6 +1124,24 @@ export function DashboardPage() {
               )}
             </div>
           )}
+          {canSwitchOfficerDirectly && (
+            <label className={styles.contextSelector}>
+              <span>Viewing performance for</span>
+              <select
+                aria-label="Select branch manager dashboard view"
+                value={effectiveSelectedOfficerId}
+                onChange={(event) => switchManagerDashboardContext(event.target.value)}
+              >
+                <option value="">Entire Branch</option>
+                {availableAgents.map((entry) => (
+                  <option key={entry.id} value={entry.id}>{entry.name} – Loan Officer</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {isBranchManager && !canFilterDashboard && !canSwitchOfficerDirectly && (
+            <span className={styles.scopeChip}>Viewing: <strong>{selectedOffice?.name || branchLabel}</strong></span>
+          )}
         </div>
       </section>
 
@@ -1000,7 +1152,7 @@ export function DashboardPage() {
         errorText={errorText}
         onRetry={() => {
           void Promise.all([
-            clientsQuery.refetch(),
+            ...(canReadClientDirectory ? [clientsQuery.refetch()] : []),
             portfolioQuery.refetch(),
             monthlyClientSummaryQuery.refetch(),
             monthlyDisbursementsQuery.refetch(),
@@ -1152,28 +1304,34 @@ export function DashboardPage() {
 
                 <div className={styles.kpiGrid}>
                   <DashboardMetricCard
-                    className={`${styles.kpiCard} ${styles.kpiCardInteractive}`}
-                    destinationRoute="/clients"
+                    className={`${styles.kpiCard} ${canReadClientDirectory ? styles.kpiCardInteractive : ''}`.trim()}
+                    destinationRoute={canReadClientDirectory ? '/clients' : undefined}
                     filterParams={dashboardListFilterParams}
-                    ariaLabel="Open the customer register for this dashboard scope"
+                    ariaLabel={canReadClientDirectory ? 'Open the customer register for this dashboard scope' : undefined}
                   >
-                    <div className={styles.kpiLabel}>Customers</div>
+                    <div className={styles.kpiLabel}>{canReadClientDirectory ? 'Customers' : 'Active borrowers'}</div>
                     <div className={styles.kpiValue}>{borrowerCount}</div>
                     <div className={styles.kpiMeta}>
-                      <span className={styles.kpiLink}>Open customer register</span>
+                      {canReadClientDirectory
+                        ? <span className={styles.kpiLink}>Open customer register</span>
+                        : <span>Across assigned branches</span>}
                     </div>
                   </DashboardMetricCard>
 
                   <DashboardMetricCard
-                    className={`${styles.kpiCard} ${styles.kpiCardInteractive}`}
-                    destinationRoute="/loans"
-                    filterParams={activePortfolioFilterParams}
-                    ariaLabel="Open the active loan facilities for this dashboard scope"
+                    className={`${styles.kpiCard} ${(isPortfolioViewer || canReadLoanRecords) ? styles.kpiCardInteractive : ''}`.trim()}
+                    destinationRoute={isPortfolioViewer ? '/reports' : (canReadLoanRecords ? '/loans' : undefined)}
+                    filterParams={isPortfolioViewer ? portfolioReportFilterParams : activePortfolioFilterParams}
+                    ariaLabel={isPortfolioViewer
+                      ? 'Open the portfolio report for this assigned branch scope'
+                      : 'Open the active loan facilities for this dashboard scope'}
                   >
                     <div className={styles.kpiLabel}>Active loans</div>
                     <div className={styles.kpiValue}>{activeLoans}</div>
                     <div className={styles.kpiMeta}>
-                      <span className={styles.kpiLink}>Open loan facilities</span>
+                      {isPortfolioViewer
+                        ? <span className={styles.kpiLink}>Open portfolio report</span>
+                        : (canReadLoanRecords ? <span className={styles.kpiLink}>Open loan facilities</span> : null)}
                     </div>
                   </DashboardMetricCard>
 
@@ -1324,7 +1482,7 @@ export function DashboardPage() {
               repaidLoanCount={repaidLoanCount}
               writtenOffBalance={writtenOffBalance}
               overdueInstallments={overdueInstallments}
-              shortcutTargets={scaffoldShortcutTargets}
+              shortcutTargets={dashboardScaffoldShortcutTargets}
             />
           </Suspense>
 
@@ -1422,7 +1580,7 @@ export function DashboardPage() {
             <div className={styles.modalHeader}>
               <div>
                 <h2 id="dashboard-filter-title">Filter Dashboard</h2>
-                <p id="dashboard-filter-description">Choose an office and officer to switch from branch totals to an officer dashboard.</p>
+                <p id="dashboard-filter-description">Choose an authorised branch and, optionally, a loan officer.</p>
               </div>
               <button type="button" className={styles.modalClose} onClick={closeFilter} aria-label="Close dashboard filter">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'block', margin: 'auto' }}>

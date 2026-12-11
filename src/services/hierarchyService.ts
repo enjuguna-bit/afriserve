@@ -400,15 +400,26 @@ function createHierarchyService({ get: _get, all: _all, executeTransaction: _exe
       roles: scopedUser.roles,
       fallbackRole: scopedUser.role,
     });
-    const roleKey = [...resolvedRoles].sort((left, right) => left.localeCompare(right)).join("|")
+    const tenantId = getCurrentTenantId();
+    const customRoleRows = resolvedRoles.filter((role) => role.startsWith("custom_"));
+    const customRoleProfiles = customRoleRows.length > 0
+      ? await _all(
+        `SELECT role, base_role FROM tenant_roles WHERE tenant_id = ? AND is_active = 1 AND role IN (${customRoleRows.map(() => "?").join(", ")})`,
+        [tenantId, ...customRoleRows],
+      )
+      : [];
+    const scopeRoles = [...new Set([
+      ...resolvedRoles,
+      ...customRoleProfiles.map((row) => String(row.base_role || "").trim().toLowerCase()).filter(Boolean),
+    ])];
+    const roleKey = [...scopeRoles].sort((left, right) => left.localeCompare(right)).join("|")
       || String(scopedUser.role || "").trim().toLowerCase();
     const cached = readCachedScope(scopedUser.sub, roleKey);
     if (cached) {
       return cached;
     }
 
-    const tenantId = getCurrentTenantId();
-    const role = selectMostRestrictiveRole(resolvedRoles) || String(scopedUser.role || "").trim().toLowerCase();
+    const role = selectMostRestrictiveRole(scopeRoles) || String(scopedUser.role || "").trim().toLowerCase();
     if (hqRoles.has(role)) {
       const hqScope: HierarchyScope = {
         level: "hq",

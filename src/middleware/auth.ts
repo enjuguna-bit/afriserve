@@ -3,7 +3,8 @@ import type { LoggerLike } from "../types/runtime.js";
 import jwt from "jsonwebtoken";
 import crypto from "node:crypto";
 import { normalizeRoleInput } from "../config/roles.js";
-import { getEffectivePermissionsForUser } from "../services/permissionService.js";
+import { checkUserPermission, getEffectivePermissionsForUser } from "../services/permissionService.js";
+import { getRoleAuthorizationAliases } from "../services/tenantRoleService.js";
 import { loadUserWithPrivilegedTenantFallback } from "../services/authTenantLookupService.js";
 import { resolveAssignedRoles } from "../services/userRoleService.js";
 import { resolveJwtSecretConfig } from "../utils/jwtSecrets.js";
@@ -72,6 +73,10 @@ function createAuthMiddleware({
 
     if (Number(user.is_active || 0) === 1) {
       user.roles = lookupResult.roles;
+      user.authorizationRoles = await getRoleAuthorizationAliases(
+        resolveAssignedRoles({ role: user.role, roles: lookupResult.roles || user.role }),
+        lookupResult.lookupTenantId,
+      );
       user.permissions = await getEffectivePermissionsForUser(userId, lookupResult.roles || user.role, {
         tenantId: lookupResult.lookupTenantId,
       });
@@ -246,6 +251,7 @@ function createAuthMiddleware({
         email: String(user.email || ""),
         role: primaryRole,
         roles: resolvedRoles,
+        authorizationRoles: Array.isArray(user.authorizationRoles) ? user.authorizationRoles : resolvedRoles,
         permissions: Array.isArray(user.permissions) ? user.permissions : [],
         fullName: String(user.full_name || ""),
         tokenVersion: currentVersion,
@@ -285,31 +291,48 @@ function createAuthMiddleware({
         role: authReq.user?.role,
         roles: authReq.user?.roles,
       });
+      const authorizationRoles = Array.isArray(authReq.user?.authorizationRoles)
+        ? authReq.user.authorizationRoles
+        : currentRoles;
       const currentRole = currentRoles[0] || "";
-      const isAllowed = currentRoles.some((r) => allowedRoles.has(r));
+      void (async () => {
+        const isAllowed = authorizationRoles.some((r) => allowedRoles.has(normalizeRoleForAuthorize(r)));
+        const requiredPermissions = inferRequestPermissions(req);
+        const missingPermissions: string[] = [];
+        if (authReq.user && isAllowed && requiredPermissions.length > 0) {
+          for (const permission of requiredPermissions) {
+            // Session/menu caches can be stale across server instances after a permission revoke.
+            // Re-read effective access for every protected API capability check.
+            const permitted = await checkUserPermission(Number(authReq.user.sub), currentRoles, permission as any);
+            if (!permitted) missingPermissions.push(permission);
+          }
+        }
+        const permitted = Boolean(authReq.user && isAllowed && missingPermissions.length === 0);
 
-      // Logger is attached to app.locals by the bootstrap process, not typed on Request
-      const appLocals = (req as unknown as { app?: { locals?: { logger?: LoggerLike } } }).app?.locals;
-      const logger = appLocals?.logger;
+        // Logger is attached to app.locals by the bootstrap process, not typed on Request
+        const appLocals = (req as unknown as { app?: { locals?: { logger?: LoggerLike } } }).app?.locals;
+        const logger = appLocals?.logger;
+        const logPayload = {
+          path: req.originalUrl || req.url,
+          method: req.method,
+          requestId: authReq.requestId ?? null,
+          role: currentRole,
+          roles: currentRoles,
+          allowedRoles: [...allowedRoles],
+          requiredPermissions,
+        };
+        if (!permitted) {
+          logger?.warn?.("authz.role.decision", { ...logPayload, decision: "deny" });
+          res.status(403).json({
+            message: missingPermissions.length > 0 ? "Forbidden: insufficient permission" : "Forbidden: insufficient role",
+            ...(missingPermissions.length > 0 ? { permissions: missingPermissions } : {}),
+          });
+          return;
+        }
 
-      const logPayload = {
-        path: req.originalUrl || req.url,
-        method: req.method,
-        requestId: authReq.requestId ?? null,
-        role: currentRole,
-        roles: currentRoles,
-        allowedRoles: [...allowedRoles],
-      };
-
-      if (!authReq.user || !isAllowed) {
-        logger?.warn?.("authz.role.decision", { ...logPayload, decision: "deny" });
-        res.status(403).json({ message: "Forbidden: insufficient role" });
-        return;
-      }
-
-      logger?.debug?.("authz.role.decision", { ...logPayload, decision: "allow" });
-
-      next();
+        logger?.debug?.("authz.role.decision", { ...logPayload, decision: "allow" });
+        next();
+      })().catch(next);
     };
   }
 
@@ -319,6 +342,54 @@ function createAuthMiddleware({
     authenticate,
     authorize,
   };
+}
+
+function inferRequestPermissions(req: Request): string[] {
+  const path = String(req.originalUrl || req.url || "").split("?")[0]?.toLowerCase() || "";
+  const method = String(req.method || "GET").toUpperCase();
+  const query = String(req.originalUrl || req.url || "").split("?")[1] || "";
+  const params = new URLSearchParams(query);
+  if (path.startsWith("/api/reports/")) {
+    const format = String(params.get("format") || "json").toLowerCase();
+    return format === "json" ? ["report.view"] : ["report.view", "report.export"];
+  }
+  if (path.startsWith("/api/clients")) {
+    if (path.includes("/profile-refreshes")) return ["client.profile_refresh.request"];
+    if (path.includes("/kyc")) return ["client.kyc.update"];
+    if (method === "GET") return ["client.view"];
+    if (method === "POST") return ["client.create"];
+    return ["client.update"];
+  }
+  if (path.startsWith("/api/loans")) {
+    if (path.includes("/repayments")) return ["collection.record"];
+    if (path.includes("/restructure")) return ["loan.restructure"];
+    if (path.includes("/write-off") || path.includes("/write_off")) return ["loan.write_off"];
+    if (path.includes("/top-up") || path.includes("/top_up")) return ["loan.top_up"];
+    if (path.includes("/refinance")) return ["loan.refinance"];
+    if (path.includes("/extend-term") || path.includes("/extend_term")) return ["loan.term_extension"];
+    if (path.includes("approve")) return ["loan.approve"];
+    if (path.includes("disburse")) return ["loan.disburse"];
+    if (method === "GET") return ["loan.view"];
+    if (method === "POST") return ["loan.create"];
+    return ["loan.view"];
+  }
+  if (path.startsWith("/api/collections/")) {
+    return method === "GET" ? ["loan.view"] : ["collection.record"];
+  }
+  if (path.startsWith("/api/permissions/") || path.startsWith("/api/access/roles")) return ["user.permission.manage"];
+  if (path.startsWith("/api/users/")) {
+    if (path.includes("/permissions")) return ["user.permission.manage"];
+    if (path.endsWith("/profile") && method !== "GET") return ["user.profile.update"];
+    if (path === "/api/users/roles" && method === "GET") return ["user.view"];
+    if (/^\/api\/users\/[^/]+\/(roles|role)$/.test(path)) return ["user.role.assign"];
+    if (method === "GET") return ["user.view"];
+    return ["user.manage"];
+  }
+  if (path === "/api/users" || path === "/api/users/") return method === "GET" ? ["user.view"] : ["user.manage"];
+  if (path.startsWith("/api/hierarchy/")) return ["hierarchy.manage"];
+  if (path.startsWith("/api/admin/")) return ["system.config"];
+  if (path.startsWith("/api/branches/") && method !== "GET") return ["branch.manage"];
+  return [];
 }
 
 function normalizeRoleForAuthorize(role: unknown): string {

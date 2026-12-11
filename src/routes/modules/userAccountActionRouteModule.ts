@@ -6,7 +6,8 @@ import { getPermissionCatalog, getRolePermissionMatrix, SUPPORTED_PERMISSION_COD
 import { invalidateCachedAuthSessionUser } from "../../services/authSessionCache.js";
 import { applyRbacPolicy } from "../../middleware/rbacPolicy.js";
 import { replaceUserRoles, resolveAssignedRoles, resolvePrimaryRole } from "../../services/userRoleService.js";
-import { getBranchAssignmentRule } from "../../config/roles.js";
+import { getBranchAssignmentRule, getRoleCatalog } from "../../config/roles.js";
+import { ensureTenantRoleCatalog, getTenantRoleDefinition, listTenantRoleDefinitions } from "../../services/tenantRoleService.js";
 
 function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
   const {
@@ -61,8 +62,85 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
   }
 
   function supportsBranchAssignments(role: unknown): boolean {
+    if (String(role || "").trim().toLowerCase().startsWith("custom_")) return true;
     const assignmentRule = getBranchAssignmentRule(role);
     return assignmentRule === "optional_multiple" || assignmentRule === "required_multiple";
+  }
+
+  async function validateRequestedRoles(roles: string[], res: any): Promise<boolean> {
+    for (const role of roles) {
+      if (!role.startsWith("custom_")) continue;
+      const definition = await getTenantRoleDefinition(role);
+      if (!definition || Number(definition.is_active) !== 1) {
+        res.status(400).json({ message: `Role ${role} is unavailable or inactive` });
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function resolveRequestedRoleList(role: unknown, roles: unknown, fallbackRole?: unknown): string[] {
+    if (Array.isArray(roles) && roles.length > 0) return resolveAssignedRoles({ roles });
+    return resolveAssignedRoles({ role: role ?? fallbackRole });
+  }
+
+  async function resolveStoredPrimaryRole(roles: string[], preferredRole?: unknown, fallbackRole?: unknown): Promise<string | null> {
+    const scopedRoles: string[] = [];
+    const scopeByRole = new Map<string, string>();
+    for (const role of roles) {
+      if (!role.startsWith("custom_")) {
+        scopedRoles.push(role);
+        continue;
+      }
+      const definition = await getTenantRoleDefinition(role);
+      if (!definition || Number(definition.is_active) !== 1) continue;
+      const baseRole = String(definition.base_role || "").trim().toLowerCase();
+      if (baseRole) {
+        scopedRoles.push(baseRole);
+        scopeByRole.set(role, baseRole);
+      }
+    }
+    const preferredKey = String(preferredRole || "").trim().toLowerCase();
+    const fallbackKey = String(fallbackRole || "").trim().toLowerCase();
+    const mappedPreferred = scopeByRole.get(preferredKey) || preferredKey;
+    const mappedFallback = scopeByRole.get(fallbackKey) || fallbackKey;
+    return resolvePrimaryRole({
+      roles: scopedRoles,
+      preferredRole: scopedRoles.includes(mappedPreferred) ? mappedPreferred : undefined,
+      fallbackRole: scopedRoles.includes(mappedFallback) ? mappedFallback : undefined,
+    });
+  }
+
+  function shouldPersistPrimaryRoleLink(roles: string[], primaryRole: string): boolean {
+    return roles.includes(primaryRole);
+  }
+
+  function parseRolePermissionList(input: unknown): string[] | null {
+    if (!Array.isArray(input)) return null;
+    const values = [...new Set(input.map((value) => String(value || "").trim()).filter(Boolean))];
+    if (values.some((permission) => !SUPPORTED_PERMISSION_CODES.includes(permission as any))) return null;
+    return values.sort((left, right) => left.localeCompare(right));
+  }
+
+  function createCustomRoleKey(name: string): string {
+    const slug = name.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 72);
+    return slug ? `custom_${slug}` : "";
+  }
+
+  async function invalidateRoleUserSessions(roleKey: string) {
+    const users = await all(
+      `
+        SELECT DISTINCT u.id
+        FROM users u
+        LEFT JOIN user_roles ur ON ur.user_id = u.id AND ur.role = ?
+        WHERE u.tenant_id = ? AND (LOWER(TRIM(u.role)) = ? OR ur.user_id IS NOT NULL)
+      `,
+      [roleKey, getCurrentTenantId(), roleKey],
+    );
+    for (const user of users) await invalidateCachedAuthSessionUser(Number(user.id));
+    hierarchyService.invalidateHierarchyCaches();
+    await invalidateReportCaches();
   }
 
   async function lockActiveBranchAssignments(branchIds: number[]) {
@@ -151,14 +229,9 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
   app.post("/api/users", authenticate, ...applyRbacPolicy("users.create", authorize), async (req, res, next) => {
     try {
       const payload = createUserSchema.parse(req.body);
-      const requestedRoles = resolveAssignedRoles({
-        role: payload.role,
-        roles: payload.roles,
-      });
-      const primaryRole = resolvePrimaryRole({
-        roles: requestedRoles,
-        preferredRole: payload.role,
-      });
+      const requestedRoles = resolveRequestedRoleList(payload.role, payload.roles);
+      if (!(await validateRequestedRoles(requestedRoles, res))) return;
+      const primaryRole = await resolveStoredPrimaryRole(requestedRoles, payload.role);
       if (!primaryRole) {
         res.status(400).json({ message: "At least one valid role is required" });
         return;
@@ -221,7 +294,7 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
           run,
           userId: Number(insert.lastID),
           roles: requestedRoles,
-          primaryRole,
+          primaryRole: shouldPersistPrimaryRoleLink(requestedRoles, primaryRole) ? primaryRole : undefined,
         });
         if (supportsBranchAssignments(primaryRole)) {
           await replaceBranchAssignmentLinks(Number(insert.lastID), assignments.areaBranchIds);
@@ -609,16 +682,9 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
         role: user.role,
         roles: user.roles,
       });
-      const requestedRoles = resolveAssignedRoles({
-        role: payload.role,
-        roles: payload.roles,
-        fallbackRole: user.role,
-      });
-      const nextPrimaryRole = resolvePrimaryRole({
-        roles: requestedRoles,
-        preferredRole: payload.role,
-        fallbackRole: user.role,
-      });
+      const requestedRoles = resolveRequestedRoleList(payload.role, payload.roles, user.role);
+      if (!(await validateRequestedRoles(requestedRoles, res))) return;
+      const nextPrimaryRole = await resolveStoredPrimaryRole(requestedRoles, payload.role, user.role);
       if (!nextPrimaryRole) {
         res.status(400).json({ message: "At least one valid role is required" });
         return;
@@ -673,7 +739,7 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
           run,
           userId,
           roles: requestedRoles,
-          primaryRole: nextPrimaryRole,
+          primaryRole: shouldPersistPrimaryRoleLink(requestedRoles, nextPrimaryRole) ? nextPrimaryRole : undefined,
         });
         await replaceBranchAssignmentLinks(
           userId,
@@ -741,16 +807,9 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
         role: user.role,
         roles: user.roles,
       });
-      const requestedRoles = resolveAssignedRoles({
-        role: payload.role,
-        roles: payload.roles,
-        fallbackRole: user.role,
-      });
-      const nextPrimaryRole = resolvePrimaryRole({
-        roles: requestedRoles,
-        preferredRole: payload.role,
-        fallbackRole: user.role,
-      });
+      const requestedRoles = resolveRequestedRoleList(payload.role, payload.roles, user.role);
+      if (!(await validateRequestedRoles(requestedRoles, res))) return;
+      const nextPrimaryRole = await resolveStoredPrimaryRole(requestedRoles, payload.role, user.role);
       if (!nextPrimaryRole) {
         res.status(400).json({ message: "At least one valid role is required" });
         return;
@@ -805,7 +864,7 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
           run,
           userId,
           roles: requestedRoles,
-          primaryRole: nextPrimaryRole,
+          primaryRole: shouldPersistPrimaryRoleLink(requestedRoles, nextPrimaryRole) ? nextPrimaryRole : undefined,
         });
         await replaceBranchAssignmentLinks(
           userId,
@@ -967,6 +1026,201 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
         expiresAt: reset.expiresAt,
         note: "Token is not returned in API responses.",
       });
+    } catch (error) { next(error); }
+  });
+
+  app.get("/api/access/roles", authenticate, ...manageUserPermissionsPolicy, async (_req, res, next) => {
+    try {
+      const roles = await listTenantRoleDefinitions(getCurrentTenantId());
+      res.status(200).json({
+        roles: roles.map((role) => ({
+          ...role,
+          isSystem: Number(role.is_system) === 1,
+          isProtected: Number(role.is_protected) === 1,
+          isActive: Number(role.is_active) === 1,
+        })),
+        permissions: getPermissionCatalog().map((permission) => ({
+          permission_id: permission.permissionId,
+          description: permission.description,
+        })),
+      });
+    } catch (error) { next(error); }
+  });
+
+  app.post("/api/access/roles", authenticate, ...manageUserPermissionsPolicy, async (req, res, next) => {
+    try {
+      const name = String(req.body?.name || "").trim();
+      const description = String(req.body?.description || "").trim();
+      const baseRole = String(req.body?.baseRole || "").trim().toLowerCase();
+      const permissions = parseRolePermissionList(req.body?.permissions);
+      const catalog = getRoleCatalog();
+      if (name.length < 2 || name.length > 80 || !description || description.length > 500) {
+        res.status(400).json({ message: "Role name (2–80 characters) and description (up to 500 characters) are required." });
+        return;
+      }
+      if (!Object.prototype.hasOwnProperty.call(catalog, baseRole) || ["admin", "it"].includes(baseRole)) {
+        res.status(400).json({ message: "Choose a supported non-protected role as the organizational scope." });
+        return;
+      }
+      if (!permissions) {
+        res.status(400).json({ message: "Choose permissions from the available permission catalog." });
+        return;
+      }
+      const roleKey = createCustomRoleKey(name);
+      if (!roleKey) {
+        res.status(400).json({ message: "Role name must include letters or numbers." });
+        return;
+      }
+      await ensureTenantRoleCatalog(getCurrentTenantId());
+      if (await getTenantRoleDefinition(roleKey)) {
+        res.status(409).json({ message: "A role with a similar name already exists." });
+        return;
+      }
+      const now = new Date().toISOString();
+      await executeTransaction(async () => {
+        await run(
+          `
+            INSERT INTO tenant_roles (
+              tenant_id, role, label, description, base_role, branch_assignment, scope_priority,
+              is_system, is_protected, is_active, created_by_user_id, updated_by_user_id, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 1, ?, ?, ?, ?)
+          `,
+          [getCurrentTenantId(), roleKey, name, description, baseRole,
+            catalog[baseRole as keyof typeof catalog].branchAssignment,
+            Number(catalog[baseRole as keyof typeof catalog].scopePriority || 3), req.user.sub, req.user.sub, now, now],
+        );
+        for (const permissionId of permissions) {
+          await run(
+            `INSERT INTO tenant_role_permissions (tenant_id, role, permission_id, created_at, updated_by_user_id)
+             VALUES (?, ?, ?, ?, ?) ON CONFLICT (tenant_id, role, permission_id) DO NOTHING`,
+            [getCurrentTenantId(), roleKey, permissionId, now, req.user.sub],
+          );
+        }
+        await writeAuditLog({
+          userId: req.user.sub,
+          action: "role.created",
+          targetType: "role",
+          details: JSON.stringify({ roleKey, label: name, description, baseRole, permissions }),
+          ipAddress: req.ip,
+        });
+      });
+      res.status(201).json({ message: "Role created", role: { key: roleKey, label: name, description, base_role: baseRole, permissions } });
+    } catch (error) { next(error); }
+  });
+
+  app.get("/api/access/roles/:roleKey/users", authenticate, ...manageUserPermissionsPolicy, async (req, res, next) => {
+    try {
+      const roleKey = String(req.params.roleKey || "").trim().toLowerCase();
+      const role = await getTenantRoleDefinition(roleKey);
+      if (!role) { res.status(404).json({ message: "Role not found" }); return; }
+      const users = await all(
+        `
+          SELECT DISTINCT u.id, u.full_name, u.email, u.role, u.is_active, u.branch_id, b.name AS branch_name
+          FROM users u
+          LEFT JOIN user_roles ur ON ur.user_id = u.id AND ur.role = ?
+          LEFT JOIN branches b ON b.id = u.branch_id AND b.tenant_id = u.tenant_id
+          WHERE u.tenant_id = ? AND (LOWER(TRIM(u.role)) = ? OR ur.user_id IS NOT NULL)
+          ORDER BY u.full_name ASC, u.id ASC
+        `,
+        [roleKey, getCurrentTenantId(), roleKey],
+      );
+      res.status(200).json({ role: roleKey, users });
+    } catch (error) { next(error); }
+  });
+
+  app.get("/api/access/roles/:roleKey/history", authenticate, ...manageUserPermissionsPolicy, async (req, res, next) => {
+    try {
+      const roleKey = String(req.params.roleKey || "").trim().toLowerCase();
+      const role = await getTenantRoleDefinition(roleKey);
+      if (!role) { res.status(404).json({ message: "Role not found" }); return; }
+      const entries = await all(
+        `
+          SELECT a.id, a.action, a.details, a.created_at, u.id AS actor_user_id, u.full_name AS actor_name
+          FROM audit_logs a
+          LEFT JOIN users u ON u.id = a.user_id AND u.tenant_id = a.tenant_id
+          WHERE a.tenant_id = ? AND a.target_type = 'role' AND a.details LIKE ?
+          ORDER BY a.created_at DESC, a.id DESC
+          LIMIT 100
+        `,
+        [getCurrentTenantId(), `%\"roleKey\":\"${roleKey}\"%`],
+      );
+      res.status(200).json({ role: roleKey, entries });
+    } catch (error) { next(error); }
+  });
+
+  app.patch("/api/access/roles/:roleKey", authenticate, ...manageUserPermissionsPolicy, async (req, res, next) => {
+    try {
+      const roleKey = String(req.params.roleKey || "").trim().toLowerCase();
+      const existing = await getTenantRoleDefinition(roleKey);
+      if (!existing) { res.status(404).json({ message: "Role not found" }); return; }
+      if (Number(existing.is_protected) === 1) {
+        res.status(403).json({ message: "This protected system role cannot be modified." });
+        return;
+      }
+      const nextLabel = Object.prototype.hasOwnProperty.call(req.body || {}, "name")
+        ? String(req.body.name || "").trim()
+        : existing.label;
+      const nextDescription = Object.prototype.hasOwnProperty.call(req.body || {}, "description")
+        ? String(req.body.description || "").trim()
+        : existing.description;
+      const nextPermissions = Object.prototype.hasOwnProperty.call(req.body || {}, "permissions")
+        ? parseRolePermissionList(req.body.permissions)
+        : null;
+      const hasPermissionUpdate = Object.prototype.hasOwnProperty.call(req.body || {}, "permissions");
+      const nextActive = Object.prototype.hasOwnProperty.call(req.body || {}, "isActive")
+        ? (req.body.isActive === true || req.body.isActive === 1 ? 1 : (req.body.isActive === false || req.body.isActive === 0 ? 0 : -1))
+        : Number(existing.is_active);
+      if (nextLabel.length < 2 || nextLabel.length > 80 || nextDescription.length > 500 || nextActive < 0) {
+        res.status(400).json({ message: "Provide a valid role name, description, and active status." });
+        return;
+      }
+      if (hasPermissionUpdate && !nextPermissions) {
+        res.status(400).json({ message: "Choose permissions from the available permission catalog." });
+        return;
+      }
+      if (Number(existing.is_system) === 1 && nextActive !== 1) {
+        res.status(400).json({ message: "System roles cannot be deactivated." });
+        return;
+      }
+      const previous = {
+        label: existing.label,
+        description: existing.description,
+        isActive: Number(existing.is_active) === 1,
+        permissions: (await listTenantRoleDefinitions()).find((role) => role.role === roleKey)?.permissions.map((item) => item.permission_id) || [],
+      };
+      const now = new Date().toISOString();
+      await executeTransaction(async () => {
+        await run(
+          `UPDATE tenant_roles SET label = ?, description = ?, is_active = ?, updated_by_user_id = ?, updated_at = ?
+           WHERE tenant_id = ? AND role = ?`,
+          [nextLabel, nextDescription, nextActive, req.user.sub, now, getCurrentTenantId(), roleKey],
+        );
+        if (hasPermissionUpdate && nextPermissions) {
+          await run("DELETE FROM tenant_role_permissions WHERE tenant_id = ? AND role = ?", [getCurrentTenantId(), roleKey]);
+          for (const permissionId of nextPermissions) {
+            await run(
+              `INSERT INTO tenant_role_permissions (tenant_id, role, permission_id, created_at, updated_by_user_id)
+               VALUES (?, ?, ?, ?, ?) ON CONFLICT (tenant_id, role, permission_id) DO NOTHING`,
+              [getCurrentTenantId(), roleKey, permissionId, now, req.user.sub],
+            );
+          }
+        }
+        const nextState = {
+          label: nextLabel,
+          description: nextDescription,
+          isActive: nextActive === 1,
+          permissions: hasPermissionUpdate ? nextPermissions : previous.permissions,
+        };
+        await writeAuditLog({
+          userId: req.user.sub,
+          action: hasPermissionUpdate ? "role.permissions.updated" : (previous.isActive === (nextActive === 1) ? "role.updated" : (nextActive ? "role.activated" : "role.deactivated")),
+          targetType: "role",
+          details: JSON.stringify({ roleKey, previous, next: nextState }),
+          ipAddress: req.ip,
+        });
+      });
+      await invalidateRoleUserSessions(roleKey);
+      res.status(200).json({ message: "Role updated", role: { key: roleKey, label: nextLabel, description: nextDescription, isActive: nextActive === 1 } });
     } catch (error) { next(error); }
   });
 

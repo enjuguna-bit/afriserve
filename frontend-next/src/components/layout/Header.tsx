@@ -84,7 +84,7 @@ export function Header() {
   const pageTitle = activeNavItem?.label || 'Workspace'
   const pageSection = activeNavItem?.section || 'Index'
   const userName = user?.full_name || 'Afriserve User'
-  const userRole = user?.role_description || user?.role || 'Manager'
+  const userRole = user?.role_label || user?.role_description || user?.role || 'Manager'
   const userLocation = user?.branch_name || user?.region_name || 'Assigned branch'
   const normalizedRole = String(user?.role || '').trim().toLowerCase()
   const canFilterDashboard = normalizedRole === 'operations_manager' && location.pathname === '/dashboard'

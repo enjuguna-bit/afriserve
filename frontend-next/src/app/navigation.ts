@@ -26,6 +26,49 @@ export type SectionMeta = {
   defaultCollapsed: boolean
 }
 
+const MENU_PERMISSION_REQUIREMENTS: Array<{ path: string; permissions: string[] }> = [
+  { path: '/admin/roles', permissions: ['user.permission.manage'] },
+  { path: '/admin/users', permissions: ['user.view'] },
+  { path: '/admin/branches', permissions: ['branch.manage'] },
+  { path: '/admin/hierarchy', permissions: ['hierarchy.manage'] },
+  { path: '/admin/audit-logs', permissions: ['audit.view'] },
+  { path: '/admin', permissions: ['system.config'] },
+  { path: '/loans/products', permissions: ['system.config'] },
+  { path: '/clients/new', permissions: ['client.create'] },
+  { path: '/clients/reallocation', permissions: ['client.assign'] },
+  { path: '/clients', permissions: ['client.view'] },
+  { path: '/loans/new', permissions: ['loan.create'] },
+  { path: '/loans', permissions: ['loan.view'] },
+  { path: '/approvals', permissions: ['loan.approve'] },
+  { path: '/collections', permissions: ['collection.record'] },
+  { path: '/reports', permissions: ['report.view'] },
+  { path: '/accounting', permissions: ['report.view'] },
+  { path: '/mobile-money', permissions: ['mobile_money.manage'] },
+  { path: '/mobile-money/intelligence', permissions: ['mobile_money.reconcile'] },
+  { path: '/stakeholders', permissions: ['report.view'] },
+  { path: '/guarantors', permissions: ['loan.view'] },
+  { path: '/collateral-assets', permissions: ['loan.view'] },
+  { path: '/dashboard', permissions: ['report.view'] },
+]
+
+export function getMenuPermissionRequirements(path: string): string[] | null {
+  const pathname = String(path || '').split('?')[0].replace(/\/$/, '') || '/'
+  const match = MENU_PERMISSION_REQUIREMENTS
+    .filter((entry) => pathname === entry.path || pathname.startsWith(`${entry.path}/`))
+    .sort((left, right) => right.path.length - left.path.length)[0]
+  return match?.permissions || null
+}
+
+function hasRequiredMenuPermission(userOrRole: unknown, path: string): boolean | null {
+  const required = getMenuPermissionRequirements(path)
+  if (!required) return null
+  if (!userOrRole || typeof userOrRole !== 'object') return null
+  const permissions = (userOrRole as { permissions?: unknown }).permissions
+  if (!Array.isArray(permissions)) return null
+  const permissionSet = new Set(permissions.map((permission) => String(permission || '').trim()))
+  return required.some((permission) => permissionSet.has(permission))
+}
+
 // ─── Section metadata ─────────────────────────────────────────────────────────
 
 export const sectionMeta: Record<SidebarSection, SectionMeta> = {
@@ -191,6 +234,7 @@ export const sidebarNavItems: SidebarNavItem[] = [
   // ── CONFIGURE: infrequent admin (collapsed by default) ────────────────────
   { to: '/loans/products',   label: 'Loan products', section: 'configure', roles: ['admin'] },
   { to: '/admin/users',      label: 'Users',         section: 'configure', roles: ['admin', 'it'] },
+  { to: '/admin/roles',      label: 'Roles & permissions', section: 'configure', roles: ['admin', 'it'] },
   { to: '/admin/branches',   label: 'Branches',      section: 'configure', roles: ['admin'] },
   { to: '/admin/hierarchy',  label: 'Hierarchy',     section: 'configure', roles: ['admin'] },
   { to: '/admin/audit-logs', label: 'Audit logs',    section: 'configure', roles: ['admin'] },
@@ -201,8 +245,10 @@ export const sidebarNavItems: SidebarNavItem[] = [
 // ─── Role filtering helpers ───────────────────────────────────────────────────
 
 export function isSidebarItemVisibleForRole(item: SidebarNavItem, userOrRole: unknown): boolean {
-  const currentItemVisible =
+  const permissionVisible = hasRequiredMenuPermission(userOrRole, item.to)
+  const currentItemVisible = permissionVisible ?? (
     !Array.isArray(item.roles) || item.roles.length === 0 || hasAnyRole(userOrRole, item.roles)
+  )
   const visibleChildren = Array.isArray(item.children)
     ? item.children.some((child) => isSidebarItemVisibleForRole(child, userOrRole))
     : false
@@ -227,6 +273,9 @@ export function filterSidebarItemsForRole(items: SidebarNavItem[], userOrRole: u
 
 export function filterQuickActionsForRole(actions: QuickAction[], userOrRole: unknown): QuickAction[] {
   return actions.filter(
-    (action) => !action.roles || hasAnyRole(userOrRole, action.roles),
+    (action) => {
+      const permissionVisible = hasRequiredMenuPermission(userOrRole, action.to)
+      return permissionVisible ?? (!action.roles || hasAnyRole(userOrRole, action.roles))
+    },
   )
 }

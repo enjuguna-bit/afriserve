@@ -1,0 +1,48 @@
+.page { display: grid; gap: 18px; }
+.header, .panelHeader { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.header { padding: 20px 22px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-raised, var(--surface)); }
+.header h1, .panelHeader h2 { margin: 0; color: var(--text); }
+.header p:not(.eyebrow) { margin: 6px 0 0; color: var(--text-muted); }
+.eyebrow { margin: 0 0 6px; color: var(--text-dim); font-size: .68rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.primaryButton { min-height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--accent); color: #04130b; font-weight: 700; cursor: pointer; }
+.roleGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 12px; }
+.roleCard, .detailPanel { padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.selectedCard { border-color: var(--accent); }
+.roleCardHeader { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.roleCard h2 { margin: 5px 0 0; color: var(--text); font-size: 1.08rem; }
+.roleType, .protectedBadge { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.06); color: var(--text-muted); font-size: .72rem; }
+.protectedBadge { background: rgba(255, 174, 0, .12); color: #e8af46; }
+.roleDescription { min-height: 2.6em; margin: 10px 0; color: var(--text-muted); font-size: .86rem; }
+.roleMeta { display: flex; flex-wrap: wrap; gap: 12px; color: var(--text-dim); font-size: .75rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+.actions button, .panelHeader button, .userRow button, .editorActions button { min-height: 34px; padding: 0 11px; border: 1px solid var(--border); border-radius: 9px; background: transparent; color: var(--text); cursor: pointer; }
+.actions button:disabled, .userRow button:disabled { opacity: .55; cursor: not-allowed; }
+.detailPanel { display: grid; gap: 12px; }
+.userList { display: grid; }
+.userRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border-soft); }
+.userRow div { display: grid; gap: 3px; }
+.userRow strong, .historyRow strong { color: var(--text); }
+.userRow span, .historyRow span, .muted { color: var(--text-muted); font-size: .82rem; }
+.historyRow { display: grid; gap: 5px; padding: 10px 0; border-top: 1px solid var(--border-soft); }
+.historyRow pre { max-height: 130px; overflow: auto; margin: 0; white-space: pre-wrap; color: var(--text-dim); font: .76rem/1.45 ui-monospace, monospace; }
+.overlay { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,.58); overflow-y: auto; }
+.editor { display: grid; gap: 13px; width: min(820px, 100%); max-height: calc(100vh - 32px); padding: 18px; overflow-y: auto; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.field { display: grid; gap: 6px; color: var(--text-muted); font-size: .84rem; font-weight: 600; }
+.field input, .field textarea, .field select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-raised, var(--surface)); color: var(--text); font: inherit; }
+.permissionHeading { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; color: var(--text-muted); }
+.permissionHeading h3 { margin: 0; color: var(--text); font-size: 1rem; }
+.permissionGroups { display: grid; gap: 8px; }
+.permissionGroups details { border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; }
+.permissionGroups summary { padding: 10px 12px; background: rgba(255,255,255,.035); color: var(--text); font-weight: 700; cursor: pointer; }
+.permissionList { display: grid; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); gap: 5px 12px; padding: 8px 12px 12px; }
+.permissionRow { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; color: var(--text); }
+.permissionRow input { margin-top: 3px; accent-color: var(--accent); }
+.permissionRow span { display: grid; gap: 2px; }
+.permissionRow strong { font-size: .78rem; }
+.permissionRow small { color: var(--text-muted); font-size: .72rem; line-height: 1.35; }
+.editorActions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
+.error { margin: 0; color: #ff7373; }
+@media (max-width: 680px) {
+  .header { align-items: flex-start; flex-direction: column; }
+  .userRow { align-items: flex-start; flex-direction: column; }
+}
