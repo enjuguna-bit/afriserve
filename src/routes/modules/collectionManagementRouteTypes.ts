@@ -7,6 +7,7 @@ type CollectionManagementRouteOptions = {
   authorize: (...roles: string[]) => (...args: any[]) => any;
   collectionViewRoles: string[];
   collectionManageRoles: string[];
+  collectionAssignRoles: string[];
   createCollectionActionSchema: { parse: (value: unknown) => any };
   updateCollectionActionSchema: { parse: (value: unknown) => any };
   hierarchyService: ClientHierarchyServiceLike;

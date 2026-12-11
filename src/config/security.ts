@@ -11,6 +11,7 @@ import { parseBooleanEnv } from "../utils/env.js";
 import { resolveRepoRoot } from "../utils/projectPaths.js";
 import { createDistributedRateLimiter } from "../services/rateLimitRedis.js";
 import { getApiRateLimitRequesterKey, getAuthRateLimitRequesterKey } from "../utils/rateLimitKeys.js";
+import { redactSensitiveLogData } from "../utils/logRedaction.js";
 import type {
   CorsOriginCallbackLike,
   ExpressLikeApp,
@@ -70,7 +71,7 @@ function buildCorsOptions() {
     // from the frontend (which sends this header on every API call) are
     // accepted by the browser. Without this entry the CORS preflight rejects
     // the header and all tenant-switching functionality breaks silently.
-    allowedHeaders: ["Content-Type", "Authorization", "X-Tenant-ID"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Tenant-ID", "Idempotency-Key"],
     exposedHeaders: ["Content-Disposition", "Content-Type"],
   };
 }
@@ -182,63 +183,7 @@ function shouldSendHttpsOnlyHeaders(): boolean {
 }
 
 function sanitizeForLogs(value: unknown): unknown {
-  const redactKeys = new Set([
-    "password",
-    "currentpassword",
-    "newpassword",
-    "token",
-    "authorization",
-    "passwordhash",
-    "resettoken",
-    "nationalid",
-    "national_id",
-    "krapin",
-    "kra_pin",
-    "phone",
-    "phone_number",
-    "phonenumber",
-    "mobile",
-    "mobilephone",
-    "email",
-    "full_name",
-    "fullname",
-    "idnumber",
-    "id_document_url",
-    "iddocumenturl",
-    "photourl",
-    "photo_url",
-    "payerphone",
-    "accountreference",
-    "nextofkinname",
-    "nextofkinphone",
-    "nextofkinrelation",
-    "residentialaddress",
-    "residential_address",
-    "businesslocation",
-    "business_location",
-    "passportnumber",
-    "passport_number",
-    "dateofbirth",
-    "dob",
-  ]);
-
-  if (Array.isArray(value)) {
-    return value.map((entry) => sanitizeForLogs(entry));
-  }
-
-  if (value && typeof value === "object") {
-    const output: Record<string, unknown> = {};
-    Object.entries(value as Record<string, unknown>).forEach(([key, entry]) => {
-      if (redactKeys.has(String(key || "").toLowerCase())) {
-        output[key] = "[REDACTED]";
-      } else {
-        output[key] = sanitizeForLogs(entry);
-      }
-    });
-    return output;
-  }
-
-  return value;
+  return redactSensitiveLogData(value);
 }
 
 function toPreviewString(value: unknown, maxLength: number): string | null {

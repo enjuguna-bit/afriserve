@@ -67,6 +67,13 @@ jobs:
           SHADOW_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/afriserve_ci?schema=shadow
         run: npm run ci:prisma-check:postgres
 
+      - name: Run tests on SQLite
+        env:
+          DB_CLIENT: sqlite
+          DB_PATH: ./data/ci-tests.db
+          DATABASE_URL: file:./data/ci-tests.db
+        run: node scripts/run-node-tests.mjs
+
       - name: Run tests with coverage on Postgres
         env:
           DB_CLIENT: postgres

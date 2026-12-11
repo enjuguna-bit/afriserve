@@ -1,9 +1,12 @@
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
+import { createServer } from "node:http";
 import net from "node:net";
 import path from "node:path";
 import fs from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { execSync } from "node:child_process";
+import Database from "better-sqlite3";
 
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot =
@@ -82,6 +85,27 @@ export async function startServer({ envOverrides = {} as any } = {}) {
   let databaseUrl: string | undefined;
   let shouldCleanupDbFile = false;
   const shouldRunPrismaDbPush = usePostgres;
+  let resetWebhookServer: ReturnType<typeof createServer> | null = null;
+  let resetWebhookUrl = Object.prototype.hasOwnProperty.call(envOverrides, "PASSWORD_RESET_WEBHOOK_URL")
+    ? String(envOverrides.PASSWORD_RESET_WEBHOOK_URL || "").trim()
+    : String(process.env.PASSWORD_RESET_WEBHOOK_URL || "").trim();
+
+  if (!resetWebhookUrl) {
+    resetWebhookServer = createServer((request, response) => {
+      request.resume();
+      response.writeHead(204).end();
+    });
+    await new Promise<void>((resolve, reject) => {
+      resetWebhookServer!.once("error", reject);
+      resetWebhookServer!.listen(0, "127.0.0.1", () => resolve());
+    });
+    const address = resetWebhookServer.address();
+    if (!address || typeof address !== "object") {
+      await new Promise<void>((resolve) => resetWebhookServer!.close(() => resolve()));
+      throw new Error("Could not start the integration password-reset webhook");
+    }
+    resetWebhookUrl = `http://127.0.0.1:${address.port}/password-reset`;
+  }
 
   if (usePostgres) {
     databaseUrl = String(
@@ -125,7 +149,7 @@ export async function startServer({ envOverrides = {} as any } = {}) {
     DB_PATH: dbFilePath || process.env.DB_PATH || "",
     DATABASE_URL: databaseUrl,
     CORS_ORIGINS: `http://localhost:${port},http://127.0.0.1:${port}`,
-    ALLOW_CONSOLE_RESET_TOKENS: "false",
+    PASSWORD_RESET_WEBHOOK_URL: resetWebhookUrl,
     ...envOverrides,
   };
 
@@ -170,7 +194,40 @@ export async function startServer({ envOverrides = {} as any } = {}) {
     if (child.exitCode === null) {
       child.kill("SIGTERM");
     }
+    if (resetWebhookServer?.listening) {
+      await new Promise<void>((resolve) => resetWebhookServer!.close(() => resolve()));
+    }
     throw new Error(`${error.message}\nStartup logs:\n${startupLogs}`);
+  }
+
+  if (!usePostgres && dbFilePath) {
+    const fixtureDb = new Database(dbFilePath);
+    try {
+      fixtureDb.prepare(`
+        INSERT INTO tenants (id, name, status, created_at, updated_at)
+        VALUES ('tenant_b', 'Tenant B (integration fixture)', 'active', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        ON CONFLICT (id) DO NOTHING
+      `).run();
+    } finally {
+      fixtureDb.close();
+    }
+  } else if (usePostgres) {
+    const loginResponse = await fetch(`${baseUrl}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "admin@afriserve.local", password: "Admin@123" }),
+    });
+    const loginBody = await loginResponse.json().catch(() => null) as { token?: string } | null;
+    if (loginResponse.ok && loginBody?.token) {
+      await fetch(`${baseUrl}/api/admin/tenants`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${loginBody.token}`,
+        },
+        body: JSON.stringify({ id: "tenant_b", name: "Tenant B (integration fixture)" }),
+      });
+    }
   }
 
   async function stop() {
@@ -191,6 +248,10 @@ export async function startServer({ envOverrides = {} as any } = {}) {
       child.kill("SIGKILL");
     }
 
+    if (resetWebhookServer?.listening) {
+      await new Promise<void>((resolve) => resetWebhookServer!.close(() => resolve()));
+    }
+
     if (shouldCleanupDbFile && dbFilePath) {
       await Promise.all([
         fs.rm(dbFilePath, { force: true }),
@@ -200,15 +261,26 @@ export async function startServer({ envOverrides = {} as any } = {}) {
     }
   }
 
-  return { baseUrl, stop, dbFilePath, databaseUrl };
+  return { baseUrl, stop, dbFilePath, databaseUrl, getLogs: () => startupLogs };
 }
 
-// FIX #3b: Run onboarding steps sequentially so each one completes before
-// the next begins. The original Promise.allSettled ran them in parallel,
-// which could cause race conditions on the fresh test DB (e.g. KYC not
-// committed before the guarantor request reads the client row).
-export async function ensureClientLoanOnboarding(baseUrl: string, clientId: number, token: string) {
+// Set up product-independent customer readiness and only create the security
+// records required by the selected product. The loan request links those
+// records to its application after creation.
+export async function ensureClientLoanOnboarding(
+  baseUrl: string,
+  clientId: number,
+  token: string,
+  requirements: { minimumGuarantors?: number; minimumCollaterals?: number } = {},
+) {
   const suffix = `${clientId}-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+  const compactAssetSuffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 1_000_000).toString(36)}`;
+  const minimumGuarantors = Number.isInteger(requirements.minimumGuarantors)
+    ? Math.max(0, Number(requirements.minimumGuarantors))
+    : 1;
+  const minimumCollaterals = Number.isInteger(requirements.minimumCollaterals)
+    ? Math.max(0, Number(requirements.minimumCollaterals))
+    : 2;
   const adminToken = await loginAsAdmin(baseUrl);
   const headers: any = {
     "Content-Type": "application/json",
@@ -246,50 +318,55 @@ export async function ensureClientLoanOnboarding(baseUrl: string, clientId: numb
     /* best-effort */
   });
 
-  // Step 3: add guarantor to client profile.
-  await fetch(`${baseUrl}/api/clients/${clientId}/guarantors`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
+  const guarantorIds: number[] = [];
+  for (let index = 0; index < minimumGuarantors; index += 1) {
+    const response = await fetch(`${baseUrl}/api/clients/${clientId}/guarantors`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
       fullName: `Integration Guarantor ${suffix}`,
       phone: `+2547${String(Math.floor(Math.random() * 100000000)).padStart(8, "0")}`,
-      nationalId: `INTG-${suffix}`,
+      nationalId: `INTG-${suffix}-${index}`,
       monthlyIncome: 35000,
       guaranteeAmount: 25000,
       idDocumentUrl: `https://example.com/uploads/guarantor-id-${suffix}.jpg`,
-    }),
-  }).catch(() => {
-    /* best-effort */
-  });
+      }),
+    }).catch(() => null);
+    if (!response?.ok) {
+      const details = response ? await response.text().catch(() => "") : "request failed";
+      throw new Error(`Could not create onboarding guarantor (${response?.status ?? "network"}): ${details}`);
+    }
+    if (response?.ok) {
+      const created = await response.json().catch(() => null);
+      const guarantorId = Number(created?.guarantor?.id || created?.id || 0);
+      if (Number.isInteger(guarantorId) && guarantorId > 0) guarantorIds.push(guarantorId);
+    }
+  }
 
-  // Step 4: add the minimum collateral set required for onboarding readiness.
-  const collateralPayloads = [
-    {
-      assetType: "vehicle",
-      description: `Integration collateral ${suffix}`,
-      estimatedValue: 250000,
-      registrationNumber: `INT-${suffix}`.slice(0, 24),
-      logbookNumber: `LOG-${suffix}`.slice(0, 24),
-      documentUrl: `https://example.com/uploads/collateral-${suffix}.jpg`,
-    },
-    {
-      assetType: "equipment",
-      description: `Integration backup collateral ${suffix}`,
-      estimatedValue: 175000,
-      registrationNumber: `EQ-${suffix}`.slice(0, 24),
-      logbookNumber: `EQLOG-${suffix}`.slice(0, 24),
-      documentUrl: `https://example.com/uploads/collateral-backup-${suffix}.jpg`,
-    },
-  ];
-
-  for (const collateralPayload of collateralPayloads) {
-    await fetch(`${baseUrl}/api/clients/${clientId}/collaterals`, {
+  const collateralAssetIds: number[] = [];
+  for (let index = 0; index < minimumCollaterals; index += 1) {
+    const assetSuffix = `${compactAssetSuffix}-${index}`;
+    const response = await fetch(`${baseUrl}/api/clients/${clientId}/collaterals`, {
       method: "POST",
       headers,
-      body: JSON.stringify(collateralPayload),
-    }).catch(() => {
-      /* best-effort */
-    });
+      body: JSON.stringify({
+        assetType: index % 2 === 0 ? "vehicle" : "equipment",
+        description: `Integration collateral ${assetSuffix}`,
+        estimatedValue: index % 2 === 0 ? 250000 : 175000,
+        registrationNumber: `INT-${clientId}-${assetSuffix}`,
+        logbookNumber: `LOG-${clientId}-${assetSuffix}`,
+        documentUrl: `https://example.com/uploads/collateral-${assetSuffix}.jpg`,
+      }),
+    }).catch(() => null);
+    if (!response?.ok) {
+      const details = response ? await response.text().catch(() => "") : "request failed";
+      throw new Error(`Could not create onboarding collateral (${response?.status ?? "network"}): ${details}`);
+    }
+    if (response?.ok) {
+      const created = await response.json().catch(() => null);
+      const collateralAssetId = Number(created?.collateral?.id || created?.id || 0);
+      if (Number.isInteger(collateralAssetId) && collateralAssetId > 0) collateralAssetIds.push(collateralAssetId);
+    }
   }
 
   // Step 5: mark onboarding fees as paid.
@@ -302,6 +379,8 @@ export async function ensureClientLoanOnboarding(baseUrl: string, clientId: numb
   }).catch(() => {
     /* best-effort */
   });
+
+  return { guarantorIds, collateralAssetIds };
 }
 
 export async function api(
@@ -313,6 +392,7 @@ export async function api(
     body?: any;
     headers?: Record<string, string>;
     skipLoanOnboardingAutomation?: boolean;
+    skipRepaymentIdempotencyAutomation?: boolean;
   } = {},
 ) {
   const {
@@ -321,6 +401,7 @@ export async function api(
     body,
     headers: customHeaders = {},
     skipLoanOnboardingAutomation = false,
+    skipRepaymentIdempotencyAutomation = false,
   } = options;
   const normalizedMethod = String(method || "GET").toUpperCase();
   const normalizedRoute = String(route || "").split("?")[0];
@@ -335,7 +416,25 @@ export async function api(
   ) {
     const clientIdCandidate = Number(body.clientId || body.client_id || 0);
     if (Number.isInteger(clientIdCandidate) && clientIdCandidate > 0) {
-      await ensureClientLoanOnboarding(baseUrl, clientIdCandidate, token);
+      const productResponse = await fetch(`${baseUrl}/api/loan-products`, {
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => null);
+      const products = productResponse?.ok
+        ? await productResponse.json().catch(() => [])
+        : [];
+      const selectedProduct = Array.isArray(products)
+        ? products.find((product: Record<string, unknown>) => Number(product.id) === Number(body.productId || 0))
+          || (!body.productId ? products[0] : null)
+        : null;
+      await ensureClientLoanOnboarding(
+        baseUrl,
+        clientIdCandidate,
+        token,
+        {
+          minimumGuarantors: Number(selectedProduct?.minimum_guarantors ?? 1),
+          minimumCollaterals: Number(selectedProduct?.minimum_collaterals ?? 2),
+        },
+      );
     }
   }
 
@@ -347,10 +446,22 @@ export async function api(
     headers.Authorization = `Bearer ${token}`;
   }
 
+  let requestBody = body;
+  const isRepaymentRequest = /^\/api\/loans\/\d+\/repayments?$/.test(normalizedRoute);
+  if (normalizedMethod === "POST" && isRepaymentRequest && !skipRepaymentIdempotencyAutomation) {
+    const headerKeyEntry = Object.entries(headers).find(([name]) => name.toLowerCase() === "idempotency-key");
+    const bodyKey = String(body?.clientIdempotencyKey || "").trim();
+    const idempotencyKey = bodyKey || String(headerKeyEntry?.[1] || "").trim() || crypto.randomUUID();
+    headers["Idempotency-Key"] = idempotencyKey;
+    requestBody = body && typeof body === "object"
+      ? { ...body, clientIdempotencyKey: idempotencyKey }
+      : body;
+  }
+
   const response = await fetch(`${baseUrl}${route}`, {
     method: normalizedMethod,
     headers,
-    body: body ? JSON.stringify(body) : undefined,
+    body: requestBody ? JSON.stringify(requestBody) : undefined,
   });
 
   const contentType = response.headers.get("content-type") || "";

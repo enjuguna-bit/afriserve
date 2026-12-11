@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { parseBooleanEnv } from "../utils/env.js";
 import type { LoggerLike } from "../types/runtime.js";
 import { resolveDefaultUploadDir } from "../utils/projectPaths.js";
+import { isValidClientDocumentKey, tenantDocumentPrefix } from "../utils/privateDocumentUrls.js";
 
 const mimeExtensionMap: Record<string, string> = {
   "image/jpeg": ".jpg",
@@ -45,6 +46,7 @@ function resolveFileExtension(originalName: string, mimeType: string): string {
 }
 
 function buildObjectKey(
+  tenantId: string,
   clientId: number,
   documentType: "photo" | "id_document" | "guarantor_id_document" | "collateral_document",
   originalName: string,
@@ -53,7 +55,7 @@ function buildObjectKey(
   const extension = resolveFileExtension(originalName, mimeType);
   const timestamp = new Date().toISOString().replace(/[-:.TZ]/g, "");
   const randomPart = crypto.randomBytes(8).toString("hex");
-  return `clients/${clientId}/${documentType}/${timestamp}-${randomPart}${extension}`;
+  return `tenants/${tenantDocumentPrefix(tenantId)}/clients/${clientId}/${documentType}/${timestamp}-${randomPart}${extension}`;
 }
 
 function encodeObjectKey(objectKey: string): string {
@@ -196,6 +198,7 @@ type CreateDocumentStorageServiceOptions = {
 };
 
 interface StoreClientDocumentPayload {
+  tenantId: string;
   clientId: number;
   documentType: "photo" | "id_document" | "guarantor_id_document" | "collateral_document";
   fileBuffer: Buffer;
@@ -207,6 +210,11 @@ interface StoredClientDocumentResult {
   url: string;
   objectKey: string;
   storageDriver: "local" | "s3";
+}
+
+interface ReadClientDocumentResult {
+  buffer: Buffer;
+  mimeType: string;
 }
 
 function createDocumentStorageService(options: CreateDocumentStorageServiceOptions = {}) {
@@ -261,6 +269,7 @@ function createDocumentStorageService(options: CreateDocumentStorageServiceOptio
 
     async storeClientDocument(payload: StoreClientDocumentPayload): Promise<StoredClientDocumentResult> {
       const objectKey = buildObjectKey(
+        payload.tenantId,
         payload.clientId,
         payload.documentType,
         payload.originalName,
@@ -315,6 +324,71 @@ function createDocumentStorageService(options: CreateDocumentStorageServiceOptio
         objectKey,
         storageDriver: "s3",
       };
+    },
+
+    async readClientDocument(objectKey: string, tenantId: string): Promise<ReadClientDocumentResult> {
+      if (!isValidClientDocumentKey(objectKey, tenantId)) {
+        throw new Error("Invalid client document key");
+      }
+
+      const extension = path.extname(objectKey).toLowerCase();
+      const mimeType = Object.entries(mimeExtensionMap)
+        .find(([, mappedExtension]) => mappedExtension === extension)?.[0] || "application/octet-stream";
+
+      if (driver === "local") {
+        const targetPath = path.resolve(localDirectory, ...objectKey.split("/"));
+        const relativePath = path.relative(localDirectory, targetPath);
+        if (relativePath.startsWith("..") || path.isAbsolute(relativePath)) {
+          throw new Error("Invalid client document path");
+        }
+        return { buffer: await fsPromises.readFile(targetPath), mimeType };
+      }
+
+      if (!hasCompleteS3Configuration) {
+        throw new Error("S3 storage mode is not configured");
+      }
+
+      const { uploadUrl, canonicalUri, hostHeader } = buildS3ObjectUrl(
+        s3Endpoint,
+        s3Bucket,
+        encodeObjectKey(objectKey),
+        s3ForcePathStyle,
+      );
+      const now = new Date();
+      const { amzDate, dateStamp } = formatAwsDates(now);
+      const payloadHash = sha256Hex(Buffer.alloc(0));
+      const credentialScope = `${dateStamp}/${s3Region}/s3/aws4_request`;
+      const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+      const canonicalHeaders = `host:${hostHeader}\nx-amz-content-sha256:${payloadHash}\nx-amz-date:${amzDate}\n`;
+      const canonicalRequest = ["GET", canonicalUri, "", canonicalHeaders, signedHeaders, payloadHash].join("\n");
+      const stringToSign = [
+        "AWS4-HMAC-SHA256",
+        amzDate,
+        credentialScope,
+        sha256Hex(Buffer.from(canonicalRequest, "utf8")),
+      ].join("\n");
+      const signingKey = buildSignatureKey(s3SecretAccessKey, dateStamp, s3Region);
+      const signature = crypto.createHmac("sha256", signingKey).update(stringToSign, "utf8").digest("hex");
+      const authorization = [
+        `AWS4-HMAC-SHA256 Credential=${s3AccessKeyId}/${credentialScope}`,
+        `SignedHeaders=${signedHeaders}`,
+        `Signature=${signature}`,
+      ].join(", ");
+      const response = await fetch(uploadUrl, {
+        method: "GET",
+        headers: {
+          Authorization: authorization,
+          "x-amz-date": amzDate,
+          "x-amz-content-sha256": payloadHash,
+        },
+      });
+
+      if (!response.ok) {
+        const responseBody = await response.text();
+        throw new Error(`S3 document read failed (${response.status} ${response.statusText}): ${responseBody.slice(0, 500)}`);
+      }
+
+      return { buffer: Buffer.from(await response.arrayBuffer()), mimeType };
     },
   };
 }

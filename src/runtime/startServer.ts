@@ -58,7 +58,6 @@ async function startServer(options: StartServerOptions = {}): Promise<void> {
     errorTracker,
     metrics,
     reportCache,
-    documentStorage,
     scheduledReportService,
     domainEventService,
     serviceRegistry,
@@ -140,7 +139,6 @@ async function startServer(options: StartServerOptions = {}): Promise<void> {
   const app = createApp({
     logger,
     metrics,
-    documentStorage,
     generalApiLimiter,
     errorHandler,
     routeDeps,

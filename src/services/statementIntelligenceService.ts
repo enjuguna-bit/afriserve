@@ -259,28 +259,6 @@ const CATEGORY_KEYWORDS: Record<StatementCategory, Array<{ pattern: RegExp; cano
   other: [],
 };
 
-const LOAN_PAYMENT_KEYWORDS = [
-  /PAY BILL/i,
-  /MERCHANT PAYMENT/i,
-  /CUSTOMER TRANSFER/i,
-  /LOAN REPAYMENT/i,
-  /OD LOAN REPAYMENT/i,
-  /FULIZA/i,
-  /M-?PESA OVERDRAW/i,
-  /OVERDRAFT OF CREDIT PARTY/i,
-  /KCB\s*M[- ]?PESA/i,
-  /SALARY PAYMENT/i,
-  /BUSINESS PAYMENT/i,
-];
-
-const LOAN_DISBURSEMENT_KEYWORDS = [
-  /KCB\s*M[- ]?PESA\s*WITHDRAW/i,
-  /LOAN REQUEST/i,
-  /LOAN DISBURS/i,
-  /DEPOSIT FROM/i,
-  /WITHDRAW/i,
-];
-
 let merchantCache: MerchantCacheStore | null = null;
 let merchantCacheWriteQueue: Promise<void> = Promise.resolve();
 
@@ -519,7 +497,7 @@ function skipWhitespaceAndComments(buffer: Buffer, startIndex: number): number {
 }
 
 function readPdfToken(buffer: Buffer, startIndex: number): { token: unknown; nextIndex: number } {
-  let index = skipWhitespaceAndComments(buffer, startIndex);
+  const index = skipWhitespaceAndComments(buffer, startIndex);
   if (index >= buffer.length) {
     return { token: null, nextIndex: index };
   }
@@ -594,24 +572,6 @@ function readPdfToken(buffer: Buffer, startIndex: number): { token: unknown; nex
   return { token: raw, nextIndex: next };
 }
 
-function parsePdfArray(buffer: Buffer, startIndex: number): { value: unknown[]; nextIndex: number } {
-  let index = startIndex + 1;
-  const values: unknown[] = [];
-  while (index < buffer.length) {
-    index = skipWhitespaceAndComments(buffer, index);
-    if (buffer[index] === 0x5d) {
-      return { value: values, nextIndex: index + 1 };
-    }
-    const token = readPdfToken(buffer, index);
-    if (token.token === null) {
-      return { value: values, nextIndex: token.nextIndex };
-    }
-    values.push(token.token);
-    index = token.nextIndex;
-  }
-  return { value: values, nextIndex: index };
-}
-
 function decodePdfTextBytes(buffer: Buffer, font: PdfFontInfo | null, unicodeMap: Map<string, string> | null): string {
   if (!buffer.length) {
     return "";
@@ -650,7 +610,7 @@ function extractPdfNameValue(dictionary: string, key: string): string | null {
   if (!raw) {
     return null;
   }
-  const value = raw.match(/^\/?([^\s<>\[\]]+)/)?.[1] || null;
+  const value = raw.match(/^\/?([^\s<>[\]]+)/)?.[1] || null;
   return value ? value.trim() : null;
 }
 
@@ -895,7 +855,7 @@ function parseUnicodeMap(cmapText: string): Map<string, string> {
       if (rangeMatch?.[1] && rangeMatch[2] && rangeMatch[3]) {
         const start = Number.parseInt(rangeMatch[1], 16);
         const end = Number.parseInt(rangeMatch[2], 16);
-        let current = Number.parseInt(rangeMatch[3], 16);
+        const current = Number.parseInt(rangeMatch[3], 16);
         for (let code = start; code <= end; code += 1) {
           const charCode = current + (code - start);
           unicodeMap.set(code.toString(16).toUpperCase().padStart(rangeMatch[1]!.length, "0"), String.fromCharCode(charCode));
@@ -948,10 +908,6 @@ function parsePdfPages(objects: PdfObjectRecord[]): PdfPageInfo[] {
     });
   }
   return pages.sort((left, right) => left.objectNumber - right.objectNumber);
-}
-
-function decodeOperatorName(token: unknown): string | null {
-  return typeof token === "string" ? token : null;
 }
 
 function isNumberToken(token: unknown): token is number {
@@ -1397,7 +1353,6 @@ function parseMpesaTransactionRow(row: { receiptNumber: string | null; rawText: 
   const prefix = row.rawText.slice(0, Math.max(0, dateTimeMatch.index || 0));
   const suffix = row.rawText.slice((dateTimeMatch.index || 0) + dateTimeMatch[0].length);
   const statusMatch = suffix.match(/\b(Completed|Pending|Failed|Cancelled|Reversed|Reversal)\b/i);
-  const status = statusMatch?.[1] || null;
   const amountValues = extractMoneyValues(suffix);
   const direction = /received|deposit|loan request|cash in|salary payment from/i.test(row.rawText)
     ? "inflow"
@@ -1626,12 +1581,12 @@ function parseCemesHtml(fileBuffer: Buffer, fileName: string | null): {
 function extractMerchantCandidate(transaction: StatementIntelligenceTransaction): string {
   const text = normalizeWhitespace(`${transaction.description} ${transaction.rawText}`);
   const patterns: Array<RegExp> = [
-    /-\s*([A-Z0-9][A-Z0-9&.,'()\/ -]{2,}?)(?:\s+Acc\.?|\s+Account\b|\s+via API\b|$)/i,
-    /to\s+\d+\s*-\s*([A-Z0-9][A-Z0-9&.,'()\/ -]{2,}?)(?:\s+Acc\.?|\s+via API\b|$)/i,
-    /from\s+\d+\s*-\s*([A-Z0-9][A-Z0-9&.,'()\/ -]{2,}?)(?:\s+via API\b|$)/i,
-    /Pay Bill(?:\s+Fuliza\s+M-Pesa)?\s+to\s+\d+\s*-\s*([A-Z0-9][A-Z0-9&.,'()\/ -]{2,}?)(?:\s+Acc\.?|\s+Account\b|$)/i,
-    /Business Payment from\s+\d+\s*-\s*([A-Z0-9][A-Z0-9&.,'()\/ -]{2,}?)(?:\s+via API\b|$)/i,
-    /Salary Payment from\s+\d+\s*-\s*([A-Z0-9][A-Z0-9&.,'()\/ -]{2,}?)(?:\s+via API\b|$)/i,
+    /-\s*([A-Z0-9][A-Z0-9&.,'()/ -]{2,}?)(?:\s+Acc\.?|\s+Account\b|\s+via API\b|$)/i,
+    /to\s+\d+\s*-\s*([A-Z0-9][A-Z0-9&.,'()/ -]{2,}?)(?:\s+Acc\.?|\s+via API\b|$)/i,
+    /from\s+\d+\s*-\s*([A-Z0-9][A-Z0-9&.,'()/ -]{2,}?)(?:\s+via API\b|$)/i,
+    /Pay Bill(?:\s+Fuliza\s+M-Pesa)?\s+to\s+\d+\s*-\s*([A-Z0-9][A-Z0-9&.,'()/ -]{2,}?)(?:\s+Acc\.?|\s+Account\b|$)/i,
+    /Business Payment from\s+\d+\s*-\s*([A-Z0-9][A-Z0-9&.,'()/ -]{2,}?)(?:\s+via API\b|$)/i,
+    /Salary Payment from\s+\d+\s*-\s*([A-Z0-9][A-Z0-9&.,'()/ -]{2,}?)(?:\s+via API\b|$)/i,
   ];
 
   for (const pattern of patterns) {

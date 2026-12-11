@@ -20,6 +20,8 @@ export type LoanProductRecord = {
   pricing_config?: string | null
   min_term_weeks: number
   max_term_weeks: number
+  minimum_guarantors: number
+  minimum_collaterals: number
   is_active: number
   created_at: string
   updated_at: string
@@ -42,6 +44,8 @@ export type CreateLoanProductPayload = {
   penaltyCapPercentOfOutstanding?: number | null
   minTermWeeks: number
   maxTermWeeks: number
+  minimumGuarantors?: number
+  minimumCollaterals?: number
   isActive?: boolean
 }
 

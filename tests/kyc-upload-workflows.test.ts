@@ -212,16 +212,39 @@ test("multipart client document upload updates photo_url and stores file on loca
 
     assert.equal(uploadResponse.status, 201);
     assert.equal(uploadData.documentType, "photo");
-    assert.ok(typeof uploadData.url === "string" && uploadData.url.includes("/uploads-test/"));
-    assert.equal(uploadData.client.photo_url, uploadData.url);
+    const signedUploadUrl = new URL(uploadData.url, baseUrl);
+    assert.equal(signedUploadUrl.pathname, "/api/uploads/client-document");
+    assert.ok(signedUploadUrl.searchParams.get("expires"), "Expected upload response URL to expire");
+    assert.ok(signedUploadUrl.searchParams.get("signature"), "Expected upload response URL to be signed");
 
     const clientAfterUpload = await api(baseUrl, `/api/clients/${clientId}`, {
       token: adminToken,
     });
     assert.equal(clientAfterUpload.status, 200);
-    assert.equal(clientAfterUpload.data.photo_url, uploadData.url);
+    const signedProfileUrl = new URL(clientAfterUpload.data.photo_url, baseUrl);
+    assert.equal(signedProfileUrl.pathname, "/api/uploads/client-document");
+    assert.ok(signedProfileUrl.searchParams.get("signature"), "Client details should expose a signed document URL");
 
-    const clientUploadFolder = path.join(uploadDirectory, "clients", String(clientId), "photo");
+    const documentResponse = await fetch(uploadData.url);
+    assert.equal(documentResponse.status, 200);
+    assert.equal(await documentResponse.text(), "fake-image-data");
+    assert.equal(documentResponse.headers.get("cache-control"), "private, no-store");
+
+    const expiredDocumentUrl = new URL(uploadData.url, baseUrl);
+    expiredDocumentUrl.searchParams.set("expires", "1");
+    assert.equal((await fetch(expiredDocumentUrl)).status, 404, "expired signed URLs must not read documents");
+
+    const tamperedDocumentUrl = new URL(uploadData.url, baseUrl);
+    tamperedDocumentUrl.searchParams.set("tenant", "another-tenant");
+    assert.equal((await fetch(tamperedDocumentUrl)).status, 404, "signed URLs must be bound to their tenant");
+
+    const objectKey = signedUploadUrl.searchParams.get("key");
+    assert.ok(objectKey);
+    const encodedObjectKey = objectKey.split("/").map(encodeURIComponent).join("/");
+    const unsignedDocumentResponse = await fetch(`${baseUrl}/uploads-test/${encodedObjectKey}`);
+    assert.equal(unsignedDocumentResponse.status, 404, "the former static upload URL must not serve private files");
+
+    const clientUploadFolder = path.join(uploadDirectory, ...objectKey.split("/").slice(0, -1));
     assert.ok(fs.existsSync(clientUploadFolder), "Expected client upload folder to exist");
     assert.ok(fs.readdirSync(clientUploadFolder).length > 0, "Expected uploaded file to be written");
   } finally {

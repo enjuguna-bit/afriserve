@@ -31,6 +31,8 @@ function createLoanProductReadRepository(deps: LoanProductReadRepositoryDeps) {
           max_principal,
           min_term_weeks,
           max_term_weeks,
+          minimum_guarantors,
+          minimum_collaterals,
           is_active,
           created_at,
           updated_at

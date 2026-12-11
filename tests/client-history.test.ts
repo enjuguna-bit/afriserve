@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import Database from "better-sqlite3";
 import { startServer, api, loginAsAdmin, approveLoan } from "./integration-helpers.js";
 function uniqueSuffix() {
   return `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
@@ -37,7 +38,7 @@ async function createLoanOfficer({ baseUrl, adminToken, branchId, suffix, label 
 }
 
 test("client history endpoint returns profile, KYC, loans, repayments, and collection actions", async () => {
-  const { baseUrl, stop } = await startServer();
+  const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 
   try {
@@ -125,6 +126,16 @@ test("client history endpoint returns profile, KYC, loans, repayments, and colle
     });
     assert.equal(createAction.status, 201);
 
+    const database = new Database(dbFilePath);
+    let overdueLoanBalance: number;
+    try {
+      database.prepare("UPDATE loans SET status = 'overdue' WHERE id = ?").run(loanId);
+      const loanRow = database.prepare("SELECT balance FROM loans WHERE id = ?").get(loanId) as { balance: number };
+      overdueLoanBalance = Number(loanRow.balance);
+    } finally {
+      database.close();
+    }
+
     const history = await api(baseUrl, `/api/clients/${clientId}/history`, {
       token: officer.token,
     });
@@ -138,6 +149,8 @@ test("client history endpoint returns profile, KYC, loans, repayments, and colle
     assert.equal(history.data.kycStatus.isVerified, true);
 
     assert.equal(Number(history.data.loanSummary.total_loans), 1);
+    assert.equal(Number(history.data.loanSummary.active_loans), 1);
+    assert.equal(Number(history.data.loanSummary.total_outstanding_balance), overdueLoanBalance);
     assert.equal(Number(history.data.loanSummary.total_repayment_transactions), 1);
     assert.ok(Number(history.data.loanSummary.total_repaid || 0) >= 600);
     assert.equal(Number(history.data.loanSummary.overdue_history.total_installments || 0) > 0, true);

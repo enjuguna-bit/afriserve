@@ -3,6 +3,8 @@ import type {
   CollectionAction,
   CollectionOverdueRow,
   CollectionsSummary,
+  RecoveryOfficer,
+  AssignRecoveryOfficerPayload,
   CreateCollectionActionPayload,
   PagedResponse,
 } from '../types/collection'
@@ -27,5 +29,14 @@ export async function listCollectionActions(params: Record<string, unknown> = {}
 export async function createCollectionAction(payload: CreateCollectionActionPayload): Promise<CollectionAction> {
   const { data } = await apiClient.post<CollectionAction>('/collections/actions', payload)
   return data
+}
+
+export async function listRecoveryOfficers(): Promise<RecoveryOfficer[]> {
+  const { data } = await apiClient.get<{ data: RecoveryOfficer[] }>('/collections/recovery-officers')
+  return data.data
+}
+
+export async function assignRecoveryOfficer(loanId: number, payload: AssignRecoveryOfficerPayload): Promise<void> {
+  await apiClient.patch(`/collections/loans/${loanId}/recovery-officer`, payload)
 }
 

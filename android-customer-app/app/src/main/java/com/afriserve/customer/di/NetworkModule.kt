@@ -43,7 +43,7 @@ object NetworkModule {
       .addInterceptor(
         HttpLoggingInterceptor { message -> Log.d("AfriServe-HTTP", message) }.apply {
           level = if (BuildConfig.DEBUG) {
-            HttpLoggingInterceptor.Level.BODY
+            HttpLoggingInterceptor.Level.BASIC
           } else {
             HttpLoggingInterceptor.Level.NONE
           }

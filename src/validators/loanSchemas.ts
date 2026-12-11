@@ -66,7 +66,7 @@ const createRepaymentSchema = z.object({
   externalReceipt: z.string().trim().max(120).optional(),
   externalReference: z.string().trim().max(120).optional(),
   payerPhone: optionalKenyanPhoneSchema,
-  clientIdempotencyKey: z.string().trim().min(8).max(120).regex(/^[A-Za-z0-9._:-]+$/).optional(),
+  clientIdempotencyKey: z.string().trim().min(8).max(120).regex(/^[A-Za-z0-9._:-]+$/),
 });
 
 const createGuarantorSchema = z.object({
@@ -179,6 +179,8 @@ const createLoanProductSchema = z
     penaltyCapPercentOfOutstanding: z.number().min(0).max(100).nullable().optional(),
     minPrincipal: z.number().positive().max(1000000000).optional(),
     maxPrincipal: z.number().positive().max(1000000000).optional(),
+    minimumGuarantors: z.number().int().min(0).max(20).optional(),
+    minimumCollaterals: z.number().int().min(0).max(20).optional(),
     minTermWeeks: z.number().int().positive().max(260),
     maxTermWeeks: z.number().int().positive().max(260),
     isActive: z.boolean().optional(),
@@ -214,6 +216,8 @@ const updateLoanProductSchema = z
     penaltyCapPercentOfOutstanding: z.number().min(0).max(100).nullable().optional(),
     minPrincipal: z.number().positive().max(1000000000).optional(),
     maxPrincipal: z.number().positive().max(1000000000).optional(),
+    minimumGuarantors: z.number().int().min(0).max(20).optional(),
+    minimumCollaterals: z.number().int().min(0).max(20).optional(),
     minTermWeeks: z.number().int().positive().max(260).optional(),
     maxTermWeeks: z.number().int().positive().max(260).optional(),
     isActive: z.boolean().optional(),

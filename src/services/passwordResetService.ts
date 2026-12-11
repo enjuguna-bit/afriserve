@@ -1,7 +1,5 @@
 import crypto from "node:crypto";
 import { run } from "../db/connection.js";
-import { parseBooleanEnv } from "../utils/env.js";
-import type { LoggerLike } from "../types/runtime.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
 
 interface CreatePasswordResetServiceOptions {
@@ -13,10 +11,9 @@ interface CreatePasswordResetServiceOptions {
     details?: string | null;
     ipAddress?: string | null;
   }) => Promise<void> | void;
-  logger?: LoggerLike | null;
 }
 
-function createPasswordResetService({ writeAuditLog, logger = null }: CreatePasswordResetServiceOptions) {
+function createPasswordResetService({ writeAuditLog }: CreatePasswordResetServiceOptions) {
   function getWebhookTimeoutMs() {
     const configuredTimeoutMs = Number(process.env.PASSWORD_RESET_WEBHOOK_TIMEOUT_MS);
     if (Number.isFinite(configuredTimeoutMs)) {
@@ -41,7 +38,7 @@ function createPasswordResetService({ writeAuditLog, logger = null }: CreatePass
     rawToken: string;
     expiresAt: string;
     requestedBy: string;
-  }): Promise<"webhook" | "console"> {
+  }): Promise<"webhook"> {
     const webhookUrl = String(process.env.PASSWORD_RESET_WEBHOOK_URL || "").trim();
     if (webhookUrl) {
       const timeoutMs = getWebhookTimeoutMs();
@@ -78,25 +75,7 @@ function createPasswordResetService({ writeAuditLog, logger = null }: CreatePass
       return "webhook";
     }
 
-    const allowConsoleDelivery =
-      process.env.NODE_ENV !== "production" ||
-      parseBooleanEnv(process.env.ALLOW_CONSOLE_RESET_TOKENS, false);
-    if (!allowConsoleDelivery) {
-      throw new Error(
-        "Password reset delivery is not configured. Set PASSWORD_RESET_WEBHOOK_URL or ALLOW_CONSOLE_RESET_TOKENS=true",
-      );
-    }
-
-    const identifier = userEmail || `user:${userId}`;
-    if (logger && typeof logger.info === "function") {
-      logger.info("auth.password_reset.console_delivery", {
-        target: identifier,
-        token: rawToken,
-        expiresAt,
-        requestedBy,
-      });
-    }
-    return "console";
+    throw new Error("Password reset delivery is not configured. Set PASSWORD_RESET_WEBHOOK_URL.");
   }
 
   async function issuePasswordResetToken({
@@ -113,7 +92,7 @@ function createPasswordResetService({ writeAuditLog, logger = null }: CreatePass
     requestedByUserId?: number | null;
     requestedBy?: string;
     tenantId?: string;
-  }): Promise<{ expiresAt: string; deliveryChannel: "webhook" | "console" }> {
+  }): Promise<{ expiresAt: string; deliveryChannel: "webhook" }> {
     const rawToken = crypto.randomBytes(32).toString("hex");
     const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
     const expiresAt = new Date(Date.now() + 1000 * 60 * 30).toISOString();
@@ -130,7 +109,7 @@ function createPasswordResetService({ writeAuditLog, logger = null }: CreatePass
       [tenantId, userId, tokenHash, expiresAt, new Date().toISOString()],
     );
 
-    let deliveryChannel: "webhook" | "console";
+    let deliveryChannel: "webhook";
     try {
       deliveryChannel = await deliverPasswordResetToken({
         userId,

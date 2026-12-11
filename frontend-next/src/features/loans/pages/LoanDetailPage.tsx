@@ -623,7 +623,7 @@ export function LoanDetailPage() {
             <div style={{ fontSize: '2.5rem', lineHeight: 1 }}>🎉</div>
             <div style={{ flex: 1, minWidth: 250 }}>
               <strong style={{ display: 'block', fontSize: '1.125rem', color: 'var(--success-text)', marginBottom: '0.25rem' }}>Loan Active & Disbursed</strong>
-              <p style={{ margin: 0, color: 'var(--text-muted)' }}>This loan has been fully funded and the repayment schedule is active. The borrower's first installment is marked in the schedule.</p>
+              <p style={{ margin: 0, color: 'var(--text-muted)' }}>Disbursed. Repayment schedule is active.</p>
             </div>
             <div style={{ display: 'flex', gap: '0.75rem' }}>
               <Link className={styles.primaryLink} to={`/loans/${loanId}/repay`} style={{ background: 'linear-gradient(135deg, var(--accent-strong), var(--accent))', color: '#001a0d' }}>Record Repayment</Link>
@@ -651,8 +651,8 @@ export function LoanDetailPage() {
           </div>
           <div className={styles.card}>
             <h3>Readiness</h3>
-            <p>Guarantors linked: {workflow.guarantor_count}</p>
-            <p>Collateral linked: {workflow.collateral_count}</p>
+            <p>Guarantors linked: {workflow.guarantor_count} / {workflow.required_guarantors} required</p>
+            <p>Collateral linked: {workflow.collateral_count} / {workflow.required_collaterals} required</p>
             <p>Can approve: {workflow.can_approve ? 'Yes' : 'No'}</p>
             <p>Can disburse: {workflow.can_disburse ? 'Yes' : 'No'}</p>
           </div>
@@ -662,7 +662,7 @@ export function LoanDetailPage() {
       {(activeWorkspace === 'overview' || activeWorkspace === 'operations') && workflow && approvalBlockers.length > 0 ? (
         <div className={`${styles.card} ${styles.blockerCard}`}>
           <h3>Approval blockers</h3>
-          <p>Resolve these items before the application can move to approval and funding.</p>
+          <p>Clear these blockers before approval.</p>
           <ul className={styles.blockerList}>
             {approvalBlockers.map((blocker) => <li key={blocker}>{blocker}</li>)}
           </ul>
@@ -930,7 +930,6 @@ export function LoanDetailPage() {
           <div>
             <span className={styles.sectionEyebrow}>Operations</span>
             <h2>Loan actions</h2>
-            <p>Only the controls relevant to the current stage are kept prominent. Funding is handled above when the loan is approved.</p>
           </div>
         </div>
 
@@ -1078,7 +1077,7 @@ export function LoanDetailPage() {
           <section className={styles.actionGroup}>
             <div className={styles.actionGroupHeader}>
               <h3>Portfolio changes</h3>
-              <p>Requests that alter the contract are grouped here instead of competing with funding and repayment controls.</p>
+              <p>Restructure, top-up, refinance, and term changes.</p>
             </div>
             <div className={styles.actionGroupGrid}>
               <div className={styles.card}>
@@ -1352,7 +1351,7 @@ export function LoanDetailPage() {
       {activeWorkspace === 'security' ? <h2>Guarantors</h2> : null}
       {activeWorkspace === 'security' ? (
       <div className={styles.card}>
-        <p>Link guarantor ID to this loan with the agreed coverage terms.</p>
+        <p>Link a guarantor and set coverage.</p>
         <div className={styles.row}>
           <input
             type="text"
@@ -1536,7 +1535,7 @@ export function LoanDetailPage() {
       {activeWorkspace === 'security' ? <h2>Collateral</h2> : null}
       {activeWorkspace === 'security' ? (
       <div className={styles.card}>
-        <p>Link collateral asset ID to this loan.</p>
+        <p>Link an asset to this loan.</p>
         <div className={styles.row}>
           <input
             type="text"

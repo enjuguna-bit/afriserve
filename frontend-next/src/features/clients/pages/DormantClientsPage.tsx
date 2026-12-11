@@ -80,7 +80,7 @@ export function DormantClientsPage() {
         <div className={styles.heroBody}>
           <p className={styles.eyebrow}>Retention</p>
           <h1>Dormant Borrowers</h1>
-          <p className={styles.subtitle}>Borrowers with completed loan history and no current open loan exposure. Use this list to restart the next cycle.</p>
+          <p className={styles.subtitle}>Completed loans with no current exposure.</p>
         </div>
         <div className={styles.heroMeta}>
           <span>Total</span>

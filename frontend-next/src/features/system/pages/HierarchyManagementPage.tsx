@@ -36,7 +36,7 @@ export function HierarchyManagementPage() {
       <div className={styles.header}>
         <div>
           <h1>Region / HQ Management</h1>
-          <p className={styles.muted}>View headquarters structure, regional branch allocation, and hierarchy events journal.</p>
+          <p className={styles.muted}>Headquarters, regions, branches, and change history.</p>
         </div>
       </div>
 

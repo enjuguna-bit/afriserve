@@ -1,5 +1,6 @@
 import { parsePaginationQuery, parseSortQuery, createPagedResponse } from "../../utils/http.js";
 import { getCurrentTenantId } from "../../utils/tenantStore.js";
+import { getDefaultTenantId } from "../../utils/env.js";
 import type { BranchManagementRouteOptions } from "./branchManagementRouteTypes.js";
 import { createBranchReadRepository } from "../../repositories/branchReadRepository.js";
 
@@ -151,9 +152,9 @@ function registerBranchReadRoutes(options: BranchManagementRouteOptions) {
             COALESCE(SUM(CASE WHEN status IN ('active', 'restructured', 'overdue') THEN balance ELSE 0 END), 0) AS outstanding_balance,
             COALESCE(SUM(CASE WHEN status = 'written_off' THEN balance ELSE 0 END), 0) AS written_off_balance
           FROM loans
-          WHERE branch_id = ?
+          WHERE branch_id = ? AND tenant_id = ?
         `,
-        [branchId],
+        [branchId, getCurrentTenantId()],
       );
 
       const clientStats = await get(
@@ -162,9 +163,9 @@ function registerBranchReadRoutes(options: BranchManagementRouteOptions) {
             COUNT(*) AS total_clients,
             SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) AS active_clients
           FROM clients
-          WHERE branch_id = ?
+          WHERE branch_id = ? AND tenant_id = ?
         `,
-        [branchId],
+        [branchId, getCurrentTenantId()],
       );
 
       const overdueStats = await get(
@@ -175,11 +176,13 @@ function registerBranchReadRoutes(options: BranchManagementRouteOptions) {
           FROM loan_installments i
           INNER JOIN loans l ON l.id = i.loan_id
           WHERE l.branch_id = ?
+            AND l.tenant_id = ?
+            AND i.tenant_id = l.tenant_id
             AND l.status IN ('active', 'restructured', 'overdue')
             AND i.status != 'paid'
             AND date(i.due_date) < date('now')
         `,
-        [branchId],
+        [branchId, getCurrentTenantId()],
       );
 
       res.status(200).json({
@@ -207,7 +210,10 @@ function registerBranchReadRoutes(options: BranchManagementRouteOptions) {
 
   app.get("/api/hierarchy/tree", authenticate, authorize("admin"), async (_req, res, next) => {
     try {
-      const hq = await get("SELECT id, name, code, location, contact_phone, contact_email FROM headquarters ORDER BY id ASC LIMIT 1");
+      const tenantId = getCurrentTenantId();
+      const hq = tenantId === getDefaultTenantId()
+        ? await get("SELECT id, name, code, location, contact_phone, contact_email FROM headquarters ORDER BY id ASC LIMIT 1")
+        : null;
       const regions = await all(
         `
           SELECT
@@ -217,10 +223,14 @@ function registerBranchReadRoutes(options: BranchManagementRouteOptions) {
             r.is_active,
             COUNT(b.id) AS branch_count
           FROM regions r
-          LEFT JOIN branches b ON b.region_id = r.id AND b.is_active = 1
+          LEFT JOIN branches b
+            ON b.region_id = r.id
+           AND b.is_active = 1
+           AND b.tenant_id = ?
           GROUP BY r.id
           ORDER BY r.name ASC
         `,
+        [tenantId],
       );
       const branches = await all(
         `
@@ -239,7 +249,7 @@ function registerBranchReadRoutes(options: BranchManagementRouteOptions) {
           WHERE b.tenant_id = ?
           ORDER BY b.region_id ASC, b.name ASC
         `,
-        [getCurrentTenantId()],
+        [tenantId],
       );
       const branchesByRegion = new Map();
       for (const branch of branches) {

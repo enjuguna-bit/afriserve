@@ -1,4 +1,5 @@
 import type { DomainEvent } from "../../domain/shared/events/DomainEvent.js";
+import type { PersistenceTransaction } from "../../domain/shared/transactions/PersistenceTransaction.js";
 import type { EventHandler, IEventBus } from "./IEventBus.js";
 
 /**
@@ -28,6 +29,14 @@ export class InMemoryEventBus implements IEventBus {
     for (const event of events) {
       await this.publish(event);
     }
+  }
+
+  async persistAll(_events: DomainEvent[], _transaction: PersistenceTransaction): Promise<void> {
+    // This adapter has no durable outbox; dispatch still happens after commit.
+  }
+
+  async dispatchAll(events: DomainEvent[]): Promise<void> {
+    await this.publishAll(events);
   }
 
   subscribe<T extends DomainEvent>(eventType: string, handler: EventHandler<T>): void {

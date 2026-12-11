@@ -1,5 +1,6 @@
 ﻿import { ResponsiveContainer, BarChart, Bar, Tooltip, XAxis, YAxis } from 'recharts'
 import styles from '../pages/DashboardPage.module.css'
+import { Cell } from 'recharts'
 import { DashboardMetricCard, type DashboardMetricShortcutConfig } from './DashboardMetricCard'
 import {
   CHART_COLORS,
@@ -12,6 +13,8 @@ import {
 
 type DashboardScaffoldPanelsProps = {
   totalArrears: number
+  par1Balance: number
+  par1Ratio: number
   par30Balance: number
   par30Ratio: number
   par60Balance: number
@@ -31,6 +34,7 @@ type DashboardScaffoldPanelsProps = {
   scheduledDueStillUnpaid: number
   repaidLoanCount: number
   shortcutTargets: {
+    par1: DashboardMetricShortcutConfig
     par30: DashboardMetricShortcutConfig
     par60: DashboardMetricShortcutConfig
     par90: DashboardMetricShortcutConfig
@@ -85,6 +89,8 @@ function KshTooltip({ active, payload, label }: { active?: boolean; payload?: Ar
 
 export function DashboardScaffoldPanels({
   totalArrears,
+  par1Balance,
+  par1Ratio,
   par30Balance,
   par30Ratio,
   par60Balance,
@@ -112,16 +118,14 @@ export function DashboardScaffoldPanels({
       ? styles.textAmber
       : styles.textRed
 
-  const hasAnyPar = par30Balance > 0 || par60Balance > 0 || par90Balance > 0 || nplBalance > 0 || writtenOffBalance > 0
+  const hasAnyPar = par1Balance > 0 || par30Balance > 0 || par60Balance > 0 || par90Balance > 0 || nplBalance > 0 || writtenOffBalance > 0
   const parBarData = [
-    {
-      name: 'Portfolio',
-      'PAR 30': par30Balance,
-      'PAR 60': par60Balance,
-      'PAR 90': par90Balance,
-      NPL: nplBalance,
-      'Written off': writtenOffBalance,
-    },
+    { name: 'PAR 1+', balance: par1Balance, color: CHART_COLORS.blue },
+    { name: 'PAR 30+', balance: par30Balance, color: PAR_COLORS.par30 },
+    { name: 'PAR 60+', balance: par60Balance, color: PAR_COLORS.par60 },
+    { name: 'PAR 90+', balance: par90Balance, color: PAR_COLORS.par90 },
+    { name: 'NPL 91+', balance: nplBalance, color: PAR_COLORS.npl },
+    { name: 'Written off', balance: writtenOffBalance, color: PAR_COLORS.writtenOff },
   ]
 
   return (
@@ -131,28 +135,41 @@ export function DashboardScaffoldPanels({
           <h2>Portfolio Risk</h2>
           <div className={styles.panelBadge}>
             <span>{portfolioAtRiskRatio > 0 ? `${(portfolioAtRiskRatio * 100).toFixed(2)}%` : '0.00%'}</span>
-            <small>PAR ratio</small>
+            <small>PAR 1+ ratio</small>
           </div>
         </div>
 
         {hasAnyPar ? (
           <div className={styles.riskChartWrap}>
-            <ResponsiveContainer width="100%" height={72}>
+            <ResponsiveContainer width="100%" height={168}>
               <BarChart data={parBarData} layout="vertical" margin={{ top: 0, right: 8, left: 0, bottom: 0 }}>
                 <XAxis type="number" hide tickFormatter={fmtAxis} />
-                <YAxis type="category" dataKey="name" hide />
+                <YAxis type="category" dataKey="name" width={74} axisLine={false} tickLine={false} tick={{ fill: CHART_COLORS.textMuted, fontSize: 10 }} />
                 <Tooltip content={<KshTooltip />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
-                <Bar dataKey="PAR 30" stackId="par" fill={PAR_COLORS.par30} radius={[0, 0, 0, 0]} barSize={20} />
-                <Bar dataKey="PAR 60" stackId="par" fill={PAR_COLORS.par60} radius={[0, 0, 0, 0]} barSize={20} />
-                <Bar dataKey="PAR 90" stackId="par" fill={PAR_COLORS.par90} radius={[0, 0, 0, 0]} barSize={20} />
-                <Bar dataKey="NPL" stackId="par" fill={PAR_COLORS.npl} radius={[0, 0, 0, 0]} barSize={20} />
-                <Bar dataKey="Written off" stackId="par" fill={PAR_COLORS.writtenOff} radius={[4, 4, 4, 4]} barSize={20} />
+                <Bar dataKey="balance" radius={[0, 4, 4, 0]} barSize={12}>
+                  {parBarData.map((row) => <Cell key={row.name} fill={row.color} />)}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
+            <div className={styles.parBucketMeta}>Cumulative balances; NPL starts at 91 days.</div>
           </div>
         ) : null}
 
         <div className={styles.parGrid}>
+          <DashboardMetricCard
+            className={`${styles.parBucket} ${styles.summaryMetricInteractive}`}
+            destinationRoute={shortcutTargets.par1.destinationRoute}
+            filterParams={shortcutTargets.par1.filterParams}
+            ariaLabel={shortcutTargets.par1.ariaLabel}
+          >
+            <div className={styles.parBucketHeader}>
+              <span className={styles.parBucketLabel}>PAR 1+</span>
+              <span className={styles.parBucketSub}>1+ days</span>
+            </div>
+            <strong className={`${styles.parBucketValue} ${parColor(par1Ratio)}`}>{(par1Ratio * 100).toFixed(2)}%</strong>
+            <div className={styles.parBucketMeta}>Ksh {fmtShort(par1Balance)}</div>
+          </DashboardMetricCard>
+
           <DashboardMetricCard
             className={`${styles.parBucket} ${styles.summaryMetricInteractive}`}
             destinationRoute={shortcutTargets.par30.destinationRoute}
@@ -161,7 +178,7 @@ export function DashboardScaffoldPanels({
           >
             <div className={styles.parBucketHeader}>
               <span className={styles.parBucketLabel}>PAR 30</span>
-              <span className={styles.parBucketSub}>1-30 days</span>
+              <span className={styles.parBucketSub}>30+ days</span>
             </div>
             <strong className={`${styles.parBucketValue} ${parColor(par30Ratio)}`}>{(par30Ratio * 100).toFixed(2)}%</strong>
             <div className={styles.parBucketMeta}>Ksh {fmtShort(par30Balance)}</div>
@@ -175,7 +192,7 @@ export function DashboardScaffoldPanels({
           >
             <div className={styles.parBucketHeader}>
               <span className={styles.parBucketLabel}>PAR 60</span>
-              <span className={styles.parBucketSub}>31-60 days</span>
+              <span className={styles.parBucketSub}>60+ days</span>
             </div>
             <strong className={`${styles.parBucketValue} ${parColor(par60Ratio)}`}>{(par60Ratio * 100).toFixed(2)}%</strong>
             <div className={styles.parBucketMeta}>Ksh {fmtShort(par60Balance)}</div>
@@ -189,7 +206,7 @@ export function DashboardScaffoldPanels({
           >
             <div className={styles.parBucketHeader}>
               <span className={styles.parBucketLabel}>PAR 90</span>
-              <span className={styles.parBucketSub}>61-90 days</span>
+              <span className={styles.parBucketSub}>90+ days</span>
             </div>
             <strong className={`${styles.parBucketValue} ${parColor(par90Ratio)}`}>{(par90Ratio * 100).toFixed(2)}%</strong>
             <div className={styles.parBucketMeta}>Ksh {fmtShort(par90Balance)}</div>

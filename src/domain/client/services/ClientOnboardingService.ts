@@ -42,18 +42,18 @@ export class ClientOnboardingService {
    */
   nextOnboardingStep(params: {
     kycStatus: KycStatus;
-    hasGuarantor: boolean;
-    hasCollateral: boolean;
+    hasProfilePhoto: boolean;
+    hasPinnedLocation: boolean;
     feesPaid: boolean;
   }): string | null {
+    if (!params.hasPinnedLocation) return "capture_location";
     if (!params.kycStatus.isVerified()) {
       if (params.kycStatus.isInReview()) return "complete_kyc_review";
       if (params.kycStatus.isRejected()) return "resubmit_kyc";
       if (params.kycStatus.isSuspended()) return "resolve_kyc_hold";
       return "start_kyc";
     }
-    if (!params.hasGuarantor) return "add_guarantor";
-    if (!params.hasCollateral) return "add_collateral";
+    if (!params.hasProfilePhoto) return "capture_profile_photo";
     if (!params.feesPaid) return "record_fee_payment";
     return null;
   }

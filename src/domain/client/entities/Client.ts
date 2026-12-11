@@ -211,17 +211,15 @@ export class Client {
     }));
   }
 
-  /**
-   * Update the derived onboarding status (called after guarantor/collateral/KYC changes).
-   */
-  syncOnboardingStatus(params: {
-    hasGuarantor: boolean;
-    hasCollateral: boolean;
-  }): void {
+  /** Update customer-level readiness; loan security is product-specific. */
+  syncOnboardingStatus(): void {
     const next = OnboardingStatus.derive({
       kycStatus: this._props.kycStatus.value,
-      hasGuarantor: params.hasGuarantor,
-      hasCollateral: params.hasCollateral,
+      hasProfilePhoto: Boolean(String(this._props.photoUrl || "").trim()),
+      hasPinnedLocation: this._props.latitude != null
+        && this._props.longitude != null
+        && Number.isFinite(this._props.latitude)
+        && Number.isFinite(this._props.longitude),
       feesPaid: this._props.feePaymentStatus.isSettled(),
     });
     if (!this._props.onboardingStatus.equals(next)) {

@@ -1,4 +1,5 @@
 import { ForbiddenScopeError } from "../domain/errors.js";
+import { PORTFOLIO_RISK_THRESHOLDS } from "../domain/portfolioRisk.js";
 import { createSqlWhereBuilder } from "../utils/sqlBuilder.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
 
@@ -1508,7 +1509,7 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
    *
    * Produces a simplified capital adequacy snapshot:
    *   - Total portfolio (gross book value of all disbursed loans)
-   *   - Portfolio at risk (PAR30 � outstanding balance of loans with 30+ day arrears)
+   *   - Cumulative PAR1, PAR30, PAR60, and PAR90 balances using outstanding loan balances
    *   - Provision for credit loss (outstanding balance of overdue + restructured loans)
    *   - Written-off balance (total net loss on written-off loans)
    *   - PAR30 ratio, PAR90 ratio
@@ -1560,7 +1561,7 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
           [...scopeCond.params, tenantId],
         );
 
-        // PAR buckets are mutually exclusive: 1-30, 31-60, 61-90, and 91+ days overdue.
+        // PAR values are cumulative thresholds; 91+ NPL exposure is reported separately.
         const parRows = await readAll(
           `
             SELECT
@@ -1579,6 +1580,7 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
           [asOf, ...scopeCond.params, tenantId, asOf],
         );
 
+        let par1Balance = 0;
         let par30Balance = 0;
         let par60Balance = 0;
         let par90Balance = 0;
@@ -1586,13 +1588,19 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
         for (const row of parRows) {
           const dpd = Number(row["max_dpd"] || 0);
           const bal = Number(row["balance"] || 0);
-          if (dpd >= 1 && dpd <= 30) {
+          if (dpd >= PORTFOLIO_RISK_THRESHOLDS.par1) {
+            par1Balance += bal;
+          }
+          if (dpd >= PORTFOLIO_RISK_THRESHOLDS.par30) {
             par30Balance += bal;
-          } else if (dpd >= 31 && dpd <= 60) {
+          }
+          if (dpd >= PORTFOLIO_RISK_THRESHOLDS.par60) {
             par60Balance += bal;
-          } else if (dpd >= 61 && dpd <= 90) {
+          }
+          if (dpd >= PORTFOLIO_RISK_THRESHOLDS.par90) {
             par90Balance += bal;
-          } else if (dpd >= 91) {
+          }
+          if (dpd >= PORTFOLIO_RISK_THRESHOLDS.npl) {
             nplBalance += bal;
           }
         }
@@ -1608,10 +1616,14 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
           provision_pool:            Number(portfolioRow?.["provision_pool"] || 0),
           written_off_principal:     Number(portfolioRow?.["written_off_principal"] || 0),
           written_off_net_loss:      Number(portfolioRow?.["written_off_net_loss"] || 0),
+          par1_balance:              Number(par1Balance.toFixed(2)),
           par30_balance:             Number(par30Balance.toFixed(2)),
           par60_balance:             Number(par60Balance.toFixed(2)),
           par90_balance:             Number(par90Balance.toFixed(2)),
           npl_balance:               Number(nplBalance.toFixed(2)),
+          par1_ratio:                grossOutstanding > 0
+            ? Number((par1Balance / grossOutstanding).toFixed(4))
+            : 0,
           par30_ratio:               grossOutstanding > 0
             ? Number((par30Balance / grossOutstanding).toFixed(4))
             : 0,

@@ -28,12 +28,12 @@ export class OnboardingStatus {
    */
   static derive(params: {
     kycStatus: string;
-    hasGuarantor: boolean;
-    hasCollateral: boolean;
+    hasProfilePhoto: boolean;
+    hasPinnedLocation: boolean;
     feesPaid: boolean;
   }): OnboardingStatus {
     const kyc = (params.kycStatus || "pending").toLowerCase();
-    if (kyc === "verified" && params.hasGuarantor && params.hasCollateral && params.feesPaid) {
+    if (kyc === "verified" && params.hasProfilePhoto && params.hasPinnedLocation && params.feesPaid) {
       return OnboardingStatus.complete();
     }
     if (kyc === "verified") return OnboardingStatus.kycVerified();

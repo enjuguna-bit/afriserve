@@ -37,6 +37,7 @@ function registerCollectionServiceRoutes(app: RouteRegistrar, deps: CollectionRo
     "operations_manager",
     "area_manager",
   ];
+  const collectionAssignRoles = ["admin", "operations_manager", "area_manager"];
 
   function hasOwn(payload: Record<string, unknown> | null | undefined, key: string) {
     return Object.prototype.hasOwnProperty.call(payload || {}, key);
@@ -111,6 +112,7 @@ function registerCollectionServiceRoutes(app: RouteRegistrar, deps: CollectionRo
     authorize,
     collectionViewRoles,
     collectionManageRoles,
+    collectionAssignRoles,
     createCollectionActionSchema,
     updateCollectionActionSchema,
     hierarchyService,

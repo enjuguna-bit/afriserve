@@ -137,3 +137,76 @@ test("Postgres RLS — cross-tenant write guard: cannot insert row for wrong ten
     await client.end();
   }
 });
+
+test("Prisma raw queries receive the active tenant context on the RLS connection", { skip: !IS_POSTGRES }, async () => {
+  const pg = await import("pg");
+  const crypto = await import("node:crypto");
+  const admin = new pg.Client({ connectionString: DATABASE_URL });
+  const runId = `prisma_rls_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+  const tableName = `${runId}_rows`;
+  const roleName = `${runId}_runtime`;
+  const rolePassword = crypto.randomBytes(24).toString("hex");
+  const originalDatabaseUrl = process.env.DATABASE_URL;
+  let prisma: Awaited<typeof import("../src/db/prismaClient.js")>["prisma"] | null = null;
+  let roleCreated = false;
+  let tableCreated = false;
+
+  await admin.connect();
+  try {
+    await admin.query(`CREATE ROLE "${roleName}" LOGIN PASSWORD '${rolePassword}' NOBYPASSRLS`);
+    roleCreated = true;
+    await admin.query(`CREATE TABLE "${tableName}" (id integer PRIMARY KEY, tenant_id text NOT NULL)`);
+    tableCreated = true;
+    await admin.query(`ALTER TABLE "${tableName}" ENABLE ROW LEVEL SECURITY`);
+    await admin.query(`ALTER TABLE "${tableName}" FORCE ROW LEVEL SECURITY`);
+    await admin.query(
+      `CREATE POLICY tenant_scope ON "${tableName}" `
+        + `USING (tenant_id = current_setting('app.tenant_id', true)) `
+        + `WITH CHECK (tenant_id = current_setting('app.tenant_id', true))`,
+    );
+    await admin.query(`GRANT USAGE ON SCHEMA public TO "${roleName}"`);
+    await admin.query(`GRANT SELECT, INSERT ON "${tableName}" TO "${roleName}"`);
+    await admin.query(`INSERT INTO "${tableName}" (id, tenant_id) VALUES (1, '${TENANT_A}'), (2, '${TENANT_B}')`);
+
+    const runtimeUrl = new URL(DATABASE_URL);
+    runtimeUrl.username = roleName;
+    runtimeUrl.password = rolePassword;
+    process.env.DATABASE_URL = runtimeUrl.toString();
+
+    const prismaModule = await import("../src/db/prismaClient.js");
+    prisma = prismaModule.prisma;
+    const { runWithTenant } = await import("../src/utils/tenantStore.js");
+
+    const visibleToA = await runWithTenant(TENANT_A, async () => await prisma!.$queryRawUnsafe(
+      `SELECT id, tenant_id FROM "${tableName}" ORDER BY id`,
+    ));
+    assert.deepEqual(visibleToA, [{ id: 1, tenant_id: TENANT_A }]);
+
+    const visibleToB = await runWithTenant(TENANT_B, async () => await prisma!.$queryRawUnsafe(
+      `SELECT id, tenant_id FROM "${tableName}" ORDER BY id`,
+    ));
+    assert.deepEqual(visibleToB, [{ id: 2, tenant_id: TENANT_B }]);
+
+    await assert.rejects(
+      () => runWithTenant(TENANT_A, async () => prisma!.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(
+          `INSERT INTO "${tableName}" (id, tenant_id) VALUES (3, $1)`,
+          TENANT_A,
+        );
+        throw new Error("roll back tenant-scoped work");
+      })),
+      /roll back tenant-scoped work/,
+    );
+    const rolledBackRow = await admin.query(`SELECT id FROM "${tableName}" WHERE id = 3`);
+    assert.equal(rolledBackRow.rowCount, 0, "tenant setup must not split an interactive transaction");
+  } finally {
+    if (prisma) await prisma.$disconnect();
+    process.env.DATABASE_URL = originalDatabaseUrl;
+    if (tableCreated) {
+      await admin.query(`DROP TABLE IF EXISTS "${tableName}"`);
+      if (roleCreated) await admin.query(`REVOKE USAGE ON SCHEMA public FROM "${roleName}"`);
+    }
+    if (roleCreated) await admin.query(`DROP ROLE IF EXISTS "${roleName}"`);
+    await admin.end();
+  }
+});

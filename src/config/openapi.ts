@@ -7,6 +7,12 @@ import swaggerJsdoc from "swagger-jsdoc";
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 import type { ExpressLikeApp } from "../types/runtime.js";
 
+function routeApiGlob(...segments: string[]): string {
+  // swagger-jsdoc passes globs to glob libraries that expect POSIX separators,
+  // including when the API runs on Windows.
+  return path.join(...segments).replace(/\\/g, "/");
+}
+
 function registerOpenApiDocs(app: ExpressLikeApp) {
   const configuredServerUrl = String(process.env.API_BASE_URL || "").trim();
   const fallbackServerUrl = `http://localhost:${Number(process.env.PORT || 4000)}`;
@@ -43,10 +49,10 @@ function registerOpenApiDocs(app: ExpressLikeApp) {
         ],
       },
       apis: [
-        path.join(currentDir, "..", "routes", "*.js"),
-        path.join(currentDir, "..", "routes", "*.ts"),
-        path.join(currentDir, "..", "routes", "**", "*.js"),
-        path.join(currentDir, "..", "routes", "**", "*.ts"),
+        routeApiGlob(currentDir, "..", "routes", "*.js"),
+        routeApiGlob(currentDir, "..", "routes", "*.ts"),
+        routeApiGlob(currentDir, "..", "routes", "**", "*.js"),
+        routeApiGlob(currentDir, "..", "routes", "**", "*.ts"),
       ],
     }) as Record<string, unknown>;
 

@@ -9,9 +9,6 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
-const val MIN_REQUIRED_GUARANTOR_COUNT = 1
-const val MIN_REQUIRED_COLLATERAL_COUNT = 2
-
 @Serializable
 data class OfficerSession(
     val officerId: Long,
@@ -193,10 +190,8 @@ data class RiskAssessment(
     val notes: String = "",
     val checklist: List<String> = listOf(
         "Profile photo and location captured",
-        "KYC reviewed",
-        "Guarantor recorded with document",
-        "Collateral recorded with document",
-        "Fee captured",
+        "KYC verified",
+        "Fee recorded",
     ),
 )
 

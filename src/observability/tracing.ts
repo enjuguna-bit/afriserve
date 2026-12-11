@@ -10,7 +10,7 @@ import {
 } from "@opentelemetry/api";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { NodeSDK } from "@opentelemetry/sdk-node";
-import { ParentBasedSampler, TraceIdRatioBasedSampler } from "@opentelemetry/sdk-trace-base";
+import { ParentBasedSampler, TraceIdRatioBasedSampler } from "@opentelemetry/sdk-trace";
 import { resolveDbQueryCategory } from "./metricsRegistry.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
 import type { LoggerLike, NextFunctionLike, RequestLike, ResponseLike } from "../types/runtime.js";

@@ -57,6 +57,7 @@ export const queryKeys = {
     summaries: () => [...queryKeys.collections.all, 'summary'] as const,
     overdue: (params: QueryParams) => [...queryKeys.collections.all, 'overdue', params] as const,
     overdues: () => [...queryKeys.collections.all, 'overdue'] as const,
+    recoveryOfficers: () => [...queryKeys.collections.all, 'recovery-officers'] as const,
     actions: (params: QueryParams) => [...queryKeys.collections.all, 'actions', params] as const,
     actionLists: () => [...queryKeys.collections.all, 'actions'] as const,
   },

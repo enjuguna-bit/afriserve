@@ -57,6 +57,31 @@ test("environment validation accepts valid settings", () => {
   assert.equal(result.errors.length, 0);
 });
 
+test("production requires an HTTPS password reset webhook", () => {
+  const http = validateEnvironment({
+    JWT_SECRET: "a-production-safe-test-secret-with-more-than-32-characters",
+    NODE_ENV: "production",
+    DB_CLIENT: "postgres",
+    PASSWORD_RESET_WEBHOOK_URL: "http://reset.example.com/hook",
+  });
+  assert.ok(http.errors.some((item) => item.includes("PASSWORD_RESET_WEBHOOK_URL") && item.includes("HTTPS")));
+
+  const https = validateEnvironment({
+    JWT_SECRET: "a-production-safe-test-secret-with-more-than-32-characters",
+    NODE_ENV: "production",
+    DB_CLIENT: "postgres",
+    PASSWORD_RESET_WEBHOOK_URL: "https://reset.example.com/hook",
+  });
+  assert.equal(https.errors.some((item) => item.includes("PASSWORD_RESET_WEBHOOK_URL") && item.includes("HTTPS")), false);
+
+  const developmentHttp = validateEnvironment({
+    JWT_SECRET: "test-secret",
+    NODE_ENV: "test",
+    PASSWORD_RESET_WEBHOOK_URL: "http://127.0.0.1:3001/hook",
+  });
+  assert.equal(developmentHttp.errors.some((item) => item.includes("PASSWORD_RESET_WEBHOOK_URL") && item.includes("HTTPS")), false);
+});
+
 test("environment validation rejects invalid report cache ttl and strategy", () => {
   const result = validateEnvironment({
     JWT_SECRET: "test-secret",

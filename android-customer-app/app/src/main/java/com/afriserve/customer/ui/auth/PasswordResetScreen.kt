@@ -35,9 +35,16 @@ fun PasswordResetScreen(
     verticalArrangement = Arrangement.spacedBy(16.dp),
   ) {
     Text("Reset password", style = MaterialTheme.typography.headlineMedium)
-    Text("Enter your email to receive reset instructions.")
+    Text("Enter your tenant and email.")
     uiState.error?.let { ErrorBanner(message = it) }
     uiState.resetMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+    OutlinedTextField(
+      value = uiState.tenantId,
+      onValueChange = viewModel::updateTenantId,
+      label = { Text("Tenant ID") },
+      modifier = Modifier.fillMaxWidth(),
+      singleLine = true,
+    )
     OutlinedTextField(
       value = email,
       onValueChange = { email = it },
@@ -45,7 +52,7 @@ fun PasswordResetScreen(
       modifier = Modifier.fillMaxWidth(),
       singleLine = true,
     )
-    Button(onClick = { viewModel.requestPasswordReset(email) }, modifier = Modifier.fillMaxWidth()) {
+    Button(onClick = { viewModel.requestPasswordReset(email) }, modifier = Modifier.fillMaxWidth(), enabled = !uiState.isLoading) {
       Text("Send reset link")
     }
     TextButton(onClick = onBack) {

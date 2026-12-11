@@ -1,5 +1,6 @@
 import type { LogLevel, LoggerOptions } from "../types/observability.js";
 import { getRequestScope } from "../observability/requestScope.js";
+import { redactSensitiveLogData } from "../utils/logRedaction.js";
 
 const levelWeight = {
   debug: 10,
@@ -27,28 +28,39 @@ function parseBoolean(value: unknown, fallback = false): boolean {
   return fallback;
 }
 
-function safeSerialize(value: unknown): unknown {
+function safeSerialize(value: unknown, seen = new WeakSet<object>()): unknown {
   if (value instanceof Error) {
     return {
-      name: value.name,
-      message: value.message,
-      stack: value.stack,
+      type: "Error",
     };
   }
 
-  if (Array.isArray(value)) {
-    return value.map((entry) => safeSerialize(entry));
+  if (typeof value === "bigint") {
+    return value.toString();
   }
 
-  if (value && typeof value === "object") {
+  if (!value || typeof value !== "object") {
+    return value;
+  }
+
+  if (seen.has(value)) {
+    return "[Circular]";
+  }
+  seen.add(value);
+
+  let serialized: unknown;
+  if (Array.isArray(value)) {
+    serialized = value.map((entry) => safeSerialize(entry, seen));
+  } else {
     const output: Record<string, unknown> = {};
     Object.entries(value as Record<string, unknown>).forEach(([key, entry]) => {
-      output[key] = safeSerialize(entry);
+      output[key] = safeSerialize(entry, seen);
     });
-    return output;
+    serialized = output;
   }
 
-  return value;
+  seen.delete(value);
+  return serialized;
 }
 
 function isLogLevel(value: string): value is LogLevel {
@@ -136,7 +148,7 @@ function createLogger(options: LoggerOptions = {}) {
           ts: new Date().toISOString(),
           level: "warn",
           message: "logger.shipper.failed",
-          error: safeSerialize(error),
+          error: redactSensitiveLogData(safeSerialize(error)),
         });
         process.stderr.write(`${warningPayload}\n`);
       })
@@ -181,7 +193,7 @@ function createLogger(options: LoggerOptions = {}) {
       mergedMeta.module = normalizedModuleName;
     }
 
-    const serializedMeta = safeSerialize(mergedMeta);
+    const serializedMeta = redactSensitiveLogData(safeSerialize(mergedMeta));
     const payload = {
       ts: new Date().toISOString(),
       level,

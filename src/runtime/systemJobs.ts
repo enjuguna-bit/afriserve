@@ -2,22 +2,16 @@
  * systemJobs.ts — wires all background jobs and the queue orchestrator.
  *
  * ── Tenant context for background jobs ──────────────────────────────────────
- * Every job's runOnce() is wrapped in runWithTenant(defaultTenantId, fn).
+ * Tenant-scoped jobs enumerate active tenants and run once per tenant.
  * This ensures that:
  *   1. The AsyncLocalStorage tenant context is set before any DB query fires.
  *   2. The Prisma $use hook (prismaClient.ts) can call getCurrentTenantId() and
  *      SET app.tenant_id on the Postgres connection for RLS enforcement.
- *   3. In single-tenant deployments, defaultTenantId is 'default' — all rows
- *      visible, no behaviour change.
+ *   3. In single-tenant deployments, the registry contains only the default
+ *      tenant, so jobs continue to run once.
  *   4. When RLS is active (docs/sql/postgres-tenant-rls.sql applied), a job
  *      that runs without tenant context would see 0 rows and silently do
  *      nothing — this wrap prevents that failure mode.
- *
- * For true multi-tenant deployments where each tenant needs its own job run
- * (e.g. run overdueSync per-tenant), the orchestrator loop should be extended
- * to enumerate tenants from the tenants table and call runWithTenant per
- * tenant. That is tracked separately. This fix provides the single-tenant
- * and 'default' tenant correctness baseline.
  */
 import { createAccountingPeriodCloseJob } from "../jobs/accountingPeriodClose.js";
 import { createBackupJob } from "../jobs/backup.js";
@@ -39,6 +33,14 @@ type SystemJobsOptions = {
   };
 };
 
+type ActiveTenantDatabase = {
+  all: (sql: string, params?: unknown[]) => Promise<Array<Record<string, unknown>>>;
+};
+
+type JobLogger = {
+  error?: (message: string, context: Record<string, unknown>) => void;
+} | null;
+
 /**
  * Wraps a no-arg async function so it always executes inside a tenant context.
  * Uses the configured default tenant ID (falls back to the module constant).
@@ -48,6 +50,48 @@ function withTenantContext(
   fn: () => Promise<unknown>,
 ): () => Promise<unknown> {
   return () => runWithTenant(tenantId, fn);
+}
+
+function withActiveTenantContext(
+  db: ActiveTenantDatabase,
+  jobName: string,
+  fn: () => Promise<unknown>,
+  logger: JobLogger,
+  fallbackTenantId: string = DEFAULT_TENANT,
+): () => Promise<unknown> {
+  return async () => {
+    const tenantRows = await db.all(
+      "SELECT id FROM tenants WHERE status = 'active' ORDER BY id ASC",
+      [],
+    );
+    const tenantIds = [...new Set(tenantRows
+      .map((row) => String(row.id || "").trim())
+      .filter(Boolean))];
+    if (tenantIds.length === 0) {
+      tenantIds.push(fallbackTenantId);
+    }
+
+    const results: unknown[] = [];
+    const failures: Error[] = [];
+    for (const tenantId of tenantIds) {
+      try {
+        results.push(await runWithTenant(tenantId, fn));
+      } catch (error) {
+        const failure = error instanceof Error ? error : new Error(String(error));
+        failures.push(failure);
+        logger?.error?.("background.system_job.tenant_failed", {
+          jobName,
+          tenantId,
+          error: failure.message,
+        });
+      }
+    }
+
+    if (failures.length > 0) {
+      throw new AggregateError(failures, `${jobName} failed for ${failures.length} active tenant(s)`);
+    }
+    return results;
+  };
 }
 
 function createSystemJobs(options: SystemJobsOptions) {
@@ -79,10 +123,7 @@ function createSystemJobs(options: SystemJobsOptions) {
     ? queueRoleOverrides.workerEnabled
     : Boolean(config.jobQueueWorkerEnabled);
 
-  // The tenant ID used for all background jobs.
-  // In single-tenant mode this is always 'default'.
-  // In multi-tenant mode, override via DEFAULT_TENANT_ID env var or extend
-  // the orchestrator to loop per-tenant (see module comment above).
+  // Fallback used only if the tenant registry contains no active rows.
   const jobTenantId: string = String(config.defaultTenantId || DEFAULT_TENANT).trim() || DEFAULT_TENANT;
 
   // Gap 12: inject loanRepository + eventBus so overdueSync promotes loans
@@ -169,22 +210,22 @@ function createSystemJobs(options: SystemJobsOptions) {
 
   // ── Tenant-aware runOnce wrappers ────────────────────────────────────────
   // These are what the queue orchestrator (and any direct callers) should use.
-  // Each one wraps the underlying job's runOnce in a tenant context so all DB
-  // queries issued by the job run under the correct app.tenant_id session
-  // variable for Postgres RLS.
+  // Tenant-scoped jobs enumerate the active registry and run sequentially in
+  // each tenant context for correct SQLite filtering and Postgres RLS.
   //
   // The original job objects are returned below as-is so their start()/stop()
   // methods work for standalone (non-queue) timer-based deployments. Their
   // runOnce() methods are also wrapped here and shadowed on the returned
   // objects so standalone invocations are also tenant-aware.
+  const tenantJobDatabase = db as ActiveTenantDatabase;
   const tenantAwareRunOnce = {
-    overdueSyncJob:           withTenantContext(jobTenantId, () => overdueSyncJob.runOnce()),
+    overdueSyncJob:           withActiveTenantContext(tenantJobDatabase, "overdue-sync", () => overdueSyncJob.runOnce(), logger, jobTenantId),
     backupJob:                withTenantContext(jobTenantId, () => backupJob.runOnce()),
-    reportDeliveryJob:        withTenantContext(jobTenantId, () => reportDeliveryJob.runOnce()),
-    maintenanceCleanupJob:    withTenantContext(jobTenantId, () => maintenanceCleanupJob.runOnce()),
-    accountingPeriodCloseJob: withTenantContext(jobTenantId, () => accountingPeriodCloseJob.runOnce()),
-    domainEventDispatchJob:   withTenantContext(jobTenantId, () => domainEventDispatchJob.runOnce()),
-    b2cCoreDisbursementJob:   withTenantContext(jobTenantId, () => b2cCoreDisbursementJob.runOnce()),
+    reportDeliveryJob:        withActiveTenantContext(tenantJobDatabase, "report-delivery", () => reportDeliveryJob.runOnce(), logger, jobTenantId),
+    maintenanceCleanupJob:    withActiveTenantContext(tenantJobDatabase, "maintenance-cleanup", () => maintenanceCleanupJob.runOnce(), logger, jobTenantId),
+    accountingPeriodCloseJob: withActiveTenantContext(tenantJobDatabase, "accounting-period-close", () => accountingPeriodCloseJob.runOnce(), logger, jobTenantId),
+    domainEventDispatchJob:   withActiveTenantContext(tenantJobDatabase, "domain-event-dispatch", () => domainEventDispatchJob.runOnce(), logger, jobTenantId),
+    b2cCoreDisbursementJob:   withActiveTenantContext(tenantJobDatabase, "b2c-core-disbursement", () => b2cCoreDisbursementJob.runOnce(), logger, jobTenantId),
   };
 
   const queueOrchestrator = createQueueOrchestrator({
@@ -264,4 +305,5 @@ function createSystemJobs(options: SystemJobsOptions) {
 
 export {
   createSystemJobs,
+  withActiveTenantContext,
 };

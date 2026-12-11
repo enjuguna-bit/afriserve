@@ -24,6 +24,7 @@
  *   The bridge monkey-patch in serviceRegistry can then be removed.
  */
 import type { DomainEvent } from "../../domain/shared/events/DomainEvent.js";
+import type { PersistenceTransaction } from "../../domain/shared/transactions/PersistenceTransaction.js";
 import type { LoggerLike } from "../../types/runtime.js";
 import { getCurrentTenantId } from "../../utils/tenantStore.js";
 import type { IEventBus, EventHandler } from "./IEventBus.js";
@@ -36,7 +37,7 @@ type PublishDomainEventFn = (payload: {
   payload?: Record<string, unknown> | null | undefined;
   metadata?: Record<string, unknown> | null | undefined;
   occurredAt?: string | null | undefined;
-}) => Promise<number>;
+}, transaction?: PersistenceTransaction) => Promise<number>;
 
 export class OutboxEventBus implements IEventBus {
   private readonly _handlers = new Map<string, Set<EventHandler>>();
@@ -51,6 +52,29 @@ export class OutboxEventBus implements IEventBus {
   // -------------------------------------------------------------------------
 
   async publish(event: DomainEvent): Promise<void> {
+    await this.persistEvent(event);
+    await this.dispatchSubscribers(event);
+  }
+
+  async publishAll(events: DomainEvent[]): Promise<void> {
+    for (const event of events) {
+      await this.publish(event);
+    }
+  }
+
+  async persistAll(events: DomainEvent[], transaction: PersistenceTransaction): Promise<void> {
+    for (const event of events) {
+      await this.persistEvent(event, transaction);
+    }
+  }
+
+  async dispatchAll(events: DomainEvent[]): Promise<void> {
+    for (const event of events) {
+      await this.dispatchSubscribers(event);
+    }
+  }
+
+  private async persistEvent(event: DomainEvent, transaction?: PersistenceTransaction): Promise<void> {
     const outboxEvent = event.toOutboxPayload();
     const payloadTenantId = typeof outboxEvent.payload?.tenantId === "string"
       ? outboxEvent.payload.tenantId
@@ -70,9 +94,11 @@ export class OutboxEventBus implements IEventBus {
       occurredAt: event.occurredAt ?? new Date().toISOString(),
       // Spread remaining event fields as payload so subscribers have full context.
       payload: outboxEvent.payload,
-    });
+    }, transaction);
+  }
 
-    // 2. Call any in-process subscribers immediately (best-effort — errors
+  private async dispatchSubscribers(event: DomainEvent): Promise<void> {
+    // Call in-process subscribers (best-effort — errors
     //    are caught and logged so they never suppress the outbox write above)
     const handlers = this._handlers.get(event.eventType);
     if (handlers && handlers.size > 0) {
@@ -88,12 +114,6 @@ export class OutboxEventBus implements IEventBus {
           });
         }
       }
-    }
-  }
-
-  async publishAll(events: DomainEvent[]): Promise<void> {
-    for (const event of events) {
-      await this.publish(event);
     }
   }
 

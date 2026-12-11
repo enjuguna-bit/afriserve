@@ -29,9 +29,11 @@
  */
 import type { NextFunction, Request, Response } from "express";
 import type { RouteRegistrarApp } from "../types/systemRoutes.js";
+import { getDefaultTenantId } from "../utils/env.js";
+import { getCurrentTenantId } from "../utils/tenantStore.js";
 
 const TENANT_ID_PATTERN = /^[a-zA-Z0-9_-]{2,64}$/;
-const RESERVED_TENANT_IDS = new Set(["default"]);
+const RESERVED_TENANT_IDS = new Set([getDefaultTenantId().toLowerCase()]);
 
 type TenantRow = {
   id: string;
@@ -60,6 +62,13 @@ type TenantRouteDeps = {
 export function registerTenantRoutes(app: RouteRegistrarApp, deps: TenantRouteDeps): void {
   const { run, get, all, authenticate, authorize, writeAuditLog } = deps;
   const adminOnly = authorize("admin");
+  const requirePlatformTenant = (_req: Request, res: Response, next: NextFunction) => {
+    if (getCurrentTenantId() !== getDefaultTenantId()) {
+      res.status(403).json({ message: "Platform tenant administration is restricted to the system tenant." });
+      return;
+    }
+    next();
+  };
 
   // ── GET /api/admin/tenants ──────────────────────────────────────────────────
   // Returns all tenant records, ordered by id. Admin only.
@@ -67,6 +76,7 @@ export function registerTenantRoutes(app: RouteRegistrarApp, deps: TenantRouteDe
     "/api/admin/tenants",
     authenticate,
     adminOnly,
+    requirePlatformTenant,
     async (_req: Request, res: Response, next: NextFunction) => {
       try {
         const rows = await all(
@@ -90,6 +100,7 @@ export function registerTenantRoutes(app: RouteRegistrarApp, deps: TenantRouteDe
     "/api/admin/tenants/:id",
     authenticate,
     adminOnly,
+    requirePlatformTenant,
     async (req: Request, res: Response, next: NextFunction) => {
       try {
         const tenantId = String(req.params.id || "").trim();
@@ -122,6 +133,7 @@ export function registerTenantRoutes(app: RouteRegistrarApp, deps: TenantRouteDe
     "/api/admin/tenants",
     authenticate,
     adminOnly,
+    requirePlatformTenant,
     async (req: Request & { user?: any }, res: Response, next: NextFunction) => {
       try {
         const rawId = String(req.body?.id || "").trim();
@@ -201,6 +213,7 @@ export function registerTenantRoutes(app: RouteRegistrarApp, deps: TenantRouteDe
     "/api/admin/tenants/:id",
     authenticate,
     adminOnly,
+    requirePlatformTenant,
     async (req: Request & { user?: any }, res: Response, next: NextFunction) => {
       try {
         const tenantId = String(req.params.id || "").trim();
@@ -229,6 +242,15 @@ export function registerTenantRoutes(app: RouteRegistrarApp, deps: TenantRouteDe
         const allowedStatuses = ["active", "suspended", "deactivated"];
         if (newStatus !== null && !allowedStatuses.includes(newStatus)) {
           res.status(400).json({ message: `Status must be one of: ${allowedStatuses.join(", ")}.` });
+          return;
+        }
+
+        if (
+          existing.status.toLowerCase() === "deactivated"
+          && newStatus !== null
+          && newStatus !== "deactivated"
+        ) {
+          res.status(409).json({ message: "A deactivated tenant cannot be reactivated." });
           return;
         }
 

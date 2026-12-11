@@ -6,6 +6,7 @@ import { LoanStatus } from "../../domain/loan/value-objects/LoanStatus.js";
 import { InterestRate } from "../../domain/loan/value-objects/InterestRate.js";
 import { LoanTerm } from "../../domain/loan/value-objects/LoanTerm.js";
 import { Money } from "../../domain/shared/value-objects/Money.js";
+import type { PersistenceTransaction } from "../../domain/shared/transactions/PersistenceTransaction.js";
 import { getCurrentTenantId } from "../../utils/tenantStore.js";
 
 type DbGet = (sql: string, params?: unknown[]) => Promise<Record<string, any> | null | undefined>;
@@ -26,7 +27,7 @@ export interface SqliteLoanRepositoryDeps {
 export class SqliteLoanRepository implements ILoanRepository {
   constructor(private readonly deps: SqliteLoanRepositoryDeps) {}
 
-  async save(loan: Loan): Promise<void> {
+  async save(loan: Loan, transaction?: PersistenceTransaction): Promise<void> {
     const d = loan.toPersistence();
     const tenantId = getCurrentTenantId();
     const persist = async (db: { get: DbGet; run: DbRun }) => {
@@ -84,6 +85,11 @@ export class SqliteLoanRepository implements ILoanRepository {
       );
     };
 
+    if (transaction) {
+      await persist(transaction);
+      return;
+    }
+
     if (this.deps.executeTransaction) {
       await this.deps.executeTransaction((tx) => persist(tx as { get: DbGet; run: DbRun }));
       return;
@@ -92,8 +98,8 @@ export class SqliteLoanRepository implements ILoanRepository {
     await persist(this.deps);
   }
 
-  async findById(id: LoanId): Promise<Loan | null> {
-    const row = await this.deps.get(
+  async findById(id: LoanId, transaction?: PersistenceTransaction): Promise<Loan | null> {
+    const row = await (transaction || this.deps).get(
       "SELECT * FROM loans WHERE id = ? AND tenant_id = ?",
       [id.value, getCurrentTenantId()],
     );

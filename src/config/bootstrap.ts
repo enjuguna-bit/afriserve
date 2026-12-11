@@ -381,7 +381,7 @@ async function createBootstrapContext(options: BootstrapContextOptions = {}) {
     all: authMiddlewareAll,
     isTokenBlacklisted: tokenBlacklist.isTokenBlacklisted,
   });
-  const { issuePasswordResetToken } = createPasswordResetService({ writeAuditLog, logger });
+  const { issuePasswordResetToken } = createPasswordResetService({ writeAuditLog });
   const hierarchyService = createHierarchyService({ get, all, executeTransaction });
   const hierarchyEventService = createHierarchyEventService();
   const errorHandler = createErrorHandler({

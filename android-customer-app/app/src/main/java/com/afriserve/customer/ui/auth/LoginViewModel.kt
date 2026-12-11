@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class LoginUiState(
+  val tenantId: String = "default",
   val email: String = "",
   val password: String = "",
   val rememberMe: Boolean = true,
@@ -29,6 +30,7 @@ class LoginViewModel @Inject constructor(
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(
     LoginUiState(
+      tenantId = authRepository.preferredTenantId(),
       canUseBiometricLogin = authRepository.currentUser() != null &&
         authRepository.hasPin() &&
         authRepository.isBiometricEnabled(),
@@ -38,6 +40,10 @@ class LoginViewModel @Inject constructor(
 
   fun updateEmail(value: String) {
     _uiState.update { it.copy(email = value, error = null) }
+  }
+
+  fun updateTenantId(value: String) {
+    _uiState.update { it.copy(tenantId = value, error = null) }
   }
 
   fun updatePassword(value: String) {
@@ -62,8 +68,14 @@ class LoginViewModel @Inject constructor(
 
   fun login(onSuccess: (requiresPinSetup: Boolean) -> Unit) {
     val state = _uiState.value
+    val tenantId = state.tenantId.trim()
+    if (!tenantId.matches(Regex("^[a-zA-Z0-9_-]{2,64}$"))) {
+      _uiState.update { it.copy(error = "Enter a valid tenant ID.") }
+      return
+    }
     viewModelScope.launch {
       _uiState.update { it.copy(isLoading = true, error = null) }
+      authRepository.savePreferredTenantId(tenantId)
       when (val result = authRepository.login(state.email, state.password, state.rememberMe)) {
         is NetworkResult.Success -> {
           _uiState.update { it.copy(isLoading = false) }
@@ -95,8 +107,14 @@ class LoginViewModel @Inject constructor(
   }
 
   fun requestPasswordReset(email: String) {
+    val tenantId = _uiState.value.tenantId.trim()
+    if (!tenantId.matches(Regex("^[a-zA-Z0-9_-]{2,64}$"))) {
+      _uiState.update { it.copy(error = "Enter a valid tenant ID.") }
+      return
+    }
     viewModelScope.launch {
       _uiState.update { it.copy(isLoading = true, error = null, resetMessage = null) }
+      authRepository.savePreferredTenantId(tenantId)
       when (val result = authRepository.requestPasswordReset(email)) {
         is NetworkResult.Success -> {
           _uiState.update { it.copy(isLoading = false, resetMessage = result.data) }

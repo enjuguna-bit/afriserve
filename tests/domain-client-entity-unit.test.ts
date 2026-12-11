@@ -14,6 +14,9 @@ function createTestClient(overrides = {}) {
   const defaults = {
     id: 1,
     fullName: 'John Doe',
+    photoUrl: 'profile.jpg',
+    latitude: -1.2921,
+    longitude: 36.8219,
     phone: PhoneNumber.fromString('+254700000001'),
     nationalId: NationalId.fromString('12345678'),
     branchId: 5,
@@ -143,45 +146,32 @@ describe('Client Entity', () => {
   });
 
   describe('Onboarding Status Sync', () => {
-    it('should derive onboarding status with KYC only', () => {
+    it('should derive onboarding status without loan security records', () => {
       const client = createTestClient();
       client.updateKycStatus(KycStatus.verified(), 1);
       client.recordFeePayment({ paidAt: '2024-01-20T10:00:00Z', recordedByUserId: 1 });
       
-      client.syncOnboardingStatus({
-        hasGuarantor: false,
-        hasCollateral: false,
-      });
-      
-      // Should be pending without guarantor/collateral
-      assert.ok(!client.onboardingStatus.isComplete());
-    });
-
-    it('should be complete with all requirements', () => {
-      const client = createTestClient();
-      client.updateKycStatus(KycStatus.verified(), 1);
-      client.recordFeePayment({ paidAt: '2024-01-20T10:00:00Z', recordedByUserId: 1 });
-      
-      client.syncOnboardingStatus({
-        hasGuarantor: true,
-        hasCollateral: true,
-      });
+      client.syncOnboardingStatus();
       
       assert.ok(client.onboardingStatus.isComplete());
     });
 
+    it('should remain incomplete without a pinned location', () => {
+      const clientWithoutLocation = createTestClient({ latitude: null, longitude: null });
+      clientWithoutLocation.updateKycStatus(KycStatus.verified(), 1);
+      clientWithoutLocation.recordFeePayment({ paidAt: '2024-01-20T10:00:00Z', recordedByUserId: 1 });
+      clientWithoutLocation.syncOnboardingStatus();
+
+      assert.ok(!clientWithoutLocation.onboardingStatus.isComplete());
+      assert.ok(clientWithoutLocation.onboardingStatus.isKycVerified());
+    });
+
     it('should not emit event if status unchanged', () => {
       const client = createTestClient();
-      client.syncOnboardingStatus({
-        hasGuarantor: false,
-        hasCollateral: false,
-      });
+      client.syncOnboardingStatus();
       
       const initialEvents = client.getUncommittedEvents().length;
-      client.syncOnboardingStatus({
-        hasGuarantor: false,
-        hasCollateral: false,
-      });
+      client.syncOnboardingStatus();
       
       assert.strictEqual(client.getUncommittedEvents().length, initialEvents);
     });
@@ -199,12 +189,11 @@ describe('Client Entity', () => {
       assert.ok(!client.isReadyForLoan());
     });
 
-    it('should not be ready with incomplete onboarding', () => {
-      const client = createTestClient();
+    it('should not be ready with incomplete customer profile', () => {
+      const client = createTestClient({ latitude: null, longitude: null });
       client.updateKycStatus(KycStatus.verified(), 1);
       client.recordFeePayment({ paidAt: '2024-01-20T10:00:00Z', recordedByUserId: 1 });
-      // Missing guarantor/collateral
-      client.syncOnboardingStatus({ hasGuarantor: false, hasCollateral: false });
+      client.syncOnboardingStatus();
       
       assert.ok(!client.isReadyForLoan());
     });
@@ -213,7 +202,7 @@ describe('Client Entity', () => {
       const client = createTestClient();
       client.updateKycStatus(KycStatus.verified(), 1);
       client.recordFeePayment({ paidAt: '2024-01-20T10:00:00Z', recordedByUserId: 1 });
-      client.syncOnboardingStatus({ hasGuarantor: true, hasCollateral: true });
+      client.syncOnboardingStatus();
       
       assert.ok(client.isReadyForLoan());
     });

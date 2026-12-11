@@ -125,12 +125,14 @@ function registerLoanProductRoutes(options: LoanProductRouteOptions) {
             pricing_config,
             min_principal,
             max_principal,
+            minimum_guarantors,
+            minimum_collaterals,
             min_term_weeks,
             max_term_weeks,
             is_active,
             created_at,
             updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
         `,
         [
           getCurrentTenantId(),
@@ -150,6 +152,8 @@ function registerLoanProductRoutes(options: LoanProductRouteOptions) {
           pricingConfig,
           minPrincipal,
           maxPrincipal,
+          typeof payload.minimumGuarantors === "number" ? payload.minimumGuarantors : 1,
+          typeof payload.minimumCollaterals === "number" ? payload.minimumCollaterals : 2,
           payload.minTermWeeks,
           payload.maxTermWeeks,
           payload.isActive === false ? 0 : 1,
@@ -319,6 +323,14 @@ function registerLoanProductRoutes(options: LoanProductRouteOptions) {
       if (typeof payload.maxPrincipal === "number") {
         setClauses.push("max_principal = ?");
         updateParams.push(payload.maxPrincipal);
+      }
+      if (typeof payload.minimumGuarantors === "number") {
+        setClauses.push("minimum_guarantors = ?");
+        updateParams.push(payload.minimumGuarantors);
+      }
+      if (typeof payload.minimumCollaterals === "number") {
+        setClauses.push("minimum_collaterals = ?");
+        updateParams.push(payload.minimumCollaterals);
       }
       if (typeof payload.isActive === "boolean") {
         setClauses.push("is_active = ?");

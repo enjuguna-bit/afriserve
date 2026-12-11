@@ -28,7 +28,7 @@ import type { LoanLifecycleDeps, JournalLine } from "../shared/types.js";
 
 export async function disburseLoan(
   deps: Pick<LoanLifecycleDeps,
-    | "hierarchyService" | "generalLedgerService" | "addWeeksIso"
+    | "hierarchyService" | "generalLedgerService" | "addWeeksIso" | "allowConcurrentLoans"
     | "writeAuditLog" | "invalidateReportCaches" | "publishDomainEvent">,
   args: {
     loanId: number;
@@ -37,7 +37,7 @@ export async function disburseLoan(
     ipAddress: string | null | undefined;
   },
 ): Promise<Record<string, any>> {
-  const { hierarchyService, generalLedgerService, addWeeksIso, writeAuditLog, invalidateReportCaches } = deps;
+  const { hierarchyService, generalLedgerService, addWeeksIso, allowConcurrentLoans, writeAuditLog, invalidateReportCaches } = deps;
   const publishDomainEvent = deps.publishDomainEvent ?? (async () => 0);
   const { loanId, payload, user, ipAddress } = args;
 
@@ -53,12 +53,55 @@ export async function disburseLoan(
   }
 
   const disbursementSummary = await prisma.$transaction(async (tx: PrismaTransactionClient) => {
+    const now = nowIso();
+    // Claim the approved loan row before summing prior tranches. This write
+    // serializes concurrent partial disbursements on both PostgreSQL and SQLite.
+    const claim = await tx.loans.updateMany({
+      where: { id: loanId, status: "approved" },
+      data: { updated_at: now },
+    });
+    if (Number(claim.count || 0) !== 1) {
+      const currentLoan = await tx.loans.findUnique({ where: { id: loanId } });
+      if (!currentLoan) throw new LoanNotFoundError();
+      throw new LoanStateConflictError("Loan must be approved before disbursement", {
+        currentStatus: currentLoan.status, action: "disburse",
+      });
+    }
+
     const loanForDisbursement = await tx.loans.findUnique({ where: { id: loanId } });
     if (!loanForDisbursement) throw new LoanNotFoundError();
-    if (loanForDisbursement.status !== "approved") {
-      throw new LoanStateConflictError("Loan must be approved before disbursement", {
-        currentStatus: loanForDisbursement.status, action: "disburse",
+
+    if (!allowConcurrentLoans) {
+      const clientId = Number(loanForDisbursement.client_id || 0);
+      const tenantId = String(loanForDisbursement.tenant_id || "default");
+      // Serialize disbursements for this borrower so two approved applications
+      // cannot both pass the active-loan check at the same time.
+      const clientRecord = await tx.clients.findFirst({
+        where: { id: clientId, tenant_id: tenantId },
+        select: { created_at: true, updated_at: true },
       });
+      if (!clientRecord) throw new LoanNotFoundError();
+      const clientClaim = await tx.clients.updateMany({
+        where: { id: clientId, tenant_id: tenantId },
+        data: { updated_at: clientRecord.updated_at ?? clientRecord.created_at },
+      });
+      if (Number(clientClaim.count || 0) !== 1) throw new LoanNotFoundError();
+
+      const existingActiveLoan = await tx.loans.findFirst({
+        where: {
+          id: { not: loanId },
+          client_id: clientId,
+          tenant_id: tenantId,
+          status: { in: ["active", "overdue", "restructured"] },
+        },
+        select: { id: true, status: true },
+      });
+      if (existingActiveLoan) {
+        throw new LoanStateConflictError(
+          "Client already has an active loan. Concurrent active loans are not allowed.",
+          { conflictingLoanId: Number(existingActiveLoan.id), currentStatus: existingActiveLoan.status, action: "disburse" },
+        );
+      }
     }
 
     const termWeeks = Number(loanForDisbursement.term_weeks || 0);
@@ -68,7 +111,6 @@ export async function disburseLoan(
       });
     }
 
-    const now = nowIso();
     const disbursedSoFar = await sumDisbursedPrincipalTx(tx, loanId);
     const approvedPrincipal = moneyToNumber(loanForDisbursement.principal || 0);
     const remainingPrincipal = moneyToNumber(new Decimal(approvedPrincipal).minus(disbursedSoFar));

@@ -206,7 +206,7 @@ export function ClientReallocationPage() {
             <label className={styles.field}>
               <span>Select the agent whose portfolio you want to reallocate.</span>
               <select className={styles.select} value={fromOfficerId} onChange={(event) => setFromOfficerId(event.target.value)}>
-                <option value="">---please select an agent---</option>
+                <option value="">Select an officer</option>
                 {officers.map((officer) => (
                   <option key={officer.id} value={String(officer.id)}>
                     {formatOfficerLabel(officer)}
@@ -221,7 +221,7 @@ export function ClientReallocationPage() {
             <label className={styles.field}>
               <span>Select agent to be assigned the portfolio.</span>
               <select className={styles.select} value={toOfficerId} onChange={(event) => setToOfficerId(event.target.value)}>
-                <option value="">---please select an agent---</option>
+                <option value="">Select an officer</option>
                 {selectableTargetOfficers.map((officer) => (
                   <option key={officer.id} value={String(officer.id)}>
                     {formatOfficerLabel(officer)}

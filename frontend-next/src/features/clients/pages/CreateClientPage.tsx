@@ -213,7 +213,7 @@ export function CreateClientPage() {
           {/* Section 2: Recovery Contact */}
           <div className={styles.panelHeader} style={{ marginTop: '2rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border)' }}>
             <h2>Recovery Contact</h2>
-            <p>Next-of-kin and residential details used for servicing and recovery.</p>
+            <p>Contact and address for follow-up.</p>
           </div>
 
           <div className={styles.fieldGrid}>
@@ -238,7 +238,6 @@ export function CreateClientPage() {
           {/* Section 3: Business Snapshot */}
           <div className={styles.panelHeader} style={{ marginTop: '2rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border)' }}>
             <h2>Business Snapshot</h2>
-            <p>Finish the business profile, review the summary, and submit.</p>
           </div>
 
           <div className={styles.fieldGrid}>

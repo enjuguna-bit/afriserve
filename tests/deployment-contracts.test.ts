@@ -172,3 +172,15 @@ test("migration documentation ships a rollback runbook", () => {
   assert.match(rollbackRunbook, /Mode B: database restore/);
   assert.match(rollbackRunbook, /Mode C: compensating forward migration/);
 });
+
+test("local Compose requires secret credentials and binds infrastructure ports to loopback", () => {
+  const compose = fs.readFileSync(path.join(repoRoot, "docker-compose.yml"), "utf8");
+
+  assert.match(compose, /POSTGRES_PASSWORD:\s*\$\{POSTGRES_PASSWORD:\?/);
+  assert.match(compose, /RABBITMQ_DEFAULT_PASS:\s*\$\{RABBITMQ_PASS:\?/);
+  assert.match(compose, /127\.0\.0\.1:\$\{POSTGRES_HOST_PORT/);
+  assert.match(compose, /127\.0\.0\.1:\$\{REDIS_HOST_PORT/);
+  assert.match(compose, /127\.0\.0\.1:\$\{RABBITMQ_HOST_PORT/);
+  assert.match(compose, /127\.0\.0\.1:\$\{RABBITMQ_MANAGEMENT_HOST_PORT/);
+  assert.doesNotMatch(compose, /POSTGRES_PASSWORD:-afriserve|RABBITMQ_PASS:-afriserve/);
+});

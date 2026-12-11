@@ -19,6 +19,9 @@ function makeClient(overrides: Record<string, any> = {}) {
   return Client.create({
     id: overrides.id ?? 1,
     fullName: overrides.fullName ?? "Jane Mwangi",
+    photoUrl: overrides.photoUrl ?? "client-photo.jpg",
+    latitude: overrides.latitude ?? -1.2921,
+    longitude: overrides.longitude ?? 36.8219,
     phone: overrides.phone ?? PhoneNumber.fromString("+254700000001"),
     nationalId: overrides.nationalId ?? NationalId.fromString("12345678"),
     branchId: overrides.branchId ?? 10,
@@ -131,26 +134,26 @@ test("recordFeePayment event carries amount and paymentReference", () => {
   assert.equal(ev.paymentReference, "REF-XYZ");
 });
 
-test("syncOnboardingStatus advances to complete when all conditions met", () => {
+test("syncOnboardingStatus completes without loan security records", () => {
   const c = makeClient();
   c.updateKycStatus(KycStatus.verified(), 1);
   c.recordFeePayment({ paidAt: new Date().toISOString(), recordedByUserId: 1 });
-  c.syncOnboardingStatus({ hasGuarantor: true, hasCollateral: true });
+  c.syncOnboardingStatus();
   assert.ok(c.onboardingStatus.isComplete());
 });
 
-test("syncOnboardingStatus stays at kyc_verified if missing guarantor", () => {
+test("syncOnboardingStatus does not require a guarantor or collateral", () => {
   const c = makeClient();
   c.updateKycStatus(KycStatus.verified(), 1);
   c.recordFeePayment({ paidAt: new Date().toISOString(), recordedByUserId: 1 });
-  c.syncOnboardingStatus({ hasGuarantor: false, hasCollateral: true });
-  assert.ok(c.onboardingStatus.isKycVerified());
+  c.syncOnboardingStatus();
+  assert.ok(c.onboardingStatus.isComplete());
 });
 
 test("syncOnboardingStatus stays at kyc_pending when KYC is rejected", () => {
   const c = makeClient();
   c.updateKycStatus(KycStatus.rejected(), 1);
-  c.syncOnboardingStatus({ hasGuarantor: true, hasCollateral: true });
+  c.syncOnboardingStatus();
   assert.ok(c.onboardingStatus.isKycPending());
 });
 
@@ -162,7 +165,7 @@ test("isReadyForLoan returns true when fully onboarded", () => {
   const c = makeClient();
   c.updateKycStatus(KycStatus.verified(), 1);
   c.recordFeePayment({ paidAt: new Date().toISOString(), recordedByUserId: 1 });
-  c.syncOnboardingStatus({ hasGuarantor: true, hasCollateral: true });
+  c.syncOnboardingStatus();
   assert.ok(c.isReadyForLoan());
 });
 
@@ -170,7 +173,7 @@ test("isReadyForLoan returns false for deactivated client even if onboarded", ()
   const c = makeClient();
   c.updateKycStatus(KycStatus.verified(), 1);
   c.recordFeePayment({ paidAt: new Date().toISOString(), recordedByUserId: 1 });
-  c.syncOnboardingStatus({ hasGuarantor: true, hasCollateral: true });
+  c.syncOnboardingStatus();
   c.deactivate();
   assert.ok(!c.isReadyForLoan());
 });

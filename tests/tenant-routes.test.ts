@@ -17,6 +17,7 @@ import http from "node:http";
 import express from "express";
 import Database from "better-sqlite3";
 import { registerTenantRoutes } from "../src/routes/tenantRoutes.js";
+import { tenantContext } from "../src/middleware/tenantContext.js";
 
 // ── HTTP helper ──────────────────────────────────────────────────────────────
 
@@ -30,6 +31,7 @@ function httpRequest(
   path: string,
   method: string,
   body?: Record<string, unknown>,
+  headers: Record<string, string> = {},
 ): Promise<HttpResult> {
   return new Promise((resolve, reject) => {
     const payload = body ? JSON.stringify(body) : undefined;
@@ -41,6 +43,7 @@ function httpRequest(
       method,
       headers: {
         "Content-Type": "application/json",
+        ...headers,
         ...(payload ? { "Content-Length": Buffer.byteLength(payload) } : {}),
       },
     };
@@ -104,6 +107,7 @@ function buildDbHelpers(db: Database.Database) {
 async function startTestServer(db: Database.Database): Promise<{ base: string; close: () => Promise<void> }> {
   const app = express();
   app.use(express.json());
+  app.use(tenantContext as any);
 
   const helpers = buildDbHelpers(db);
   const authenticate = (_req: any, _res: any, next: any) => { _req.user = { sub: 1, id: 1, role: "admin" }; next(); };
@@ -138,6 +142,24 @@ test("GET /api/admin/tenants returns all tenants ordered by id", async () => {
     const ids = (body.data as Array<{ id: string }>).map((t) => t.id);
     assert.equal(ids[0], "acme_corp", "First result should be 'acme_corp' (alpha order)");
     assert.equal(ids[1], "default");
+  } finally {
+    await close();
+    db.close();
+  }
+});
+
+test("tenant administrators cannot access the platform tenant registry", async () => {
+  const db = openTestDb();
+  const { base, close } = await startTestServer(db);
+  try {
+    const { status } = await httpRequest(
+      base,
+      "/api/admin/tenants",
+      "GET",
+      undefined,
+      { "X-Tenant-ID": "acme_corp" },
+    );
+    assert.equal(status, 403);
   } finally {
     await close();
     db.close();
@@ -369,6 +391,24 @@ test("PATCH /api/admin/tenants/:id deactivates a tenant", async () => {
       { status: "deactivated" });
     assert.equal(status, 200);
     assert.equal((body.tenant as Record<string, unknown>).status, "deactivated");
+  } finally {
+    await close();
+    db.close();
+  }
+});
+
+test("PATCH /api/admin/tenants/:id cannot reactivate a deactivated tenant", async () => {
+  const db = openTestDb();
+  const { base, close } = await startTestServer(db);
+  try {
+    const deactivate = await httpRequest(base, "/api/admin/tenants/acme_corp", "PATCH", { status: "deactivated" });
+    assert.equal(deactivate.status, 200);
+
+    const reactivate = await httpRequest(base, "/api/admin/tenants/acme_corp", "PATCH", { status: "active" });
+    assert.equal(reactivate.status, 409);
+
+    const row = db.prepare("SELECT status FROM tenants WHERE id = 'acme_corp'").get() as { status: string };
+    assert.equal(row.status, "deactivated");
   } finally {
     await close();
     db.close();

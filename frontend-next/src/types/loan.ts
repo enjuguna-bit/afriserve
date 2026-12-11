@@ -75,6 +75,8 @@ export type LoanWorkflow = {
   balance: number
   guarantor_count: number
   collateral_count: number
+  required_guarantors: number
+  required_collaterals: number
   installment_summary: {
     total_installments: number
     pending_installments: number
@@ -327,4 +329,5 @@ export type LoanRepaymentPayload = {
   externalReceipt?: string
   externalReference?: string
   payerPhone?: string
+  clientIdempotencyKey?: string
 }

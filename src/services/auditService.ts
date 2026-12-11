@@ -1,4 +1,5 @@
 import { run } from "../db/connection.js";
+import type { PrismaTransactionClient } from "../db/prismaClient.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
 
 interface WriteAuditLogPayload {
@@ -8,6 +9,7 @@ interface WriteAuditLogPayload {
   targetId?: number | null;
   details?: string | null;
   ipAddress?: string | null;
+  transactionClient?: PrismaTransactionClient;
 }
 
 /**
@@ -23,9 +25,18 @@ function createAuditService() {
     targetId = null,
     details = null,
     ipAddress = null,
+    transactionClient,
   }: WriteAuditLogPayload): Promise<void> {
     const createdAt = new Date().toISOString();
     const tenantId = getCurrentTenantId();
+    if (transactionClient) {
+      await transactionClient.$executeRaw`
+        INSERT INTO audit_logs (tenant_id, user_id, action, target_type, target_id, details, ip_address, created_at)
+        VALUES (${tenantId}, ${userId}, ${action}, ${targetType}, ${targetId}, ${details}, ${ipAddress}, ${createdAt})
+      `;
+      return;
+    }
+
     await run(
       `
         INSERT INTO audit_logs (tenant_id, user_id, action, target_type, target_id, details, ip_address, created_at)

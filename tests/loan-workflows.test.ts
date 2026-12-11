@@ -6,6 +6,7 @@ import {
   startServer,
   api,
   loginAsAdmin,
+  ensureClientLoanOnboarding,
   createHighRiskReviewerToken,
   approveLoan,
   submitAndReviewHighRiskRequest,
@@ -220,6 +221,60 @@ test("approved loans support multi-tranche disbursement before final activation"
     });
     assert.equal(schedule.status, 200);
     assert.equal(Number(schedule.data.summary.total_installments || 0), 8);
+  } finally {
+    await stop();
+  }
+});
+
+test("concurrent partial disbursements cannot exceed approved principal", async () => {
+  const { baseUrl, stop } = await startServer();
+
+  try {
+    const adminToken = await loginAsAdmin(baseUrl);
+    const checkerToken = await createHighRiskReviewerToken(baseUrl, adminToken);
+    const client = await api(baseUrl, "/api/clients", {
+      method: "POST",
+      token: adminToken,
+      body: { fullName: "Concurrent Disbursement Client", phone: "+254700009002" },
+    });
+    assert.equal(client.status, 201);
+
+    const createdLoan = await api(baseUrl, "/api/loans", {
+      method: "POST",
+      token: adminToken,
+      body: { clientId: Number(client.data.id), principal: 1000, termWeeks: 8 },
+    });
+    assert.equal(createdLoan.status, 201);
+    const loanId = Number(createdLoan.data.id);
+
+    const approval = await api(baseUrl, `/api/loans/${loanId}/approve`, {
+      method: "POST",
+      token: checkerToken,
+      body: { notes: "Approve for concurrent tranche check" },
+    });
+    assert.equal(approval.status, 200);
+
+    const responses = await Promise.all([
+      api(baseUrl, `/api/loans/${loanId}/disburse`, {
+        method: "POST",
+        token: adminToken,
+        body: { amount: 600, finalDisbursement: false, notes: "Concurrent tranche A" },
+      }),
+      api(baseUrl, `/api/loans/${loanId}/disburse`, {
+        method: "POST",
+        token: adminToken,
+        body: { amount: 600, finalDisbursement: false, notes: "Concurrent tranche B" },
+      }),
+    ]);
+
+    const successful = responses.filter((response) => response.status === 200);
+    assert.equal(successful.length, 1);
+    assert.equal(Number(successful[0].data?.disbursement?.amount || 0), 600);
+
+    const history = await api(baseUrl, `/api/loans/${loanId}/disbursements`, { token: adminToken });
+    assert.equal(history.status, 200);
+    assert.equal(Number(history.data.totalDisbursed || 0), 600);
+    assert.equal(history.data.tranches.length, 1);
   } finally {
     await stop();
   }
@@ -872,6 +927,7 @@ test("repayment waterfall clears penalties before scheduled installments", async
       },
     });
     assert.equal(repayment.status, 201);
+    assert.equal(Number(repayment.data.repayment.penalty_amount || 0), penaltyAmount);
 
     const verifyDb = new Database(String(dbFilePath), { readonly: true });
     try {
@@ -894,12 +950,25 @@ test("repayment waterfall clears penalties before scheduled installments", async
     } finally {
       verifyDb.close();
     }
+
+    const loanJournals = await api(baseUrl, `/api/loans/${loanId}/gl-journals`, {
+      token: adminToken,
+    });
+    assert.equal(loanJournals.status, 200);
+    const repaymentJournal = loanJournals.data.journals.find((row) => row.reference_type === "loan_repayment");
+    assert.ok(repaymentJournal, "Expected repayment GL journal");
+    const journalAmount = (accountCode: string, side: string) => repaymentJournal.entries
+      .filter((line) => line.account_code === accountCode && line.side === side)
+      .reduce((sum, line) => sum + Number(line.amount || 0), 0);
+    assert.equal(journalAmount("LOAN_RECEIVABLE", "credit"), Number(repayment.data.repayment.applied_amount || 0));
+    assert.equal(journalAmount("INTEREST_INCOME", "credit"), 0, "Repayment must not recognize interest twice");
+    assert.equal(journalAmount("PENALTY_INCOME", "credit"), 0, "Repayment must not recognize charged penalties twice");
   } finally {
     await stop();
   }
 });
 
-test("repayment idempotency key prevents duplicate retries", async () => {
+test("repayment idempotency key prevents sequential and concurrent duplicate retries", async () => {
   const { baseUrl, stop } = await startServer();
 
   try {
@@ -935,7 +1004,41 @@ test("repayment idempotency key prevents duplicate retries", async () => {
     });
     assert.equal(approveCreatedLoan.status, 200);
 
+    const missingIdempotencyKey = await api(baseUrl, `/api/loans/${loanId}/repayments`, {
+      method: "POST",
+      token: adminToken,
+      body: { amount: 200 },
+      skipRepaymentIdempotencyAutomation: true,
+    });
+    assert.equal(missingIdempotencyKey.status, 400);
+    assert.match(String(missingIdempotencyKey.data?.message || ""), /idempotency key/i);
+
     const idempotencyKey = `repay-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+    const concurrentRetries = await Promise.all([
+      api(baseUrl, `/api/loans/${loanId}/repayments`, {
+        method: "POST",
+        token: adminToken,
+        body: {
+          amount: 200,
+          note: "Concurrent repayment retry A",
+          clientIdempotencyKey: idempotencyKey,
+        },
+      }),
+      api(baseUrl, `/api/loans/${loanId}/repayments`, {
+        method: "POST",
+        token: adminToken,
+        body: {
+          amount: 200,
+          note: "Concurrent repayment retry B",
+          clientIdempotencyKey: idempotencyKey,
+        },
+      }),
+    ]);
+    assert.deepEqual(concurrentRetries.map((result) => result.status), [201, 201]);
+    const concurrentRepaymentIds = concurrentRetries.map((result) => Number(result.data?.repayment?.id || 0));
+    assert.ok(concurrentRepaymentIds[0] > 0);
+    assert.equal(concurrentRepaymentIds[0], concurrentRepaymentIds[1]);
+
     const firstRepayment = await api(baseUrl, `/api/loans/${loanId}/repayments`, {
       method: "POST",
       token: adminToken,
@@ -948,6 +1051,7 @@ test("repayment idempotency key prevents duplicate retries", async () => {
     assert.equal(firstRepayment.status, 201);
     const firstRepaymentId = Number(firstRepayment.data?.repayment?.id || 0);
     assert.ok(firstRepaymentId > 0);
+    assert.equal(firstRepaymentId, concurrentRepaymentIds[0]);
 
     const replayRepayment = await api(baseUrl, `/api/loans/${loanId}/repayments`, {
       method: "POST",
@@ -986,6 +1090,80 @@ test("repayment idempotency key prevents duplicate retries", async () => {
     });
     assert.equal(loanAfterReplay.status, 200);
     assert.equal(Number(loanAfterReplay.data.repaid_total || 0), 200);
+  } finally {
+    await stop();
+  }
+});
+
+test("repayment rolls back financial writes when its audit record cannot be committed", async () => {
+  const { baseUrl, stop, dbFilePath, getLogs } = await startServer();
+
+  try {
+    assert.ok(dbFilePath, "Expected isolated sqlite database path");
+    const adminToken = await loginAsAdmin(baseUrl);
+    const client = await api(baseUrl, "/api/clients", {
+      method: "POST",
+      token: adminToken,
+      body: { fullName: "Repayment Audit Atomicity Client", phone: "+254700002096" },
+    });
+    assert.equal(client.status, 201);
+
+    const createdLoan = await api(baseUrl, "/api/loans", {
+      method: "POST",
+      token: adminToken,
+      body: { clientId: Number(client.data.id), principal: 1000, termWeeks: 8 },
+    });
+    assert.equal(createdLoan.status, 201);
+    const loanId = Number(createdLoan.data.id);
+    const checkerToken = await createHighRiskReviewerToken(baseUrl, adminToken);
+    const approval = await approveLoan(baseUrl, loanId, checkerToken, {
+      notes: "Approve for repayment audit atomicity test",
+    });
+    assert.equal(approval.status, 200);
+
+    const db = new Database(String(dbFilePath));
+    let initialBalance = 0;
+    let initialRepaymentCount = 0;
+    let initialJournalCount = 0;
+    try {
+      const loan = db.prepare("SELECT balance FROM loans WHERE id = ?").get(loanId) as { balance: number };
+      initialBalance = Number(loan.balance);
+      initialRepaymentCount = Number((db.prepare("SELECT COUNT(*) AS count FROM repayments WHERE loan_id = ?").get(loanId) as { count: number }).count);
+      initialJournalCount = Number((db.prepare("SELECT COUNT(*) AS count FROM gl_journals WHERE loan_id = ? AND reference_type = 'loan_repayment'").get(loanId) as { count: number }).count);
+      db.exec(`
+        CREATE TRIGGER reject_repayment_audit
+        BEFORE INSERT ON audit_logs
+        WHEN NEW.action = 'loan.repayment.recorded'
+        BEGIN
+          SELECT RAISE(ABORT, 'forced repayment audit failure');
+        END;
+      `);
+    } finally {
+      db.close();
+    }
+
+    const response = await api(baseUrl, `/api/loans/${loanId}/repayments`, {
+      method: "POST",
+      token: adminToken,
+      body: { amount: 200, clientIdempotencyKey: `audit-${Date.now()}-${Math.random().toString(36).slice(2)}` },
+    });
+    assert.equal(response.status, 500);
+    assert.doesNotMatch(getLogs(), /forced repayment audit failure/);
+
+    const verifyDb = new Database(String(dbFilePath), { readonly: true });
+    try {
+      const currentBalance = Number((verifyDb.prepare("SELECT balance FROM loans WHERE id = ?").get(loanId) as { balance: number }).balance);
+      const repaymentCount = Number((verifyDb.prepare("SELECT COUNT(*) AS count FROM repayments WHERE loan_id = ?").get(loanId) as { count: number }).count);
+      const journalCount = Number((verifyDb.prepare("SELECT COUNT(*) AS count FROM gl_journals WHERE loan_id = ? AND reference_type = 'loan_repayment'").get(loanId) as { count: number }).count);
+      const idempotencyCount = Number((verifyDb.prepare("SELECT COUNT(*) AS count FROM repayment_idempotency_keys WHERE loan_id = ?").get(loanId) as { count: number }).count);
+
+      assert.equal(currentBalance, initialBalance);
+      assert.equal(repaymentCount, initialRepaymentCount);
+      assert.equal(journalCount, initialJournalCount);
+      assert.equal(idempotencyCount, 0);
+    } finally {
+      verifyDb.close();
+    }
   } finally {
     await stop();
   }
@@ -1082,12 +1260,23 @@ test("overpayment is accepted and excess is captured as an advance credit memo",
     assert.equal(loanJournals.status, 200);
     const repaymentJournal = loanJournals.data.journals.find((row) => row.reference_type === "loan_repayment");
     assert.ok(repaymentJournal, "Expected repayment GL journal");
+    const allocation = repayment.data.repayment;
+    const journalAmount = (accountCode: string, side: string) => repaymentJournal.entries
+      .filter((line) => line.account_code === accountCode && line.side === side)
+      .reduce((sum, line) => sum + Number(line.amount || 0), 0);
     assert.ok(
       repaymentJournal.entries.some((line) => line.account_code === "CASH" && line.side === "debit" && Number(line.amount || 0) === repaymentAmount),
     );
-    assert.ok(
-      repaymentJournal.entries.some((line) => line.account_code === "LOAN_RECEIVABLE" && line.side === "credit" && Number(line.amount || 0) === Number(outstandingBefore.toFixed(2))),
+    assert.equal(journalAmount("LOAN_RECEIVABLE", "credit"), Number(allocation.applied_amount || 0));
+    assert.equal(journalAmount("INTEREST_INCOME", "credit"), 0, "Repayment must not recognize interest twice");
+    assert.equal(journalAmount("PENALTY_INCOME", "credit"), 0, "Repayment must not recognize charged penalties twice");
+    assert.equal(
+      Number(allocation.principal_amount || 0)
+        + Number(allocation.interest_amount || 0)
+        + Number(allocation.penalty_amount || 0),
+      Number(allocation.applied_amount || 0),
     );
+    assert.equal(Number(allocation.applied_amount || 0), Number(outstandingBefore.toFixed(2)));
     assert.ok(
       repaymentJournal.entries.some((line) => line.account_code === "SUSPENSE_FUNDS" && line.side === "credit" && Number(line.amount || 0) === overpaymentExcess),
     );
@@ -1561,6 +1750,8 @@ test("loan products are admin-managed and loan origination derives pricing from 
     assert.equal(String(createLoanProduct.data.penalty_base_amount), "full_balance");
     assert.equal(Number(createLoanProduct.data.min_principal), 500);
     assert.equal(Number(createLoanProduct.data.max_principal), 5000);
+    assert.equal(Number(createLoanProduct.data.minimum_guarantors), 1);
+    assert.equal(Number(createLoanProduct.data.minimum_collaterals), 2);
 
     assert.ok(officerLoanProductsDenied.data.some((item: Record<string, unknown>) => Number(item.id) === productId) === false);
 
@@ -1576,11 +1767,15 @@ test("loan products are admin-managed and loan origination derives pricing from 
       body: {
         processingFee: 200,
         penaltyFlatAmount: 75,
+        minimumGuarantors: 0,
+        minimumCollaterals: 0,
       },
     });
     assert.equal(updateLoanProduct.status, 200);
     assert.equal(Number(updateLoanProduct.data.processing_fee), 200);
     assert.equal(Number(updateLoanProduct.data.penalty_flat_amount), 75);
+    assert.equal(Number(updateLoanProduct.data.minimum_guarantors), 0);
+    assert.equal(Number(updateLoanProduct.data.minimum_collaterals), 0);
 
     const loanProducts = await api(baseUrl, "/api/loan-products?includeInactive=1", {
       token: adminToken,
@@ -1615,8 +1810,22 @@ test("loan products are admin-managed and loan origination derives pricing from 
     assert.equal(Number(createLoan.data.interest_rate), 30);
     assert.equal(Number(createLoan.data.registration_fee), 80);
     assert.equal(Number(createLoan.data.processing_fee), 200);
+    assert.equal(Number(createLoan.data.required_guarantors_snapshot), 0);
+    assert.equal(Number(createLoan.data.required_collaterals_snapshot), 0);
     const expectedTotal = Number((1000 + (1000 * 0.3 * (10 / 52))).toFixed(2));
     assert.equal(Number(createLoan.data.expected_total), expectedTotal);
+
+    const updateProductAfterApplication = await api(baseUrl, `/api/loan-products/${productId}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { minimumGuarantors: 1, minimumCollaterals: 1 },
+    });
+    assert.equal(updateProductAfterApplication.status, 200);
+    const loanAfterProductPolicyChange = await api(baseUrl, `/api/loans/${Number(createLoan.data.id)}`, {
+      token: adminToken,
+    });
+    assert.equal(Number(loanAfterProductPolicyChange.data.required_guarantors_snapshot), 0);
+    assert.equal(Number(loanAfterProductPolicyChange.data.required_collaterals_snapshot), 0);
 
     const officerOverrideLoan = await api(baseUrl, "/api/loans", {
       method: "POST",
@@ -1881,6 +2090,121 @@ test("loan products are admin-managed and loan origination derives pricing from 
   }
 });
 
+test("loan security requirements are product-specific and enforced before approval", async () => {
+  const { baseUrl, stop } = await startServer();
+
+  try {
+    const adminToken = await loginAsAdmin(baseUrl);
+    const checkerToken = await createHighRiskReviewerToken(baseUrl, adminToken);
+    const product = await api(baseUrl, "/api/loan-products", {
+      method: "POST",
+      token: adminToken,
+      body: {
+        name: "Secured Product Regression",
+        interestRate: 0,
+        registrationFee: 0,
+        processingFee: 0,
+        minTermWeeks: 4,
+        maxTermWeeks: 12,
+        minimumGuarantors: 1,
+        minimumCollaterals: 1,
+      },
+    });
+    assert.equal(product.status, 201);
+
+    const client = await api(baseUrl, "/api/clients", {
+      method: "POST",
+      token: adminToken,
+      body: { fullName: "Product Security Client", phone: "+254700003311" },
+    });
+    assert.equal(client.status, 201);
+    const clientId = Number(client.data.id);
+    const security = await ensureClientLoanOnboarding(baseUrl, clientId, adminToken, {
+      minimumGuarantors: 0,
+      minimumCollaterals: 0,
+    });
+    assert.deepEqual(security, { guarantorIds: [], collateralAssetIds: [] });
+
+    const loan = await api(baseUrl, "/api/loans", {
+      method: "POST",
+      token: adminToken,
+      skipLoanOnboardingAutomation: true,
+      body: {
+        clientId,
+        productId: Number(product.data.id),
+        principal: 1000,
+        termWeeks: 4,
+      },
+    });
+    assert.equal(loan.status, 201);
+    assert.equal(Number(loan.data.required_guarantors_snapshot), 1);
+    assert.equal(Number(loan.data.required_collaterals_snapshot), 1);
+
+    const blockedApproval = await api(baseUrl, `/api/loans/${Number(loan.data.id)}/approve`, {
+      method: "POST",
+      token: checkerToken,
+      body: { notes: "Security is not linked yet" },
+    });
+    assert.equal(blockedApproval.status, 409);
+    const pendingApprovals = await api(baseUrl, "/api/loans/pending-approval?limit=50", {
+      token: adminToken,
+    });
+    const pendingLoan = pendingApprovals.data?.data?.find(
+      (row: Record<string, unknown>) => Number(row.loan_id) === Number(loan.data.id),
+    );
+    assert.ok(pendingLoan);
+    assert.match(JSON.stringify(pendingLoan.approval_blockers), /guarantor|collateral/i);
+
+    const guarantor = await api(baseUrl, `/api/clients/${clientId}/guarantors`, {
+      method: "POST",
+      token: adminToken,
+      body: {
+        fullName: "Required Product Guarantor",
+        phone: "+254700003312",
+        nationalId: "PS-REG-3312",
+        guaranteeAmount: 25000,
+        idDocumentUrl: "https://example.com/guarantor-id.jpg",
+      },
+    });
+    const collateral = await api(baseUrl, `/api/clients/${clientId}/collaterals`, {
+      method: "POST",
+      token: adminToken,
+      body: {
+        assetType: "vehicle",
+        description: "Required product collateral",
+        estimatedValue: 250000,
+        registrationNumber: "PS-REG-3313",
+        documentUrl: "https://example.com/collateral.jpg",
+      },
+    });
+    assert.equal(guarantor.status, 201);
+    assert.equal(collateral.status, 201);
+
+    const linkedGuarantor = await api(baseUrl, `/api/loans/${Number(loan.data.id)}/guarantors`, {
+      method: "POST",
+      token: adminToken,
+      body: { guarantorId: Number(guarantor.data.guarantor.id) },
+    });
+    const linkedCollateral = await api(baseUrl, `/api/loans/${Number(loan.data.id)}/collaterals`, {
+      method: "POST",
+      token: adminToken,
+      body: { collateralAssetId: Number(collateral.data.collateral.id) },
+    });
+    assert.equal(linkedGuarantor.status, 201);
+    assert.equal(linkedCollateral.status, 201);
+
+    const approved = await api(baseUrl, `/api/loans/${Number(loan.data.id)}/approve`, {
+      method: "POST",
+      token: checkerToken,
+      body: { notes: "Required security linked" },
+    });
+    assert.equal(approved.status, 200);
+    assert.equal(String(approved.data.status), "approved");
+  } finally {
+    await stop();
+  }
+});
+
 test("loan origination blocks concurrent active or restructured loans per client", async () => {
   const { baseUrl, stop } = await startServer();
 
@@ -1931,6 +2255,73 @@ test("loan origination blocks concurrent active or restructured loans per client
       createSecondLoan.data.message,
       "Client already has an active loan. Concurrent active loans are not allowed.",
     );
+  } finally {
+    await stop();
+  }
+});
+
+test("disbursement rechecks concurrent-loan policy after applications were approved", async () => {
+  const { baseUrl, stop, dbFilePath } = await startServer();
+
+  try {
+    const adminToken = await loginAsAdmin(baseUrl);
+    const client = await api(baseUrl, "/api/clients", {
+      method: "POST",
+      token: adminToken,
+      body: { fullName: "Concurrent Approval Guard Client", phone: "+254700002907" },
+    });
+    assert.equal(client.status, 201);
+
+    const loanIds: number[] = [];
+    for (const principal of [1200, 900]) {
+      const loan = await api(baseUrl, "/api/loans", {
+        method: "POST",
+        token: adminToken,
+        body: { clientId: Number(client.data.id), principal, termWeeks: 10 },
+      });
+      assert.equal(loan.status, 201);
+      loanIds.push(Number(loan.data.id));
+    }
+
+    const checkerToken = await createHighRiskReviewerToken(baseUrl, adminToken);
+    for (const loanId of loanIds) {
+      const approval = await api(baseUrl, `/api/loans/${loanId}/approve`, {
+        method: "POST",
+        token: checkerToken,
+        body: { notes: "Approve pending repeat application for disbursement guard" },
+      });
+      assert.equal(approval.status, 200);
+      assert.equal(String(approval.data.status), "approved");
+    }
+
+    const database = new Database(dbFilePath);
+    let clientUpdatedAt: string | null;
+    try {
+      const clientRow = database.prepare("SELECT updated_at FROM clients WHERE id = ?").get(Number(client.data.id)) as { updated_at: string | null };
+      clientUpdatedAt = clientRow.updated_at;
+    } finally {
+      database.close();
+    }
+
+    const disbursements = await Promise.all(loanIds.map((loanId) => api(baseUrl, `/api/loans/${loanId}/disburse`, {
+      method: "POST",
+      token: adminToken,
+      body: { notes: "Concurrent disbursement must respect borrower exposure" },
+    })));
+    assert.deepEqual(disbursements.map((result) => result.status).sort(), [200, 409]);
+    const rejectedDisbursement = disbursements.find((result) => result.status === 409);
+    assert.match(String(rejectedDisbursement?.data.message), /concurrent active loans are not allowed/i);
+
+    const updatedDatabase = new Database(dbFilePath, { readonly: true });
+    try {
+      const clientRow = updatedDatabase.prepare("SELECT updated_at FROM clients WHERE id = ?").get(Number(client.data.id)) as { updated_at: string | null };
+      assert.equal(
+        clientRow.updated_at ? new Date(clientRow.updated_at).getTime() : null,
+        clientUpdatedAt ? new Date(clientUpdatedAt).getTime() : null,
+      );
+    } finally {
+      updatedDatabase.close();
+    }
   } finally {
     await stop();
   }
@@ -3214,12 +3605,14 @@ test("disbursement and repayment create balanced double-entry journals", async (
       Number(repaymentJournal.total_credit || 0),
       "Repayment journal must be balanced",
     );
+    const repaymentAllocation = recordRepayment.data.repayment;
+    const expectedRepaymentEntries: Array<[string, string, number]> = [
+      ["CASH", "debit", 300],
+      ["LOAN_RECEIVABLE", "credit", Number(repaymentAllocation.applied_amount || 0)],
+    ];
     assert.deepEqual(
       repaymentJournal.entries.map((line) => [line.account_code, line.side, Number(line.amount || 0)]),
-      [
-        ["CASH", "debit", 300],
-        ["LOAN_RECEIVABLE", "credit", 300],
-      ],
+      expectedRepaymentEntries,
     );
   } finally {
     await stop();

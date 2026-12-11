@@ -44,6 +44,27 @@ interface MobileMoneyServiceLike {
   disburseLoanToWallet: (options: Record<string, any>) => Promise<Record<string, any>>;
 }
 
+function resolveRepaymentIdempotencyKey(req: any, _res: any, next: (error?: unknown) => void): void {
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const bodyKey = String(body.clientIdempotencyKey || "").trim();
+  const rawHeader = req.headers?.["idempotency-key"];
+  const headerKey = String(Array.isArray(rawHeader) ? rawHeader[0] || "" : rawHeader || "").trim();
+
+  if (bodyKey && headerKey && bodyKey !== headerKey) {
+    next(createHttpError(400, "Body and Idempotency-Key header must match"));
+    return;
+  }
+
+  const idempotencyKey = bodyKey || headerKey;
+  if (!idempotencyKey) {
+    next(createHttpError(400, "An idempotency key is required to record a repayment"));
+    return;
+  }
+
+  req.body = { ...body, clientIdempotencyKey: idempotencyKey };
+  next();
+}
+
 type LoanExecutionRouteOptions = {
   app: RouteRegistrar;
   authenticate: (...args: any[]) => any;
@@ -120,7 +141,7 @@ function registerLoanExecutionRoutes(options: LoanExecutionRouteOptions) {
     },
   });
 
-  app.post("/api/loans/:id/repayments", authenticate, authorize("admin", "cashier", "finance", "loan_officer"), requireLoanInScope, validate(createRepaymentSchema), async (req, res, next) => {
+  app.post("/api/loans/:id/repayments", authenticate, authorize("admin", "cashier", "finance", "loan_officer"), requireLoanInScope, resolveRepaymentIdempotencyKey, validate(createRepaymentSchema), async (req, res, next) => {
     try {
       const loanId = Number((req as any).scopeResource?.loanId || 0);
       const payload = req.body;
@@ -137,7 +158,7 @@ function registerLoanExecutionRoutes(options: LoanExecutionRouteOptions) {
     }
   });
 
-  app.post("/api/loans/:id/repay", authenticate, authorize("admin", "cashier", "finance", "loan_officer"), requireLoanInScope, validate(createRepaymentSchema), async (req, res, next) => {
+  app.post("/api/loans/:id/repay", authenticate, authorize("admin", "cashier", "finance", "loan_officer"), requireLoanInScope, resolveRepaymentIdempotencyKey, validate(createRepaymentSchema), async (req, res, next) => {
     try {
       const loanId = Number((req as any).scopeResource?.loanId || 0);
       const payload = req.body;

@@ -338,13 +338,16 @@ test("loan creation scopes onboarding snapshot and selected officer lookups by t
           fee_payment_status: "paid",
           fees_paid_at: null,
           kyc_status: "verified",
+          photo_url: "/uploads/tenant-loan-client.jpg",
+          latitude: -1.286389,
+          longitude: 36.817223,
         };
       }
       if (normalized.includes("FROM guarantors")) {
         return { total: 1 };
       }
       if (normalized.includes("FROM collateral_assets")) {
-        return { total: 1 };
+        return { total: 2 };
       }
       if (normalized.includes("SELECT id, role, is_active, branch_id FROM users")) {
         return null;

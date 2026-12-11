@@ -274,7 +274,7 @@ export function createClientPortfolioService(deps: {
         `
           SELECT
             COUNT(*) AS total_loans,
-            SUM(CASE WHEN l.status IN ('active', 'restructured') THEN 1 ELSE 0 END) AS active_loans,
+            SUM(CASE WHEN l.status IN ('active', 'overdue', 'restructured') THEN 1 ELSE 0 END) AS active_loans,
             SUM(CASE WHEN l.status = 'closed' THEN 1 ELSE 0 END) AS closed_loans,
             SUM(CASE WHEN l.status = 'restructured' THEN 1 ELSE 0 END) AS restructured_loans,
             SUM(CASE WHEN l.status = 'written_off' THEN 1 ELSE 0 END) AS written_off_loans,
@@ -284,7 +284,7 @@ export function createClientPortfolioService(deps: {
             COALESCE(SUM(CASE WHEN l.disbursed_at IS NOT NULL THEN l.principal ELSE 0 END), 0) AS total_principal_disbursed,
             COALESCE(SUM(l.expected_total), 0) AS total_expected_total,
             COALESCE(SUM(l.repaid_total), 0) AS total_repaid,
-            COALESCE(SUM(CASE WHEN l.status IN ('active', 'restructured') THEN l.balance ELSE 0 END), 0) AS total_outstanding_balance,
+            COALESCE(SUM(CASE WHEN l.status IN ('active', 'overdue', 'restructured') THEN l.balance ELSE 0 END), 0) AS total_outstanding_balance,
             MIN(l.disbursed_at) AS first_disbursed_at,
             MAX(l.disbursed_at) AS latest_disbursed_at
           FROM loans l
@@ -403,6 +403,7 @@ export function createClientPortfolioService(deps: {
             ca.action_type,
             ca.action_note,
             ca.promise_date,
+            ca.promise_amount,
             ca.next_follow_up_date,
             ca.action_status,
             ca.created_by_user_id,

@@ -111,7 +111,7 @@ export function GuarantorsPage() {
       <div className={styles.header}>
         <div>
           <h1>Guarantors</h1>
-          <p className={styles.muted}>Add and browse guarantors available for loan risk coverage.</p>
+          <p className={styles.muted}>Manage guarantors and loan coverage.</p>
         </div>
       </div>
 

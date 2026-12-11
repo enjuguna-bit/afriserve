@@ -46,7 +46,7 @@ export function AuditLogsPage() {
       <div className={styles.header}>
         <div>
           <h1>Audit Log Viewer</h1>
-          <p className={styles.muted}>Browse security and data-change trail entries with full filtering controls.</p>
+          <p className={styles.muted}>Filter security and data-change history.</p>
         </div>
       </div>
 

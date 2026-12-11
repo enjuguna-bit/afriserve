@@ -190,7 +190,7 @@ export const sidebarNavItems: SidebarNavItem[] = [
 
   // ── CONFIGURE: infrequent admin (collapsed by default) ────────────────────
   { to: '/loans/products',   label: 'Loan products', section: 'configure', roles: ['admin'] },
-  { to: '/admin/users',      label: 'Users',         section: 'configure', roles: ['admin'] },
+  { to: '/admin/users',      label: 'Users',         section: 'configure', roles: ['admin', 'it'] },
   { to: '/admin/branches',   label: 'Branches',      section: 'configure', roles: ['admin'] },
   { to: '/admin/hierarchy',  label: 'Hierarchy',     section: 'configure', roles: ['admin'] },
   { to: '/admin/audit-logs', label: 'Audit logs',    section: 'configure', roles: ['admin'] },

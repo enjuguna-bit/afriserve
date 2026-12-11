@@ -1,18 +1,20 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AsyncState } from '../../../components/common/AsyncState'
 import { useToastStore } from '../../../store/toastStore'
-import { useCollectionsSummary, useCreateCollectionAction, useOverdueCollections } from '../hooks/useCollections'
+import { useAssignRecoveryOfficer, useCollectionsSummary, useCreateCollectionAction, useOverdueCollections, useRecoveryOfficers } from '../hooks/useCollections'
 import type { CollectionOverdueRow } from '../../../types/collection'
 import { formatDisplayDate } from '../../../utils/dateFormatting'
+import { useAuthStore } from '../../../store/authStore'
 import styles from './CollectionsPage.module.css'
 
-type ActionKind = 'call' | 'visit' | 'notice'
+type ActionKind = 'call' | 'visit' | 'notice' | 'promise'
 
-const actionTypeByKind: Record<ActionKind, 'contact_attempt' | 'note' | 'status_change'> = {
+const actionTypeByKind: Record<ActionKind, 'contact_attempt' | 'field_visit' | 'demand_notice' | 'promise_to_pay'> = {
   call: 'contact_attempt',
-  visit: 'contact_attempt',
-  notice: 'note',
+  visit: 'field_visit',
+  notice: 'demand_notice',
+  promise: 'promise_to_pay',
 }
 
 function formatCurrency(value: number | string) {
@@ -37,10 +39,20 @@ export function CollectionsPage() {
   const summaryQuery = useCollectionsSummary({})
   const overdueQuery = useOverdueCollections({ limit: 1000, offset: 0, sortBy: 'daysOverdue', sortOrder: 'desc' })
   const createActionMutation = useCreateCollectionAction()
+  const assignOfficerMutation = useAssignRecoveryOfficer()
   const pushToast = useToastStore((state) => state.pushToast)
+  const user = useAuthStore((state) => state.user)
+  const roleSet = new Set([user?.role, ...(user?.roles || [])].map((role) => String(role || '').toLowerCase()))
+  const canAssignRecovery = ['admin', 'operations_manager', 'area_manager'].some((role) => roleSet.has(role))
+  const recoveryOfficersQuery = useRecoveryOfficers(canAssignRecovery)
   const [activeLoanId, setActiveLoanId] = useState<number | null>(null)
+  const [assignmentLoan, setAssignmentLoan] = useState<CollectionOverdueRow | null>(null)
+  const [selectedOfficerId, setSelectedOfficerId] = useState('')
   const [actionKind, setActionKind] = useState<ActionKind>('call')
   const [actionNote, setActionNote] = useState('')
+  const [promiseAmount, setPromiseAmount] = useState('')
+  const [promiseDate, setPromiseDate] = useState('')
+  const [nextFollowUpDate, setNextFollowUpDate] = useState('')
   const [expandedOfficers, setExpandedOfficers] = useState<Set<string>>(new Set())
 
   const groupedOverdue = useMemo(() => {
@@ -64,6 +76,15 @@ export function CollectionsPage() {
   }, [overdueQuery.data?.data])
 
   const summary = summaryQuery.data
+  const daysPastDueCounts = useMemo(() => {
+    const rows = overdueQuery.data?.data || []
+    return {
+      early: rows.filter((row) => Number(row.days_overdue) >= 1 && Number(row.days_overdue) <= 30).length,
+      monitoring: rows.filter((row) => Number(row.days_overdue) >= 31 && Number(row.days_overdue) <= 60).length,
+      intensive: rows.filter((row) => Number(row.days_overdue) >= 61 && Number(row.days_overdue) <= 90).length,
+      npl: rows.filter((row) => Number(row.days_overdue) >= 91).length,
+    }
+  }, [overdueQuery.data?.data])
 
   const toggleOfficer = (officer: string) => {
     setExpandedOfficers((prev) => {
@@ -75,12 +96,12 @@ export function CollectionsPage() {
   }
 
   // Pre-expand top 2 officers by default when data loads
-  useMemo(() => {
-    if (groupedOverdue.length > 0 && expandedOfficers.size === 0) {
-      setExpandedOfficers(new Set(groupedOverdue.slice(0, 2).map((g) => g.officer)))
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groupedOverdue.length])
+  useEffect(() => {
+    if (groupedOverdue.length === 0) return
+    setExpandedOfficers((current) => current.size > 0
+      ? current
+      : new Set(groupedOverdue.slice(0, 2).map((group) => group.officer)))
+  }, [groupedOverdue])
 
   return (
     <div className={styles.page}>
@@ -89,7 +110,7 @@ export function CollectionsPage() {
           <p className={styles.eyebrow}>Arrears management</p>
           <h1>Collections Workspace</h1>
           <p className={styles.subtitle}>
-            Prioritize and log follow-up actions for overdue accounts, organized by responsible officer.
+            Overdue accounts and follow-ups by officer.
           </p>
         </div>
         <div className={styles.heroBadge}>
@@ -120,26 +141,26 @@ export function CollectionsPage() {
           </section>
 
           <section className={styles.bucketSection}>
-            <h2>Risk Buckets</h2>
+            <h2>Days Past Due</h2>
             <div className={styles.bucketGrid}>
               <div className={`${styles.bucket} ${styles.sev1}`}>
-                <span className={styles.bucketLabel}>PAR 30</span>
-                <span className={styles.bucketCount}>{groupedOverdue.map(g => g.rows).flat().filter(r => Number(r.days_overdue) >= 1 && Number(r.days_overdue) <= 30).length}</span>
+                <span className={styles.bucketLabel}>1–30 days</span>
+                <span className={styles.bucketCount}>{daysPastDueCounts.early}</span>
                 <span className={styles.bucketAmount}>Early warning</span>
               </div>
               <div className={`${styles.bucket} ${styles.sev2}`}>
-                <span className={styles.bucketLabel}>PAR 60</span>
-                <span className={styles.bucketCount}>{groupedOverdue.map(g => g.rows).flat().filter(r => Number(r.days_overdue) >= 31 && Number(r.days_overdue) <= 60).length}</span>
+                <span className={styles.bucketLabel}>31–60 days</span>
+                <span className={styles.bucketCount}>{daysPastDueCounts.monitoring}</span>
                 <span className={styles.bucketAmount}>Monitoring</span>
               </div>
               <div className={`${styles.bucket} ${styles.sev3}`}>
-                <span className={styles.bucketLabel}>PAR 90</span>
-                <span className={styles.bucketCount}>{groupedOverdue.map(g => g.rows).flat().filter(r => Number(r.days_overdue) >= 61 && Number(r.days_overdue) <= 90).length}</span>
+                <span className={styles.bucketLabel}>61–90 days</span>
+                <span className={styles.bucketCount}>{daysPastDueCounts.intensive}</span>
                 <span className={styles.bucketAmount}>Intensive</span>
               </div>
               <div className={`${styles.bucket} ${styles.sev4}`}>
                 <span className={styles.bucketLabel}>NPL</span>
-                <span className={styles.bucketCount}>{groupedOverdue.map(g => g.rows).flat().filter(r => Number(r.days_overdue) >= 91).length}</span>
+                <span className={styles.bucketCount}>{daysPastDueCounts.npl}</span>
                 <span className={styles.bucketAmount}>Critical recovery</span>
               </div>
             </div>
@@ -149,7 +170,7 @@ export function CollectionsPage() {
 
       <section className={styles.officerPanel}>
         <div className={styles.panelHeader}>
-          <h2>Agent Workloads</h2>
+          <h2>Officer Workloads</h2>
           <span className={styles.panelMeta}>Ranked by exposure</span>
         </div>
 
@@ -199,6 +220,7 @@ export function CollectionsPage() {
                       <tr>
                         <th>Loan DPD</th>
                         <th>Client details</th>
+                        <th>Recovery officer</th>
                         <th>Overdue amount</th>
                         <th>Next installment</th>
                         <th>Action</th>
@@ -223,20 +245,35 @@ export function CollectionsPage() {
                               <strong>{row.client_name}</strong>
                               <span>{row.branch_code || 'No branch info'}</span>
                             </td>
+                            <td>{row.officer_name || 'Unassigned'}</td>
                             <td className={styles.amountCell}>Ksh {formatCurrency(row.overdue_amount)}</td>
                             <td>{formatDisplayDate(row.due_date, '-')}</td>
                             <td>
-                              <button
-                                type="button"
-                                className={styles.actionBtn}
-                                onClick={() => {
-                                  setActiveLoanId(row.loan_id)
-                                  setActionKind('call')
-                                  setActionNote('')
-                                }}
-                              >
-                                Log Action
-                              </button>
+                              <div className={styles.rowActions}>
+                                {canAssignRecovery ? (
+                                  <button
+                                    type="button"
+                                    className={styles.actionBtn}
+                                    onClick={() => {
+                                      setAssignmentLoan(row)
+                                      setSelectedOfficerId(row.officer_id ? String(row.officer_id) : '')
+                                    }}
+                                  >
+                                    {row.officer_id ? 'Reassign' : 'Assign'}
+                                  </button>
+                                ) : null}
+                                <button
+                                  type="button"
+                                  className={styles.actionBtn}
+                                  onClick={() => {
+                                    setActiveLoanId(row.loan_id)
+                                    setActionKind('call')
+                                    setActionNote('')
+                                  }}
+                                >
+                                  Log Action
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         )
@@ -257,7 +294,7 @@ export function CollectionsPage() {
             <div className={styles.modalHeader}>
               <div>
                 <h3>Log Action</h3>
-                <p>Register recovery attempt for {formatLoanRef(activeLoanId)}</p>
+                <p>Record a follow-up for {formatLoanRef(activeLoanId)}.</p>
               </div>
               <button
                 type="button"
@@ -275,16 +312,52 @@ export function CollectionsPage() {
                 <option value="call">Phone call</option>
                 <option value="visit">Field visit</option>
                 <option value="notice">Demand notice sent</option>
+                <option value="promise">Promise to pay</option>
               </select>
             </label>
 
+            {actionKind === 'promise' ? (
+              <>
+                <label className={styles.field}>
+                  <span>Promised amount</span>
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={promiseAmount}
+                    onChange={(event) => setPromiseAmount(event.target.value)}
+                    required
+                  />
+                </label>
+                <label className={styles.field}>
+                  <span>Promise date</span>
+                  <input
+                    type="datetime-local"
+                    value={promiseDate}
+                    onChange={(event) => setPromiseDate(event.target.value)}
+                    required
+                  />
+                </label>
+              </>
+            ) : null}
+
             <label className={styles.field}>
-              <span>Action record notes</span>
+              <span>Next follow-up</span>
+              <input
+                type="datetime-local"
+                value={nextFollowUpDate}
+                onChange={(event) => setNextFollowUpDate(event.target.value)}
+              />
+            </label>
+
+            <label className={styles.field}>
+              <span>Notes</span>
               <textarea
                 rows={4}
                 value={actionNote}
                 onChange={(event) => setActionNote(event.target.value)}
-                placeholder="Include response, promises, or attitude of client..."
+                placeholder="Customer response or outcome"
               />
             </label>
 
@@ -300,19 +373,31 @@ export function CollectionsPage() {
               <button
                 type="button"
                 className={styles.btnPrimary}
-                disabled={createActionMutation.isPending}
+                disabled={
+                  createActionMutation.isPending
+                  || (actionKind === 'promise'
+                    && (!promiseDate || !Number.isFinite(Number(promiseAmount)) || Number(promiseAmount) <= 0))
+                }
                 onClick={() => {
                   createActionMutation.mutate(
                     {
                       loanId: activeLoanId,
                       actionType: actionTypeByKind[actionKind],
                       actionNote: `${actionKind.toUpperCase()}: ${actionNote.trim() || 'No additional note recorded'}`,
+                      ...(actionKind === 'promise' ? {
+                        promiseDate: new Date(promiseDate).toISOString(),
+                        promiseAmount: Number(promiseAmount),
+                      } : {}),
+                      ...(nextFollowUpDate ? { nextFollowUpDate: new Date(nextFollowUpDate).toISOString() } : {}),
                     },
                     {
                       onSuccess: () => {
-                        pushToast({ type: 'success', message: 'Collection action securely logged.' })
+                        pushToast({ type: 'success', message: 'Collection action logged.' })
                         setActiveLoanId(null)
                         setActionNote('')
+                        setPromiseAmount('')
+                        setPromiseDate('')
+                        setNextFollowUpDate('')
                       },
                       onError: () => {
                         pushToast({ type: 'error', message: 'Failed to record the action. Try again.' })
@@ -321,7 +406,81 @@ export function CollectionsPage() {
                   )
                 }}
               >
-                {createActionMutation.isPending ? 'Logging...' : 'Confirm Action'}
+                {createActionMutation.isPending ? 'Logging...' : 'Log action'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {assignmentLoan ? (
+        <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="recovery-assignment-title">
+          <div className={styles.modal}>
+            <div className={styles.modalHeader}>
+              <div>
+                <h3 id="recovery-assignment-title">Assign recovery</h3>
+                <p>{formatLoanRef(assignmentLoan.loan_id)} · {assignmentLoan.client_name}</p>
+              </div>
+              <button
+                type="button"
+                className={styles.modalClose}
+                onClick={() => setAssignmentLoan(null)}
+                aria-label="Close assignment"
+              >
+                ✕
+              </button>
+            </div>
+
+            <label className={styles.field}>
+              <span>Recovery officer</span>
+              <select
+                value={selectedOfficerId}
+                onChange={(event) => setSelectedOfficerId(event.target.value)}
+                disabled={recoveryOfficersQuery.isLoading || recoveryOfficersQuery.isError}
+              >
+                <option value="">Unassigned</option>
+                {(recoveryOfficersQuery.data || []).map((officer) => (
+                  <option key={officer.id} value={officer.id}>
+                    {officer.full_name}{officer.branch_name ? ` · ${officer.branch_name}` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {recoveryOfficersQuery.isLoading ? <p>Loading officers…</p> : null}
+            {recoveryOfficersQuery.isError ? (
+              <p role="alert">Unable to load officers. <button type="button" onClick={() => { void recoveryOfficersQuery.refetch() }}>Retry</button></p>
+            ) : null}
+
+            <div className={styles.modalActions}>
+              <button
+                type="button"
+                className={styles.btnSecondary}
+                onClick={() => setAssignmentLoan(null)}
+                disabled={assignOfficerMutation.isPending}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={styles.btnPrimary}
+                disabled={assignOfficerMutation.isPending || recoveryOfficersQuery.isLoading || recoveryOfficersQuery.isError}
+                onClick={() => {
+                  assignOfficerMutation.mutate(
+                    {
+                      loanId: assignmentLoan.loan_id,
+                      officerId: selectedOfficerId ? Number(selectedOfficerId) : null,
+                    },
+                    {
+                      onSuccess: () => {
+                        pushToast({ type: 'success', message: selectedOfficerId ? 'Recovery assigned.' : 'Recovery unassigned.' })
+                        setAssignmentLoan(null)
+                      },
+                      onError: () => pushToast({ type: 'error', message: 'Unable to update assignment.' }),
+                    },
+                  )
+                }}
+              >
+                {assignOfficerMutation.isPending ? 'Saving…' : 'Save assignment'}
               </button>
             </div>
           </div>

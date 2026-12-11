@@ -12,9 +12,10 @@ import { listLoanProducts } from '../../../services/riskService'
 import { useToastStore } from '../../../store/toastStore'
 import { useLoanDraftStore, type LoanDraftValues } from '../../../store/loanDraftStore'
 import type { LoanProductRecord } from '../../../types/risk'
+import type { ClientHistoryPayload } from '../../../types/client'
 import { calculateGuidePricingPreview, parseGuidePricingConfig } from '../utils/productPricing'
 import { useCreateLoan } from '../hooks/useLoans'
-import { useClientOnboardingStatus } from '../../clients/hooks/useClients'
+import { useClientHistory, useClientOnboardingStatus } from '../../clients/hooks/useClients'
 import styles from '../../shared/styles/WizardPage.module.css'
 
 async function searchClients(query: string) {
@@ -45,17 +46,17 @@ const loanWizardSchema = z.object({
 const LOAN_STEPS = [
   {
     title: 'Borrower',
-    description: 'Identify the borrower record you are originating a facility for.',
+    description: 'Select a borrower.',
     fields: ['clientId'] as const,
   },
   {
     title: 'Facility setup',
-    description: 'Choose the product, principal band, and supported term before pricing the facility.',
+    description: 'Choose a product, amount and term.',
     fields: ['productId', 'principal', 'termWeeks'] as const,
   },
   {
     title: 'Review',
-    description: 'Add a purpose note, review the repayment preview, then submit the application.',
+    description: 'Review the schedule and submit.',
     fields: ['purpose'] as const,
   },
 ] as const
@@ -128,6 +129,33 @@ function toLabel(value: unknown, fallback = '-') {
     .replace(/\b\w/g, (match) => match.toUpperCase())
 }
 
+type BorrowerHistoryLoan = {
+  id?: number
+  principal?: number
+  repaid_total?: number
+  balance?: number
+  status?: string
+  overdue_amount?: number
+  overdue_installment_count?: number
+  disbursed_at?: string | null
+}
+
+type BorrowerHistoryView = {
+  loanSummary?: {
+    total_loans?: number
+    active_loans?: number
+    total_outstanding_balance?: number
+    overdue_history?: {
+      currently_overdue_loans?: number
+      currently_overdue_amount?: number
+      paid_late_installments?: number
+      avg_days_late_paid_installments?: number
+      max_current_days_overdue?: number
+    }
+  }
+  loans?: BorrowerHistoryLoan[]
+}
+
 export function CreateLoanPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -165,7 +193,14 @@ export function CreateLoanPage() {
     staleTime: 15_000,
   })
   const clientOnboardingQuery = useClientOnboardingStatus(selectedClientId)
+  const clientHistoryQuery = useClientHistory(selectedClientId)
   const clientOnboarding = clientOnboardingQuery.data
+  const borrowerHistory = clientHistoryQuery.data as (ClientHistoryPayload & BorrowerHistoryView) | undefined
+  const borrowerSummary = borrowerHistory?.loanSummary
+  const borrowerArrears = borrowerSummary?.overdue_history
+  const loanHistory = Array.isArray(borrowerHistory?.loans) ? borrowerHistory.loans : []
+  const previousDisbursementCount = loanHistory.filter((loan) => Boolean(loan.disbursed_at)).length
+  const recentLoans = loanHistory.slice(0, 3)
   const clientReadyForLoanApplication = Boolean(clientOnboarding?.readyForLoanApplication)
   const clientOnboardingBlocked = selectedClientId > 0 && clientOnboardingQuery.isSuccess && !clientReadyForLoanApplication
   const loanProductsQuery = useQuery({
@@ -349,11 +384,8 @@ export function CreateLoanPage() {
       <section className={styles.hero}>
         <div className={styles.heroTop}>
           <div>
-            <p className={styles.eyebrow}>Facility origination</p>
-            <h1>Create Loan</h1>
-            <p className={styles.subtitle}>
-              Guide the user through borrower selection, product setup, and repayment review while preserving the draft locally.
-            </p>
+            <p className={styles.eyebrow}>New application</p>
+            <h1>Create loan</h1>
           </div>
           <div className={styles.heroActions}>
             <Link className={styles.ghostLink} to="/loans">Back to loans</Link>
@@ -398,10 +430,10 @@ export function CreateLoanPage() {
         <form className={styles.panel} onSubmit={handleSubmit(submitLoan)}>
           <div className={styles.panelHeader}>
             <h2>{activeStep.title}</h2>
-            <p>{activeStep.description}</p>
           </div>
 
           {selectedClientId > 0 ? (
+            <>
             <div className={styles.metaCard}>
               <strong>
                 {clientOnboardingQuery.isLoading
@@ -412,10 +444,10 @@ export function CreateLoanPage() {
               </strong>
               <div>
                 {clientOnboardingQuery.isLoading
-                  ? 'Loading onboarding status before origination can continue.'
+                  ? 'Checking readiness…'
                   : clientReadyForLoanApplication
-                    ? 'The borrower has completed onboarding and can proceed to loan origination.'
-                    : `Loan creation is blocked until onboarding is complete. Next step: ${toLabel(clientOnboarding?.nextStep, 'Continue onboarding')}.`}
+                    ? 'Ready for loan setup.'
+                    : `Complete: ${toLabel(clientOnboarding?.nextStep, 'onboarding')}.`}
               </div>
               {clientOnboarding ? (
                 <div className={styles.fieldHint}>
@@ -426,6 +458,52 @@ export function CreateLoanPage() {
                 <Link className={styles.ghostLink} to={`/clients/${selectedClientId}`}>Open borrower profile</Link>
               </div>
             </div>
+            <div className={styles.metaCard}>
+              <strong>Borrowing history</strong>
+              {clientHistoryQuery.isLoading ? (
+                <div>Loading prior loans and arrears…</div>
+              ) : clientHistoryQuery.isError ? (
+                <div>History is unavailable. <Link to={`/clients/${selectedClientId}`}>Review borrower profile</Link>.</div>
+              ) : (
+                <>
+                  <div>
+                    {previousDisbursementCount > 0 ? 'Repeat borrower' : 'First-time borrower'} · {previousDisbursementCount} prior disbursements ·
+                    {' '}{Number(borrowerSummary?.active_loans || 0)} open loans ·
+                    {' '}KES {formatMoney(Number(borrowerSummary?.total_outstanding_balance || 0))} outstanding
+                  </div>
+                  <div className={styles.fieldHint}>
+                    Arrears KES {formatMoney(Number(borrowerArrears?.currently_overdue_amount || 0))} across {Number(borrowerArrears?.currently_overdue_loans || 0)} loans
+                    {' '}· {Number(borrowerArrears?.paid_late_installments || 0)} late instalments historically
+                    {Number(borrowerArrears?.max_current_days_overdue || 0) > 0
+                      ? ` · up to ${Number(borrowerArrears?.max_current_days_overdue)} days overdue now`
+                      : ''}
+                  </div>
+                  {recentLoans.length > 0 ? (
+                    <details>
+                      <summary>Recent loan performance</summary>
+                      <ul>
+                        {recentLoans.map((loan) => (
+                          <li key={loan.id}>
+                            Loan #{loan.id} · {toLabel(loan.status)} · Principal KES {formatMoney(Number(loan.principal || 0))}
+                            {' '}· Repaid KES {formatMoney(Number(loan.repaid_total || 0))}
+                            {Number(loan.balance || 0) > 0 ? ` · Balance KES ${formatMoney(Number(loan.balance))}` : ''}
+                            {Number(loan.overdue_amount || 0) > 0
+                              ? ` · Arrears KES ${formatMoney(Number(loan.overdue_amount))}`
+                              : ''}
+                            {Number(loan.overdue_installment_count || 0) > 0
+                              ? ` (${Number(loan.overdue_installment_count)} overdue instalments)`
+                              : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : (
+                    <div className={styles.fieldHint}>No prior loan history.</div>
+                  )}
+                </>
+              )}
+            </div>
+            </>
           ) : null}
 
           <AnimatePresence mode="wait">
@@ -632,7 +710,7 @@ export function CreateLoanPage() {
                     <label className={styles.fieldWide}>
                       <span className={styles.fieldLabel}>Purpose</span>
                       <input {...register('purpose')} placeholder="Working capital, restock, equipment repair..." />
-                      <p className={styles.fieldHint}>Optional note. The repayment preview updates from the selected product guide.</p>
+                      <p className={styles.fieldHint}>Optional. Preview uses the selected product terms.</p>
                     </label>
                     {guideConfig ? (
                       <>
@@ -722,8 +800,7 @@ export function CreateLoanPage() {
 
         <aside className={styles.summaryPanel}>
           <div>
-            <h2>Origination summary</h2>
-            <p>Each field here updates live from the draft and stays available after a refresh.</p>
+            <h2>Loan summary</h2>
           </div>
 
           <div className={styles.summaryList}>
@@ -738,11 +815,9 @@ export function CreateLoanPage() {
           {guideConfig ? (
             <div className={styles.metaCard}>
               <strong>Guide pricing</strong>
-              Supported principals run from KES {formatMoney(guideConfig.principalMin)} to KES {formatMoney(guideConfig.principalMax)} in KES {formatMoney(guideConfig.principalStep)} increments.
+              KES {formatMoney(guideConfig.principalMin)}–{formatMoney(guideConfig.principalMax)} · step {formatMoney(guideConfig.principalStep)}
             </div>
           ) : null}
-
-          <div className={styles.summaryPill}>Local draft persistence is enabled for loan origination.</div>
         </aside>
       </div>
     </div>

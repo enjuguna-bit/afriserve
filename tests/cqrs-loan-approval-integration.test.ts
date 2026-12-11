@@ -4,6 +4,8 @@ import Database from "better-sqlite3";
 import { api, loginAsAdmin, startServer } from "./integration-helpers.js";
 import { SqliteLoanRepository } from "../src/infrastructure/repositories/SqliteLoanRepository.js";
 import { ApproveLoanHandler } from "../src/application/loan/handlers/ApproveLoanHandler.js";
+import { OutboxEventBus } from "../src/infrastructure/events/OutboxEventBus.js";
+import { createDomainEventService } from "../src/services/domainEventService.js";
 import { runWithTenant } from "../src/utils/tenantStore.js";
 
 function createSqliteAdapters(database: Database.Database) {
@@ -83,25 +85,50 @@ test("ApproveLoanHandler persists approval state and publishes the LoanApproved 
     const adapters = createSqliteAdapters(database);
     const loanRepository = new SqliteLoanRepository(adapters);
     const publishedEventTypes: string[] = [];
+    const domainEventService = createDomainEventService({
+      run: adapters.run,
+      all: adapters.all,
+      dispatchInline: false,
+    });
+    const loanId = Number(createLoan.data?.id || 0);
+    const failingEventBus = new OutboxEventBus(async (payload, tx) => {
+      const outboxId = await domainEventService.publishDomainEvent(payload, tx);
+      throw new Error(`Simulated failure after writing outbox event ${outboxId}`);
+    });
+    const failingHandler = new ApproveLoanHandler(
+      loanRepository,
+      failingEventBus,
+      adapters.executeTransaction,
+    );
 
-    const handler = new ApproveLoanHandler(loanRepository, {
-      publish: async () => undefined,
-      publishAll: async (events) => {
-        for (const event of events) {
-          publishedEventTypes.push(String(event.eventType || ""));
-        }
-      },
-      subscribe: () => undefined,
-      unsubscribe: () => undefined,
+    await runWithTenant("default", async () => {
+      await assert.rejects(
+        () => failingHandler.handle({ loanId, approvedByUserId: 1, approvedByRole: "admin" }),
+        /Simulated failure after writing outbox event/,
+      );
     });
 
-    const loanId = Number(createLoan.data?.id || 0);
+    const loanAfterOutboxFailure = database.prepare(`
+      SELECT status
+      FROM loans
+      WHERE id = ?
+      LIMIT 1
+    `).get(loanId) as Record<string, unknown> | undefined;
+    const approvedOutboxRowsAfterFailure = database.prepare(`
+      SELECT COUNT(*) AS total
+      FROM domain_events
+      WHERE event_type = 'loan.approved' AND aggregate_id = ?
+    `).get(loanId) as Record<string, unknown> | undefined;
+    assert.equal(String(loanAfterOutboxFailure?.status || ""), "pending_approval");
+    assert.equal(Number(approvedOutboxRowsAfterFailure?.total || 0), 0);
+
+    const successfulEventBus = new OutboxEventBus(domainEventService.publishDomainEvent);
+    successfulEventBus.subscribe("loan.approved", async (event) => {
+      publishedEventTypes.push(String(event.eventType || ""));
+    });
+    const handler = new ApproveLoanHandler(loanRepository, successfulEventBus, adapters.executeTransaction);
     await runWithTenant("default", async () => {
-      await handler.handle({
-        loanId,
-        approvedByUserId: 1,
-        approvedByRole: "admin",
-      });
+      await handler.handle({ loanId, approvedByUserId: 1, approvedByRole: "admin" });
     });
 
     const approvedLoanRow = database.prepare(`
@@ -114,6 +141,11 @@ test("ApproveLoanHandler persists approval state and publishes the LoanApproved 
     assert.equal(String(approvedLoanRow?.status || ""), "approved");
     assert.equal(Number(approvedLoanRow?.approved_by_user_id || 0), 1);
     assert.ok(publishedEventTypes.includes("loan.approved"));
+    assert.equal(Number(database.prepare(`
+      SELECT COUNT(*) AS total
+      FROM domain_events
+      WHERE event_type = 'loan.approved' AND aggregate_id = ?
+    `).get(loanId)?.total || 0), 1);
   } finally {
     database?.close();
     await stop();

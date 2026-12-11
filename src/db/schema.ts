@@ -46,6 +46,10 @@ import migration20260328_0019_users_role_scope_tenant_unique from "../migrations
 import migration20260329_0020_collateral_status_trigger from "../migrations/20260329_0020_collateral_status_trigger.js";
 import migration20260401_0021_mobile_money_tenant_id from "../migrations/20260401_0021_mobile_money_tenant_id.js";
 import migration20260404_0022_tenant_id_transactions_installments_approvals from "../migrations/20260404_0022_tenant_id_transactions_installments_approvals.js";
+import migration20261209_0023_product_security_policy from "../migrations/20261209_0023_product_security_policy.js";
+import migration20261209_0024_collection_promise_amount from "../migrations/20261209_0024_collection_promise_amount.js";
+import migration20261209_0025_collection_action_types from "../migrations/20261209_0025_collection_action_types.js";
+import migration20261209_0026_recovery_officer_assignment from "../migrations/20261209_0026_recovery_officer_assignment.js";
 import { findSqliteRootedPostgresMigrationNames } from "./prismaMigrationHistoryDialect.js";
 import { summarizeFailedPrismaMigrationRows } from "./prismaMigrationDiagnostics.js";
 import { resolveRepoRoot } from "../utils/projectPaths.js";
@@ -82,6 +86,10 @@ const runtimeMigrations = [
   migration20260329_0020_collateral_status_trigger,
   migration20260401_0021_mobile_money_tenant_id,
   migration20260404_0022_tenant_id_transactions_installments_approvals,
+  migration20261209_0023_product_security_policy,
+  migration20261209_0024_collection_promise_amount,
+  migration20261209_0025_collection_action_types,
+  migration20261209_0026_recovery_officer_assignment,
 ];
 type RuntimeMigrationContext = {
   run: typeof run;

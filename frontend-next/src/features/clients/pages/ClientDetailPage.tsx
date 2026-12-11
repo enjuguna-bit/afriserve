@@ -444,18 +444,14 @@ export function ClientDetailPage() {
       setActionStep('profile')
       return
     }
-    if (actionStep === 'guarantor' && (!profileDone || !kycDone)) {
+    if ((actionStep === 'guarantor' || actionStep === 'collateral') && (!profileDone || !kycDone)) {
       setActionStep(profileDone ? 'kyc' : 'profile')
       return
     }
-    if (actionStep === 'collateral' && (!profileDone || !kycDone || !guarantorDone)) {
-      setActionStep(!profileDone ? 'profile' : !kycDone ? 'kyc' : 'guarantor')
-      return
+    if (actionStep === 'fee' && (!profileDone || !kycDone)) {
+      setActionStep(!profileDone ? 'profile' : 'kyc')
     }
-    if (actionStep === 'fee' && (!profileDone || !kycDone || !guarantorDone || !collateralDone)) {
-      setActionStep(!profileDone ? 'profile' : !kycDone ? 'kyc' : !guarantorDone ? 'guarantor' : 'collateral')
-    }
-  }, [actionStep, profileDone, kycDone, guarantorDone, collateralDone])
+  }, [actionStep, profileDone, kycDone])
 
   useEffect(() => {
     if (!isCameraModalOpen) {
@@ -524,9 +520,7 @@ export function ClientDetailPage() {
   function canSelectStep(step: ActionStep) {
     if (step === 'profile') return true
     if (step === 'kyc') return profileDone
-    if (step === 'guarantor') return profileDone && kycDone
-    if (step === 'collateral') return profileDone && kycDone && guarantorDone
-    return profileDone && kycDone && guarantorDone && collateralDone
+    return profileDone && kycDone
   }
 
   function switchPanel(panel: ActivePanel) {
@@ -676,8 +670,6 @@ export function ClientDetailPage() {
   function openActions() {
     if (!profileDone)    setActionStep('profile')
     else if (!kycDone)        setActionStep('kyc')
-    else if (!guarantorDone) setActionStep('guarantor')
-    else if (!collateralDone) setActionStep('collateral')
     else if (!feeDone)   setActionStep('fee')
     else                 setActionStep('profile')
     switchPanel('actions')
@@ -1099,7 +1091,7 @@ export function ClientDetailPage() {
             <span className={styles.justCreatedBannerIcon} aria-hidden="true">✓</span>
             <div>
               <strong>Client created successfully.</strong>
-              <p>Complete the onboarding steps below to prepare them for their first loan application.</p>
+              <p>Finish onboarding before the first application.</p>
             </div>
           </div>
           <button type="button" className={styles.justCreatedBannerClose} aria-label="Dismiss" onClick={() => setBannerDismissed(true)}>×</button>
@@ -1110,7 +1102,7 @@ export function ClientDetailPage() {
       <div className={styles.header}>
         <div>
           <h1>Customer 360</h1>
-          <p className={styles.muted}>Full borrower profile, onboarding progress, and loan context in one workspace.</p>
+          <p className={styles.muted}>Borrower profile, onboarding, and loan history.</p>
         </div>
         <div className={styles.actionBar}>
           <Link to="/clients">← Borrowers</Link>
@@ -1321,10 +1313,10 @@ export function ClientDetailPage() {
                   ['Pinned location', onboarding.checklist?.locationCaptured ? 'Complete' : 'Incomplete'],
                   ['KYC', onboarding.kycStatus],
                   ['Fee payment', onboarding.feePaymentStatus],
-                  ['Guarantors', onboarding.counts?.guarantors],
-                  ['Guarantor IDs', onboarding.counts?.guarantorDocuments],
-                  ['Collaterals', onboarding.counts?.collaterals],
-                  ['Collateral docs', onboarding.counts?.collateralDocuments],
+                  ['Guarantors on file', onboarding.counts?.guarantors],
+                  ['Guarantor IDs on file', onboarding.counts?.guarantorDocuments],
+                  ['Collateral on file', onboarding.counts?.collaterals],
+                  ['Collateral docs on file', onboarding.counts?.collateralDocuments],
                   ['Ready for loan', onboarding.readyForLoanApplication ? 'Yes ✓' : 'No'],
                   ['Next step', onboarding.nextStep || 'None'],
                 ].map(([label, val]) => (
@@ -1380,7 +1372,6 @@ export function ClientDetailPage() {
           <div className={styles.statementHeader}>
             <div>
               <h2>Borrower Statement</h2>
-              <p className={styles.muted}>Downloadable full-profile statement for customer sharing and internal review.</p>
             </div>
             <div className={styles.statementActions}>
               <button type="button" className={styles.primaryButton} onClick={() => { void handleDownloadStatement() }} disabled={isGeneratingStatement}>
@@ -1390,7 +1381,7 @@ export function ClientDetailPage() {
           </div>
 
           <p className={styles.statementNote}>
-            Includes borrower profile, loan schedule, repayments, guarantors, and collateral in a printable HTML format.
+            Includes profile, schedules, repayments, guarantors, and collateral.
           </p>
 
           <div className={styles.statementStack}>
@@ -1419,7 +1410,7 @@ export function ClientDetailPage() {
                 <div className={styles.statementLoanHeader}>
                   <div>
                     <h3>Portfolio snapshot</h3>
-                    <p className={styles.statementSubtle}>Latest loan records before generating the full statement.</p>
+                    <p className={styles.statementSubtle}>Recent loan activity.</p>
                   </div>
                   <span className={styles.statementBadge}>{recentLoans.length} loan{recentLoans.length>1?'s':''}</span>
                 </div>
@@ -1648,8 +1639,8 @@ export function ClientDetailPage() {
               </span>
               <span className={kycDone ? styles.onboardingCompactChipReady : styles.onboardingCompactChipPending}>KYC: {toLabel(onboarding.kycStatus)}</span>
               <span className={feeDone ? styles.onboardingCompactChipReady : styles.onboardingCompactChipPending}>Fee: {toLabel(onboarding.feePaymentStatus)}</span>
-              <span className={guarantorDone ? styles.onboardingCompactChipReady : styles.onboardingCompactChipPending}>Guarantors: {onboarding.counts?.guarantors || 0} / IDs {onboarding.counts?.guarantorDocuments || 0}</span>
-              <span className={collateralDone ? styles.onboardingCompactChipReady : styles.onboardingCompactChipPending}>Collateral: {onboarding.counts?.collaterals || 0} / Docs {onboarding.counts?.collateralDocuments || 0}</span>
+              <span className={styles.onboardingCompactChip}>Guarantors on file: {onboarding.counts?.guarantors || 0}</span>
+              <span className={styles.onboardingCompactChip}>Collateral on file: {onboarding.counts?.collaterals || 0}</span>
               <span className={clientReady ? styles.onboardingCompactChipReady : styles.onboardingCompactChipPending}>
                 {clientReady ? '✓ Ready for loan' : '⏳ Not yet ready'}
               </span>
@@ -1661,14 +1652,14 @@ export function ClientDetailPage() {
             <div style={{ background: 'rgba(0,220,150,0.07)', border: '1px solid rgba(0,220,150,0.22)', borderRadius: 16, padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
               <div>
                 <strong style={{ color: 'var(--success-text)', fontSize: '0.95rem' }}>✓ Onboarding complete</strong>
-                <p style={{ color: 'var(--text-muted)', margin: '4px 0 0', fontSize: '0.84rem' }}>All requirements met — this borrower is ready for their first loan application.</p>
+                <p style={{ color: 'var(--text-muted)', margin: '4px 0 0', fontSize: '0.84rem' }}>Basic onboarding is complete. Security requirements depend on the selected loan product.</p>
               </div>
               <Link className={styles.primaryButton} to={createLoanHref} style={{ whiteSpace: 'nowrap' }}>Create Loan →</Link>
             </div>
           ) : null}
 
           <div className={styles.sectionTitleRow}>
-            <h2>{isEligibleForRepeat ? 'Next Actions' : 'Complete Onboarding'}</h2>
+            <h2>{clientReady ? 'Next Actions' : 'Complete Onboarding'}</h2>
             {canStartLoan ? <Link className={styles.primaryLink} to={createLoanHref}>{isEligibleForRepeat ? 'Start next cycle' : 'Start loan application'}</Link> : null}
           </div>
 
@@ -1678,9 +1669,9 @@ export function ClientDetailPage() {
               {[
                 { key: 'profile' as ActionStep, label: 'Profile', done: profileDone, description: profileDone ? 'Complete' : 'Incomplete' },
                 { key: 'kyc' as ActionStep, label: 'KYC', done: kycDone, description: kycDone ? 'Complete' : 'Incomplete' },
-                { key: 'guarantor' as ActionStep, label: 'Guarantor', done: guarantorDone, description: guarantorDone ? 'Complete' : 'Incomplete' },
-                { key: 'collateral' as ActionStep, label: 'Collateral', done: collateralDone, description: collateralDone ? 'Complete' : 'Incomplete' },
                 { key: 'fee' as ActionStep, label: 'Fee', done: feeDone, description: feeDone ? 'Complete' : 'Incomplete' },
+                { key: 'guarantor' as ActionStep, label: 'Guarantor security', done: guarantorDone, description: guarantorDone ? 'On file' : 'Product-dependent' },
+                { key: 'collateral' as ActionStep, label: 'Collateral security', done: collateralDone, description: collateralDone ? 'On file' : 'Product-dependent' },
               ].map((step, i, arr) => {
                 const isCurrent = actionStep === step.key
                 const isSelectable = canSelectStep(step.key)
@@ -1846,7 +1837,7 @@ export function ClientDetailPage() {
                 <button type="button" className={styles.primaryButton} onClick={submitKycUpdate} disabled={updateKycMutation.isPending}>
                   {updateKycMutation.isPending ? 'Saving...' : 'Update KYC'}
                 </button>
-                {!guarantorDone && <button type="button" className={styles.secondaryButton} onClick={() => setActionStep('guarantor')}>Next: Guarantor →</button>}
+                {!feeDone && <button type="button" className={styles.secondaryButton} onClick={() => setActionStep('fee')}>Next: Fee →</button>}
               </div>
             </div>
           ) : null}
@@ -1854,8 +1845,8 @@ export function ClientDetailPage() {
           {/* ── Guarantor step ─────────────────────────────────── */}
           {actionStep === 'guarantor' ? (
             <div className={styles.stepFormCard}>
-              <h3>Add Guarantor</h3>
-              <p>Link a guarantor who will back this borrower's loan applications. {guarantorDone ? `(${onboarding?.counts?.guarantors} already linked)` : 'None linked yet.'}</p>
+              <h3>Guarantor Security</h3>
+              <p>Product-dependent. Link the guarantor to the loan before approval when required.</p>
               <div className={styles.card} style={{ marginBottom: 16 }}>
                 <div className={styles.label}>Guarantor ID *</div>
                 <div className={styles.value}>{guarantorDocument?.name || 'Incomplete'}</div>
@@ -1899,8 +1890,8 @@ export function ClientDetailPage() {
           {/* ── Collateral step ────────────────────────────────── */}
           {actionStep === 'collateral' ? (
             <div className={styles.stepFormCard}>
-              <h3>Add Collateral</h3>
-              <p>Register a collateral asset for this borrower. {collateralDone ? `(${onboarding?.counts?.collaterals} already linked)` : 'None linked yet.'}</p>
+              <h3>Collateral Security</h3>
+              <p>Product-dependent. Link each required asset to the loan before approval.</p>
               <div className={styles.card} style={{ marginBottom: 16 }}>
                 <div className={styles.label}>Collateral Documentation *</div>
                 <div className={styles.value}>{collateralDocument?.name || 'Incomplete'}</div>
@@ -1928,7 +1919,7 @@ export function ClientDetailPage() {
                 <button type="button" className={styles.primaryButton} onClick={submitCollateral} disabled={createCollateralMutation.isPending}>
                   {createCollateralMutation.isPending ? 'Saving...' : 'Add collateral'}
                 </button>
-                <button type="button" className={styles.secondaryButton} onClick={() => setActionStep('fee')}>Next: Fee →</button>
+                <button type="button" className={styles.secondaryButton} onClick={() => setActionStep('guarantor')}>Back: Guarantor →</button>
               </div>
             </div>
           ) : null}

@@ -196,11 +196,18 @@ test("loan-officer scoped dashboard endpoints return personal portfolio and pipe
       "Client onboarding, loan origination, and collections operations.",
     );
 
+    const assignLoanA2ForRecovery = await api(baseUrl, `/api/collections/loans/${loanA2.loanId}/recovery-officer`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { officerId: officerAId },
+    });
+    assert.equal(assignLoanA2ForRecovery.status, 200);
+
     const createActionA = await api(baseUrl, "/api/collections/actions", {
       method: "POST",
       token: officerAToken,
       body: {
-        loanId: loanA1.loanId,
+        loanId: loanA2.loanId,
         actionType: "note",
         actionNote: "Officer A follow-up",
       },

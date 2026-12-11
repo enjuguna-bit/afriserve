@@ -380,6 +380,12 @@
   white-space: nowrap;
 }
 
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .actionBtn:hover {
   background: var(--accent-soft);
   color: var(--accent);
@@ -453,6 +459,7 @@
   color: var(--text-muted);
 }
 
+.field input,
 .field select,
 .field textarea {
   border: 1px solid var(--border);
@@ -465,6 +472,7 @@
   resize: vertical;
 }
 
+.field input:focus,
 .field select:focus,
 .field textarea:focus {
   outline: 2px solid rgba(14, 122, 96, 0.4);

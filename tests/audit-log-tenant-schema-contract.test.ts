@@ -17,9 +17,9 @@ test("audit log Prisma schemas include tenant_id parity", () => {
   assert.match(postgresSchema, /@@index\(\[tenant_id, created_at\], map: "idx_audit_logs_tenant_created_at"\)/);
 });
 
-test("audit service writes tenant_id for both SQLite and Prisma audit inserts", () => {
+test("audit service writes tenant_id in its SQL audit insert", () => {
   const auditService = fs.readFileSync(path.join(repoRoot, "src", "services", "auditService.ts"), "utf8");
 
   assert.match(auditService, /INSERT INTO audit_logs \(tenant_id, user_id, action, target_type, target_id, details, ip_address, created_at\)/);
-  assert.match(auditService, /tenant_id: tenantId/);
+  assert.match(auditService, /\[tenantId, userId, action, targetType, targetId, details, ipAddress, createdAt\]/);
 });

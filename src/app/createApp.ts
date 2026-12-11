@@ -30,6 +30,7 @@ import { registerStatementIntelligenceRoutes } from "../routes/statementIntellig
 import { registerLocationRoutes } from "../routes/locationRoutes.js";
 import { registerCapitalRoutes } from "../routes/capitalRoutes.js";
 import { registerTenantRoutes } from "../routes/tenantRoutes.js";
+import { createTenantRegistryMiddleware } from "../middleware/tenantRegistry.js";
 
 type AppRouteDeps = Record<string, unknown>;
 type GeneralApiLimiter =
@@ -39,11 +40,6 @@ type GeneralApiLimiter =
 type CreateAppOptions = {
   logger: LoggerLike | null;
   metrics: MetricsLike | null;
-  documentStorage: {
-    driver: string;
-    localPublicBasePath: string;
-    localDirectory: string;
-  };
   generalApiLimiter: GeneralApiLimiter;
   errorHandler: ErrorRequestHandler;
   routeDeps: AppRouteDeps;
@@ -58,7 +54,6 @@ function createApp(options: CreateAppOptions) {
   const {
     logger,
     metrics,
-    documentStorage,
     generalApiLimiter,
     errorHandler,
     routeDeps,
@@ -70,22 +65,16 @@ function createApp(options: CreateAppOptions) {
   app.locals.metrics = metrics;
 
   applySecurityMiddleware(app, { logger, metrics });
+  const tenantRegistryGet = routeDeps.get;
+  if (typeof tenantRegistryGet === "function") {
+    app.use("/api", createTenantRegistryMiddleware(tenantRegistryGet as Parameters<typeof createTenantRegistryMiddleware>[0]));
+  }
   app.use(compression());
   app.use(enforceHttps);
   app.use(sanitizeRequest);
   app.use(sanitizeResponseMiddleware);
   app.use("/api", enforceAdminIpWhitelist);
   app.use("/api", userRateLimit);
-  if (documentStorage.driver === "local") {
-    app.use(documentStorage.localPublicBasePath, express.static(documentStorage.localDirectory, {
-      setHeaders: (res) => {
-        res.setHeader("Content-Disposition", "attachment");
-        res.setHeader("Content-Security-Policy", "default-src 'none'");
-        res.setHeader("X-Content-Type-Options", "nosniff");
-      }
-    }));
-  }
-
   app.use((req: RequestWithContext, res: Response, next) => {
     if (req.url === "/api/v1" || req.url.startsWith("/api/v1/")) {
       req.url = req.url.replace(/^\/api\/v1(?=\/|$)/, "/api");
@@ -141,11 +130,6 @@ function createApp(options: CreateAppOptions) {
     }
 
     if (req.method !== "GET" && req.method !== "HEAD") {
-      next();
-      return;
-    }
-
-    if (req.path === documentStorage.localPublicBasePath || req.path.startsWith(`${documentStorage.localPublicBasePath}/`)) {
       next();
       return;
     }

@@ -35,6 +35,8 @@ function sanitizeSheetName(value: string): string {
 
 function sanitizeFileBase(value: string): string {
   return String(value || "")
+    // Strip filesystem control characters before using user supplied titles in filenames.
+    // eslint-disable-next-line no-control-regex
     .replace(/[<>:"/\\|?*\x00-\x1F]/g, "-")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")

@@ -403,6 +403,7 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
 
   async function listLoanInstallments(filters: ListLoanInstallmentsFilters) {
     const where = createSqlWhereBuilder();
+    where.addEquals("tenant_id", getCurrentTenantId());
     where.addEquals("loan_id", Number(filters.loanId));
     if (filters.status) {
       where.addEquals("status", filters.status);
@@ -439,14 +440,14 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
           cb.full_name AS created_by_name,
           ab.full_name AS approved_by_name
         FROM loans l
-        INNER JOIN clients c ON c.id = l.client_id
-        LEFT JOIN branches b ON b.id = l.branch_id
-        LEFT JOIN users o ON o.id = l.officer_id
-        LEFT JOIN users cb ON cb.id = l.created_by_user_id
-        LEFT JOIN users ab ON ab.id = l.approved_by_user_id
-        WHERE l.id = ?
+        INNER JOIN clients c ON c.id = l.client_id AND c.tenant_id = l.tenant_id
+        LEFT JOIN branches b ON b.id = l.branch_id AND b.tenant_id = l.tenant_id
+        LEFT JOIN users o ON o.id = l.officer_id AND o.tenant_id = l.tenant_id
+        LEFT JOIN users cb ON cb.id = l.created_by_user_id AND cb.tenant_id = l.tenant_id
+        LEFT JOIN users ab ON ab.id = l.approved_by_user_id AND ab.tenant_id = l.tenant_id
+        WHERE l.id = ? AND l.tenant_id = ?
       `,
-      [loanId],
+      [loanId, getCurrentTenantId()],
     );
   }
 
@@ -463,10 +464,10 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
           status,
           paid_at
         FROM loan_installments
-        WHERE loan_id = ?
+        WHERE loan_id = ? AND tenant_id = ?
         ORDER BY installment_number ASC
       `,
-      [loanId],
+      [loanId, getCurrentTenantId()],
     );
   }
 
@@ -492,11 +493,11 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
           r.recorded_by_user_id,
           u.full_name AS recorded_by_name
         FROM repayments r
-        LEFT JOIN users u ON u.id = r.recorded_by_user_id
-        WHERE r.loan_id = ?
+        LEFT JOIN users u ON u.id = r.recorded_by_user_id AND u.tenant_id = r.tenant_id
+        WHERE r.loan_id = ? AND r.tenant_id = ?
         ORDER BY r.id DESC
       `,
-      [loanId],
+      [loanId, getCurrentTenantId()],
     );
   }
 
@@ -518,9 +519,9 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
           COALESCE(SUM(amount_paid), 0) AS total_paid,
           COALESCE(SUM(amount_due - amount_paid), 0) AS total_outstanding
         FROM loan_installments
-        WHERE loan_id = ?
+        WHERE loan_id = ? AND tenant_id = ?
       `,
-      [loanId],
+      [loanId, getCurrentTenantId()],
     );
     return {
       total_installments: Number(row?.total_installments || 0),
@@ -542,9 +543,9 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
           MIN(paid_at) AS first_repayment_at,
           MAX(paid_at) AS last_repayment_at
         FROM repayments
-        WHERE loan_id = ?
+        WHERE loan_id = ? AND tenant_id = ?
       `,
-      [loanId],
+      [loanId, getCurrentTenantId()],
     );
     return {
       repayment_count: Number(row?.repayment_count || 0),
@@ -560,9 +561,9 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
       `
         SELECT id, client_id, branch_id, expected_total, balance, status
         FROM loans
-        WHERE id = ?
+        WHERE id = ? AND tenant_id = ?
       `,
-      [loanId],
+      [loanId, getCurrentTenantId()],
     );
   }
 
@@ -583,9 +584,9 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
           COALESCE(SUM(amount_due), 0) AS total_due,
           COALESCE(SUM(amount_paid), 0) AS total_paid
         FROM loan_installments
-        WHERE loan_id = ?
+        WHERE loan_id = ? AND tenant_id = ?
       `,
-      [loanId],
+      [loanId, getCurrentTenantId()],
     );
   }
 

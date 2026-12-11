@@ -17,9 +17,16 @@ describe("ApproveLoanHandler", () => {
       {
         publish: async () => undefined,
         publishAll: async () => undefined,
+        persistAll: async () => undefined,
+        dispatchAll: async () => undefined,
         subscribe: () => undefined,
         unsubscribe: () => undefined,
       },
+      async (callback) => callback({
+        run: async () => ({ lastID: 0, changes: 0 }),
+        get: async () => null,
+        all: async () => [],
+      }),
     );
 
     await assert.rejects(

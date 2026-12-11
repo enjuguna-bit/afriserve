@@ -7,9 +7,8 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-val defaultReleaseBaseUrl =
-    "http://ec2-54-166-248-24.compute-1.amazonaws.com/"
-val defaultDebugBaseUrl = defaultReleaseBaseUrl
+val defaultReleaseBaseUrl = "https://api.afriserve.com/"
+val defaultDebugBaseUrl = "http://10.0.2.2:3000/"
 
 fun readBuildSecret(name: String): String? {
     val propertyValue = providers.gradleProperty(name).orNull?.trim().orEmpty()
@@ -50,6 +49,13 @@ val releaseApiBaseUrl = normalizeBaseUrl(
     raw = System.getenv("AFRISERVE_RELEASE_API_BASE_URL").orEmpty().ifBlank { defaultReleaseBaseUrl },
     fallback = defaultReleaseBaseUrl,
 )
+check(releaseApiBaseUrl.startsWith("https://")) {
+    "AFRISERVE_RELEASE_API_BASE_URL must use HTTPS."
+}
+val defaultTenantId = System.getenv("AFRISERVE_DEFAULT_TENANT_ID")?.trim()?.ifBlank { "default" } ?: "default"
+check(defaultTenantId.matches(Regex("^[a-zA-Z0-9_-]{2,64}$"))) {
+    "AFRISERVE_DEFAULT_TENANT_ID is invalid."
+}
 
 val releaseStoreFile = readBuildSecret("MYAPP_UPLOAD_STORE_FILE")
 val releaseKeyAlias = readBuildSecret("MYAPP_UPLOAD_KEY_ALIAS")
@@ -97,7 +103,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
         buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
-        buildConfigField("String", "DEFAULT_TENANT_ID", "\"default\"")
+        buildConfigField("String", "DEFAULT_TENANT_ID", "\"$defaultTenantId\"")
     }
 
     buildTypes {

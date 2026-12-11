@@ -8,19 +8,34 @@ plugins {
 
 import java.io.File
 
-val apiBaseUrl = providers.environmentVariable("AFRISERVE_API_BASE_URL")
-  .orElse("http://ec2-54-166-248-24.compute-1.amazonaws.com/")
-  .get()
+fun normalizeApiUrl(raw: String): String {
+  val trimmed = raw.trim()
+  val withScheme = if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) trimmed else "https://$trimmed"
+  return if (withScheme.endsWith("/")) withScheme else "$withScheme/"
+}
 
-val normalizedApiUrl = if (apiBaseUrl.endsWith("/")) apiBaseUrl else "$apiBaseUrl/"
-val apiHost = normalizedApiUrl
+fun apiHost(url: String): String = url
   .removePrefix("https://")
   .removePrefix("http://")
   .substringBefore("/")
   .substringBefore(":")
+
+val releaseApiUrl = normalizeApiUrl(
+  providers.environmentVariable("AFRISERVE_RELEASE_API_BASE_URL")
+    .orElse("https://api.afriserve.com/")
+    .get(),
+)
+check(releaseApiUrl.startsWith("https://")) { "AFRISERVE_RELEASE_API_BASE_URL must use HTTPS." }
+
+val debugApiUrl = normalizeApiUrl(
+  providers.environmentVariable("AFRISERVE_API_BASE_URL")
+    .orElse("http://10.0.2.2:3000/")
+    .get(),
+)
+val defaultTenantId = providers.environmentVariable("AFRISERVE_DEFAULT_TENANT_ID").orElse("default").get().trim()
+check(defaultTenantId.matches(Regex("^[a-zA-Z0-9_-]{2,64}$"))) { "AFRISERVE_DEFAULT_TENANT_ID is invalid." }
 val apiPins = providers.environmentVariable("AFRISERVE_API_PINS").orElse("").get()
 val otpMode = providers.environmentVariable("AFRISERVE_OTP_MODE").orElse("sms").get().lowercase()
-val demoClientId = providers.environmentVariable("AFRISERVE_DEMO_CLIENT_ID").orElse("9").get()
 
 val signingStoreFilePath = providers.gradleProperty("MYAPP_UPLOAD_STORE_FILE")
   .orElse(providers.environmentVariable("MYAPP_UPLOAD_STORE_FILE"))
@@ -64,11 +79,11 @@ android {
       useSupportLibrary = true
     }
 
-    buildConfigField("String", "API_BASE_URL", "\"$normalizedApiUrl\"")
-    buildConfigField("String", "API_HOST", "\"$apiHost\"")
+    buildConfigField("String", "API_BASE_URL", "\"$releaseApiUrl\"")
+    buildConfigField("String", "API_HOST", "\"${apiHost(releaseApiUrl)}\"")
     buildConfigField("String", "API_PINS", "\"$apiPins\"")
     buildConfigField("String", "OTP_MODE", "\"$otpMode\"")
-    buildConfigField("long", "DEMO_CLIENT_ID", "${demoClientId}L")
+    buildConfigField("String", "DEFAULT_TENANT_ID", "\"$defaultTenantId\"")
   }
 
   signingConfigs {
@@ -94,6 +109,8 @@ android {
     debug {
       applicationIdSuffix = ".debug"
       versionNameSuffix = "-debug"
+      buildConfigField("String", "API_BASE_URL", "\"$debugApiUrl\"")
+      buildConfigField("String", "API_HOST", "\"${apiHost(debugApiUrl)}\"")
     }
   }
 

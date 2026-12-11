@@ -100,56 +100,56 @@ test("checkHardDuplicates returns empty array when no matches", async () => {
 
 test("nextOnboardingStep returns start_kyc when pending", () => {
   const step = onboarding.nextOnboardingStep({
-    kycStatus: KycStatus.pending(), hasGuarantor: false, hasCollateral: false, feesPaid: false,
+    kycStatus: KycStatus.pending(), hasProfilePhoto: false, hasPinnedLocation: true, feesPaid: false,
   });
   assert.equal(step, "start_kyc");
 });
 
 test("nextOnboardingStep returns complete_kyc_review when in_review", () => {
   const step = onboarding.nextOnboardingStep({
-    kycStatus: KycStatus.inReview(), hasGuarantor: false, hasCollateral: false, feesPaid: false,
+    kycStatus: KycStatus.inReview(), hasProfilePhoto: true, hasPinnedLocation: true, feesPaid: false,
   });
   assert.equal(step, "complete_kyc_review");
 });
 
 test("nextOnboardingStep returns resubmit_kyc when rejected", () => {
   const step = onboarding.nextOnboardingStep({
-    kycStatus: KycStatus.rejected(), hasGuarantor: false, hasCollateral: false, feesPaid: false,
+    kycStatus: KycStatus.rejected(), hasProfilePhoto: true, hasPinnedLocation: true, feesPaid: false,
   });
   assert.equal(step, "resubmit_kyc");
 });
 
 test("nextOnboardingStep returns resolve_kyc_hold when suspended", () => {
   const step = onboarding.nextOnboardingStep({
-    kycStatus: KycStatus.suspended(), hasGuarantor: false, hasCollateral: false, feesPaid: false,
+    kycStatus: KycStatus.suspended(), hasProfilePhoto: true, hasPinnedLocation: true, feesPaid: false,
   });
   assert.equal(step, "resolve_kyc_hold");
 });
 
-test("nextOnboardingStep returns add_guarantor after KYC verified", () => {
+test("nextOnboardingStep returns capture_profile_photo after KYC verified", () => {
   const step = onboarding.nextOnboardingStep({
-    kycStatus: KycStatus.verified(), hasGuarantor: false, hasCollateral: true, feesPaid: true,
+    kycStatus: KycStatus.verified(), hasProfilePhoto: false, hasPinnedLocation: true, feesPaid: true,
   });
-  assert.equal(step, "add_guarantor");
+  assert.equal(step, "capture_profile_photo");
 });
 
-test("nextOnboardingStep returns add_collateral when guarantor present but no collateral", () => {
+test("nextOnboardingStep returns capture_location before other steps", () => {
   const step = onboarding.nextOnboardingStep({
-    kycStatus: KycStatus.verified(), hasGuarantor: true, hasCollateral: false, feesPaid: true,
+    kycStatus: KycStatus.verified(), hasProfilePhoto: true, hasPinnedLocation: false, feesPaid: true,
   });
-  assert.equal(step, "add_collateral");
+  assert.equal(step, "capture_location");
 });
 
 test("nextOnboardingStep returns record_fee_payment when fees not paid", () => {
   const step = onboarding.nextOnboardingStep({
-    kycStatus: KycStatus.verified(), hasGuarantor: true, hasCollateral: true, feesPaid: false,
+    kycStatus: KycStatus.verified(), hasProfilePhoto: true, hasPinnedLocation: true, feesPaid: false,
   });
   assert.equal(step, "record_fee_payment");
 });
 
 test("nextOnboardingStep returns null when fully onboarded", () => {
   const step = onboarding.nextOnboardingStep({
-    kycStatus: KycStatus.verified(), hasGuarantor: true, hasCollateral: true, feesPaid: true,
+    kycStatus: KycStatus.verified(), hasProfilePhoto: true, hasPinnedLocation: true, feesPaid: true,
   });
   assert.equal(step, null);
 });

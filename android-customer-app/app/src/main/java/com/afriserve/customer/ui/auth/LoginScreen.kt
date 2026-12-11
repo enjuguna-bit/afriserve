@@ -104,11 +104,6 @@ fun LoginScreen(
           }
           Text("AfriServe", style = MaterialTheme.typography.displayLarge, color = Green900)
           Text("Your Financial Partner", style = MaterialTheme.typography.bodyLarge, color = TextSecondary)
-          Text(
-            text = "If your account is not linked yet, this build will safely fall back to customer #${BuildConfig.DEMO_CLIENT_ID}.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = TextSecondary,
-          )
         }
 
         Column(
@@ -125,6 +120,16 @@ fun LoginScreen(
               onDismiss = viewModel::dismissError,
             )
           }
+
+          OutlinedTextField(
+            value = uiState.tenantId,
+            onValueChange = viewModel::updateTenantId,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Tenant ID") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next),
+            colors = loginFieldColors(),
+          )
 
           OutlinedTextField(
             value = uiState.email,

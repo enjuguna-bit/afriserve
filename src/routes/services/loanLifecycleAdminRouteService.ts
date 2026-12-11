@@ -64,7 +64,11 @@ function registerLoanLifecycleAdminRoutes(options: LoanLifecycleAdminRouteOption
       }
       const payload = loanLifecycleActionSchema.parse(req.body || {});
       const scope = await hierarchyService.resolveHierarchyScope(req.user);
-      const loan = await get("SELECT id, branch_id, status, archived_at FROM loans WHERE id = ?", [loanId]);
+      const tenantId = getCurrentTenantId();
+      const loan = await get(
+        "SELECT id, branch_id, status, archived_at FROM loans WHERE id = ? AND tenant_id = ?",
+        [loanId, tenantId],
+      );
       if (!loan) {
         res.status(404).json({ message: "Loan not found" });
         return;
@@ -82,7 +86,14 @@ function registerLoanLifecycleAdminRoutes(options: LoanLifecycleAdminRouteOption
         return;
       }
 
-      await run("UPDATE loans SET archived_at = datetime('now') WHERE id = ?", [loanId]);
+      const updateResult = await run(
+        "UPDATE loans SET archived_at = datetime('now') WHERE id = ? AND tenant_id = ? AND archived_at IS NULL AND status IN ('closed', 'written_off', 'rejected')",
+        [loanId, tenantId],
+      );
+      if (Number(updateResult.changes || 0) !== 1) {
+        res.status(409).json({ message: "Loan state changed before it could be archived. Refresh and retry." });
+        return;
+      }
       await writeAuditLog({
         userId: req.user.sub,
         action: "loan.archived",
@@ -93,7 +104,7 @@ function registerLoanLifecycleAdminRoutes(options: LoanLifecycleAdminRouteOption
       });
       await invalidateReportCaches();
 
-      const updatedLoan = await get("SELECT * FROM loans WHERE id = ? AND tenant_id = ?", [loanId, getCurrentTenantId()]);
+      const updatedLoan = await get("SELECT * FROM loans WHERE id = ? AND tenant_id = ?", [loanId, tenantId]);
       res.status(200).json({ message: "Loan archived", loan: updatedLoan });
     } catch (error) {
       next(error);

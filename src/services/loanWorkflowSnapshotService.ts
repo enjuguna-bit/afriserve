@@ -1,13 +1,17 @@
 import { getCurrentTenantId } from "../utils/tenantStore.js";
 import {
-  MIN_REQUIRED_COLLATERALS,
-  MIN_REQUIRED_GUARANTORS,
+  DEFAULT_MINIMUM_COLLATERALS,
+  DEFAULT_MINIMUM_GUARANTORS,
+  deriveOnboardingNextStep,
+  deriveOnboardingStatus,
 } from "./client/clientValidation.js";
 type DbGet = (sql: string, params?: unknown[]) => Promise<Record<string, any> | null | undefined>;
 
 type ClientOnboardingSnapshot = {
   client_id: number;
   onboarding_status: string;
+  profile_photo_added: boolean;
+  location_captured: boolean;
   fee_payment_status: string;
   fees_paid_at: string | null;
   kyc_status: string;
@@ -40,6 +44,8 @@ type LoanWorkflowSnapshot = {
   balance: number;
   guarantor_count: number;
   collateral_count: number;
+  required_guarantors: number;
+  required_collaterals: number;
   installment_summary: {
     total_installments: number;
     pending_installments: number;
@@ -68,46 +74,21 @@ function formatLifecycleLabel(value: string): string {
     .replace(/\bNpl\b/g, "NPL");
 }
 
-function deriveClientOnboardingStatus(payload: {
-  kycStatus: string;
-  guarantorCount: number;
-  collateralCount: number;
-  feesPaid: boolean;
-}): string {
-  const normalizedKycStatus = String(payload.kycStatus || "pending").trim().toLowerCase();
-
-  if (
-    normalizedKycStatus === "verified"
-    && payload.guarantorCount >= MIN_REQUIRED_GUARANTORS
-    && payload.collateralCount >= MIN_REQUIRED_COLLATERALS
-    && payload.feesPaid
-  ) {
-    return "complete";
-  }
-  if (normalizedKycStatus === "verified") {
-    return "kyc_verified";
-  }
-  if (["in_review", "rejected", "suspended"].includes(normalizedKycStatus)) {
-    return "kyc_pending";
-  }
-  return "registered";
-}
-
 function buildClientOnboardingBlockers(payload: {
   kycStatus: string;
-  guarantorCount: number;
-  collateralCount: number;
+  hasProfilePhoto: boolean;
+  hasPinnedLocation: boolean;
   feesPaid: boolean;
 }): string[] {
   const blockers: string[] = [];
+  if (!payload.hasPinnedLocation) {
+    blockers.push("Capture client location");
+  }
   if (String(payload.kycStatus || "pending").trim().toLowerCase() !== "verified") {
     blockers.push("Verify client KYC");
   }
-  if (payload.guarantorCount < MIN_REQUIRED_GUARANTORS) {
-    blockers.push("Add at least one client guarantor");
-  }
-  if (payload.collateralCount < MIN_REQUIRED_COLLATERALS) {
-    blockers.push("Add at least 2 client collateral assets");
+  if (!payload.hasProfilePhoto) {
+    blockers.push("Capture client profile photo");
   }
   if (!payload.feesPaid) {
     blockers.push("Record client onboarding fee payment");
@@ -124,21 +105,33 @@ function appendUniqueBlocker(blockers: string[], blocker: string): void {
   blockers.push(normalizedBlocker);
 }
 
+function normalizeMinimum(value: unknown, fallback: number): number {
+  if (value == null || String(value).trim() === "") {
+    return fallback;
+  }
+  const normalized = Number(value);
+  return Number.isInteger(normalized) && normalized >= 0 && normalized <= 20
+    ? normalized
+    : fallback;
+}
+
 function buildLoanApprovalBlockers(payload: {
   clientOnboarding: ClientOnboardingSnapshot;
   guarantorCount: number;
   collateralCount: number;
+  requiredGuarantors: number;
+  requiredCollaterals: number;
 }): string[] {
   const blockers: string[] = [];
   for (const blocker of payload.clientOnboarding.blockers) {
     appendUniqueBlocker(blockers, blocker);
   }
 
-  if (payload.clientOnboarding.guarantor_count > 0 && payload.guarantorCount <= 0) {
-    appendUniqueBlocker(blockers, "Link at least one guarantor to the loan");
+  if (payload.guarantorCount < payload.requiredGuarantors) {
+    appendUniqueBlocker(blockers, `Link at least ${payload.requiredGuarantors} guarantor${payload.requiredGuarantors === 1 ? "" : "s"} to the loan`);
   }
-  if (payload.clientOnboarding.collateral_count > 0 && payload.collateralCount <= 0) {
-    appendUniqueBlocker(blockers, "Link at least one collateral asset to the loan");
+  if (payload.collateralCount < payload.requiredCollaterals) {
+    appendUniqueBlocker(blockers, `Link at least ${payload.requiredCollaterals} collateral asset${payload.requiredCollaterals === 1 ? "" : "s"} to the loan`);
   }
 
   return blockers;
@@ -359,7 +352,10 @@ async function getClientOnboardingSnapshot({
         onboarding_status,
         fee_payment_status,
         fees_paid_at,
-        kyc_status
+        kyc_status,
+        photo_url,
+        latitude,
+        longitude
       FROM clients
       WHERE id = ? AND tenant_id = ?
       LIMIT 1
@@ -398,42 +394,37 @@ async function getClientOnboardingSnapshot({
 
   const guarantorCount = Number(guarantorCountRow?.total || 0);
   const collateralCount = Number(collateralCountRow?.total || 0);
+  const hasProfilePhoto = Boolean(String(client.photo_url || "").trim());
+  const hasPinnedLocation = client.latitude != null
+    && client.longitude != null
+    && Number.isFinite(Number(client.latitude))
+    && Number.isFinite(Number(client.longitude));
   const feePaymentStatus = String(client.fee_payment_status || "unpaid").trim().toLowerCase();
   const feesPaid = feePaymentStatus === "paid";
   const blockers = buildClientOnboardingBlockers({
     kycStatus: String(client.kyc_status || "pending"),
-    guarantorCount,
-    collateralCount,
+    hasProfilePhoto,
+    hasPinnedLocation,
     feesPaid,
   });
-  const derivedStatus = deriveClientOnboardingStatus({
+  const derivedStatus = deriveOnboardingStatus({
+    hasProfilePhoto,
+    hasPinnedLocation,
     kycStatus: String(client.kyc_status || "pending"),
-    guarantorCount,
-    collateralCount,
     feesPaid,
   });
-
-  let nextStep: string | null = null;
-  const normalizedKycStatus = String(client.kyc_status || "pending").trim().toLowerCase();
-  if (normalizedKycStatus !== "verified") {
-    nextStep = normalizedKycStatus === "in_review"
-      ? "complete_kyc_review"
-      : normalizedKycStatus === "rejected"
-        ? "resubmit_kyc"
-        : normalizedKycStatus === "suspended"
-          ? "resolve_kyc_hold"
-          : "start_kyc";
-  } else if (guarantorCount < MIN_REQUIRED_GUARANTORS) {
-    nextStep = "add_guarantor";
-  } else if (collateralCount < MIN_REQUIRED_COLLATERALS) {
-    nextStep = "add_collateral";
-  } else if (!feesPaid) {
-    nextStep = "record_fee_payment";
-  }
+  const nextStep = deriveOnboardingNextStep({
+    hasProfilePhoto,
+    hasPinnedLocation,
+    kycStatus: String(client.kyc_status || "pending"),
+    feesPaid,
+  });
 
   return {
     client_id: Number(client.id),
     onboarding_status: derivedStatus || String(client.onboarding_status || "registered").trim().toLowerCase(),
+    profile_photo_added: hasProfilePhoto,
+    location_captured: Boolean(hasPinnedLocation),
     fee_payment_status: feePaymentStatus,
     fees_paid_at: client.fees_paid_at || null,
     kyc_status: String(client.kyc_status || "pending").trim().toLowerCase(),
@@ -465,7 +456,9 @@ async function getLoanWorkflowSnapshot({
         l.balance,
         l.created_at,
         l.archived_at,
-        l.principal
+        l.principal,
+        l.required_guarantors_snapshot,
+        l.required_collaterals_snapshot
       FROM loans l
       WHERE l.id = ? AND l.tenant_id = ?
       LIMIT 1
@@ -626,6 +619,14 @@ async function getLoanWorkflowSnapshot({
     clientOnboarding,
     guarantorCount,
     collateralCount,
+    requiredGuarantors: normalizeMinimum(
+      loan.required_guarantors_snapshot,
+      DEFAULT_MINIMUM_GUARANTORS,
+    ),
+    requiredCollaterals: normalizeMinimum(
+      loan.required_collaterals_snapshot,
+      DEFAULT_MINIMUM_COLLATERALS,
+    ),
   });
 
   const normalizedLoanStatus = String(loan.status || "").trim().toLowerCase();
@@ -652,6 +653,8 @@ async function getLoanWorkflowSnapshot({
     balance: Number(loan.balance || 0),
     guarantor_count: guarantorCount,
     collateral_count: collateralCount,
+    required_guarantors: normalizeMinimum(loan.required_guarantors_snapshot, DEFAULT_MINIMUM_GUARANTORS),
+    required_collaterals: normalizeMinimum(loan.required_collaterals_snapshot, DEFAULT_MINIMUM_COLLATERALS),
     installment_summary: {
       total_installments: totalInstallments,
       pending_installments: pendingInstallments,

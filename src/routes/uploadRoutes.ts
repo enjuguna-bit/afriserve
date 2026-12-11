@@ -2,6 +2,11 @@ import multer from "multer";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
 import type { NextFunction, Request, Response } from "express";
 import type { RouteRegistrar, UploadRouteDeps } from "../types/routeDeps.js";
+import {
+  createSignedClientDocumentUrl,
+  createStoredClientDocumentUrl,
+  verifySignedClientDocumentUrl,
+} from "../utils/privateDocumentUrls.js";
 
 type UploadRequest = Request & {
   user: Record<string, any>;
@@ -12,25 +17,13 @@ type UploadRequest = Request & {
   };
 };
 
-function buildAbsoluteUrl(req: Request, maybeRelativeUrl: string): string {
-  if (/^https?:\/\//i.test(maybeRelativeUrl)) {
-    return maybeRelativeUrl;
+function buildAbsoluteApiUrl(req: Request, relativeUrl: string): string {
+  const normalizedPath = relativeUrl.startsWith("/") ? relativeUrl : `/${relativeUrl}`;
+  const configuredApiBase = String(process.env.API_BASE_URL || "").trim().replace(/\/+$/, "");
+  if (configuredApiBase) {
+    return `${configuredApiBase}${normalizedPath}`;
   }
-
-  const configuredBase = String(process.env.UPLOAD_PUBLIC_BASE_URL || process.env.API_BASE_URL || "").trim();
-  if (configuredBase) {
-    const normalizedPath = maybeRelativeUrl.startsWith("/") ? maybeRelativeUrl : `/${maybeRelativeUrl}`;
-    return `${configuredBase.replace(/\/+$/, "")}${normalizedPath}`;
-  }
-
-  const protocol = String(req.protocol || "http");
-  const host = String(req.get?.("host") || "").trim();
-  if (!host) {
-    return maybeRelativeUrl;
-  }
-
-  const normalizedPath = maybeRelativeUrl.startsWith("/") ? maybeRelativeUrl : `/${maybeRelativeUrl}`;
-  return `${protocol}://${host}${normalizedPath}`;
+  return `${req.protocol}://${req.get("host")}${normalizedPath}`;
 }
 
 function parseClientId(value: unknown): number | null {
@@ -90,6 +83,37 @@ function registerUploadRoutes(app: RouteRegistrar, deps: UploadRouteDeps) {
       fileSize: documentStorage.maxFileSizeBytes,
     },
   }).single("file");
+
+  app.get("/api/uploads/client-document", async (req: Request, res: Response, next: NextFunction) => {
+    const queryValue = (value: unknown) => typeof value === "string" ? value : "";
+    const objectKey = queryValue(req.query.key);
+    const tenantId = queryValue(req.query.tenant);
+    const expiresAt = queryValue(req.query.expires);
+    const signature = queryValue(req.query.signature);
+
+    if (!verifySignedClientDocumentUrl({ objectKey, tenantId, expiresAt, signature })) {
+      res.status(404).json({ message: "Document not found" });
+      return;
+    }
+
+    try {
+      const document = await documentStorage.readClientDocument(objectKey, tenantId);
+      const filename = objectKey.split("/").at(-1) || "client-document";
+      res.setHeader("Content-Type", document.mimeType);
+      res.setHeader("Content-Disposition", `inline; filename="${filename}"`);
+      res.setHeader("Cache-Control", "private, no-store");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Security-Policy", "default-src 'none'");
+      res.send(document.buffer);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+        res.status(404).json({ message: "Document not found" });
+        return;
+      }
+      next(error);
+    }
+  });
 
   async function invalidateReportCaches() {
     if (!reportCache || !reportCache.enabled) {
@@ -166,13 +190,19 @@ function registerUploadRoutes(app: RouteRegistrar, deps: UploadRouteDeps) {
           }
 
           const uploadedDocument = await documentStorage.storeClientDocument({
+            tenantId: getCurrentTenantId(),
             clientId,
             documentType,
             fileBuffer: typedReq.file.buffer,
             mimeType: typedReq.file.mimetype,
             originalName: typedReq.file.originalname,
           });
-          const resolvedDocumentUrl = buildAbsoluteUrl(typedReq, uploadedDocument.url);
+          const tenantId = getCurrentTenantId();
+          const storedDocumentUrl = createStoredClientDocumentUrl(uploadedDocument.objectKey);
+          const signedDocumentUrl = buildAbsoluteApiUrl(
+            typedReq,
+            createSignedClientDocumentUrl(uploadedDocument.objectKey, tenantId),
+          );
           const targetColumn = documentType === "photo"
             ? "photo_url"
             : documentType === "id_document"
@@ -187,12 +217,12 @@ function registerUploadRoutes(app: RouteRegistrar, deps: UploadRouteDeps) {
                 SET ${targetColumn} = ?, updated_at = ?
                 WHERE id = ? AND tenant_id = ?
               `,
-              [resolvedDocumentUrl, updatedAt, clientId, getCurrentTenantId()],
+              [storedDocumentUrl, updatedAt, clientId, tenantId],
             );
           }
 
           const updatedClient = targetColumn
-            ? await get("SELECT * FROM clients WHERE id = ? AND tenant_id = ?", [clientId, getCurrentTenantId()])
+            ? await get("SELECT * FROM clients WHERE id = ? AND tenant_id = ?", [clientId, tenantId])
             : null;
           await writeAuditLog({
             userId: typedReq.user.sub,
@@ -214,7 +244,7 @@ function registerUploadRoutes(app: RouteRegistrar, deps: UploadRouteDeps) {
             message: "Client document uploaded",
             clientId,
             documentType,
-            url: resolvedDocumentUrl,
+            url: signedDocumentUrl,
             client: updatedClient,
           });
         } catch (error: unknown) {

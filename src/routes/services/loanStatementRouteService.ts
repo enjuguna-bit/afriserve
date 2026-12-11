@@ -217,14 +217,16 @@ function registerLoanStatementRoutes(options: LoanStatementRouteOptions) {
             b.code AS branch_code,
             o.full_name AS officer_name
           FROM repayments r
-          INNER JOIN loans l ON l.id = r.loan_id
-          INNER JOIN clients c ON c.id = l.client_id
-          LEFT JOIN branches b ON b.id = l.branch_id
-          LEFT JOIN users ru ON ru.id = r.recorded_by_user_id
-          LEFT JOIN users o ON o.id = l.officer_id
+          INNER JOIN loans l ON l.id = r.loan_id AND l.tenant_id = r.tenant_id
+          INNER JOIN clients c ON c.id = l.client_id AND c.tenant_id = l.tenant_id
+          LEFT JOIN branches b ON b.id = l.branch_id AND b.tenant_id = l.tenant_id
+          LEFT JOIN users ru ON ru.id = r.recorded_by_user_id AND ru.tenant_id = r.tenant_id
+          LEFT JOIN users o ON o.id = l.officer_id AND o.tenant_id = l.tenant_id
           WHERE r.id = ?
+            AND r.tenant_id = ?
+            AND l.tenant_id = r.tenant_id
         `,
-        [repaymentId],
+        [repaymentId, getCurrentTenantId()],
       );
       if (!repayment) {
         res.status(404).json({ message: "Repayment not found" });
@@ -240,13 +242,13 @@ function registerLoanStatementRoutes(options: LoanStatementRouteOptions) {
           SELECT
             COALESCE(SUM(COALESCE(applied_amount, amount)), 0) AS repaid_through_receipt
           FROM repayments
-          WHERE loan_id = ?
+          WHERE loan_id = ? AND tenant_id = ?
             AND (
               datetime(paid_at) < datetime(?)
               OR (datetime(paid_at) = datetime(?) AND id <= ?)
             )
         `,
-        [repayment.loan_id, repayment.paid_at, repayment.paid_at, repaymentId],
+        [repayment.loan_id, getCurrentTenantId(), repayment.paid_at, repayment.paid_at, repaymentId],
       );
 
       const expectedTotal = Number(repayment.expected_total || 0);
@@ -334,10 +336,10 @@ function registerLoanStatementRoutes(options: LoanStatementRouteOptions) {
             payer_phone,
             recorded_by_user_id
           FROM repayments
-          WHERE loan_id = ?
+          WHERE loan_id = ? AND tenant_id = ?
           ORDER BY id DESC
         `,
-        [loanId],
+        [loanId, getCurrentTenantId()],
       );
 
       res.status(200).json(repayments.map((repayment) => mapRepaymentPhone(repayment)));
@@ -359,9 +361,9 @@ function registerLoanStatementRoutes(options: LoanStatementRouteOptions) {
         `
           SELECT id, client_id, branch_id, status, created_at, approved_at, rejected_at, rejection_reason, disbursed_at, disbursement_note, archived_at
           FROM loans
-          WHERE id = ?
+          WHERE id = ? AND tenant_id = ?
         `,
-        [loanId],
+        [loanId, getCurrentTenantId()],
       );
       if (!loan) {
         res.status(404).json({ message: "Loan not found" });
@@ -387,10 +389,10 @@ function registerLoanStatementRoutes(options: LoanStatementRouteOptions) {
               rejected_at,
               executed_at
             FROM approval_requests
-            WHERE loan_id = ?
+            WHERE loan_id = ? AND tenant_id = ?
             ORDER BY id ASC
           `,
-          [loanId],
+          [loanId, getCurrentTenantId()],
         ),
         all(
           `
@@ -403,9 +405,14 @@ function registerLoanStatementRoutes(options: LoanStatementRouteOptions) {
               is_final
             FROM loan_disbursement_tranches
             WHERE loan_id = ?
+              AND EXISTS (
+                SELECT 1 FROM loans l
+                WHERE l.id = loan_disbursement_tranches.loan_id
+                  AND l.tenant_id = ?
+              )
             ORDER BY tranche_number ASC, id ASC
           `,
-          [loanId],
+          [loanId, getCurrentTenantId()],
         ),
         all(
           `
@@ -419,9 +426,14 @@ function registerLoanStatementRoutes(options: LoanStatementRouteOptions) {
               balance
             FROM loan_contract_versions
             WHERE loan_id = ?
+              AND EXISTS (
+                SELECT 1 FROM loans l
+                WHERE l.id = loan_contract_versions.loan_id
+                  AND l.tenant_id = ?
+              )
             ORDER BY version_number ASC, id ASC
           `,
-          [loanId],
+          [loanId, getCurrentTenantId()],
         ),
         all(
           `
@@ -432,10 +444,10 @@ function registerLoanStatementRoutes(options: LoanStatementRouteOptions) {
               note,
               payment_channel
             FROM repayments
-            WHERE loan_id = ?
+            WHERE loan_id = ? AND tenant_id = ?
             ORDER BY id ASC
           `,
-          [loanId],
+          [loanId, getCurrentTenantId()],
         ),
       ]);
 
@@ -741,11 +753,11 @@ function registerLoanStatementRoutes(options: LoanStatementRouteOptions) {
             j.posted_by_user_id,
             u.full_name AS posted_by_name
           FROM gl_journals j
-          LEFT JOIN users u ON u.id = j.posted_by_user_id
-          WHERE j.loan_id = ?
+          LEFT JOIN users u ON u.id = j.posted_by_user_id AND u.tenant_id = j.tenant_id
+          WHERE j.loan_id = ? AND j.tenant_id = ?
           ORDER BY j.id ASC
         `,
-        [loanId],
+        [loanId, getCurrentTenantId()],
       );
 
       const entries = await all(
@@ -761,11 +773,11 @@ function registerLoanStatementRoutes(options: LoanStatementRouteOptions) {
             e.memo
           FROM gl_entries e
           INNER JOIN gl_accounts a ON a.id = e.account_id
-          INNER JOIN gl_journals j ON j.id = e.journal_id
-          WHERE j.loan_id = ?
+          INNER JOIN gl_journals j ON j.id = e.journal_id AND j.tenant_id = e.tenant_id
+          WHERE j.loan_id = ? AND j.tenant_id = ? AND e.tenant_id = j.tenant_id
           ORDER BY e.id ASC
         `,
-        [loanId],
+        [loanId, getCurrentTenantId()],
       );
 
       const entriesByJournalId = new Map();

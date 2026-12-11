@@ -21,13 +21,14 @@
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
+import { getDefaultTenantId } from "./env.js";
 
 interface TenantContext {
   tenantId: string;
 }
 
 /** Default tenant used in single-tenant and local/CI environments. */
-const DEFAULT_TENANT = "default";
+const DEFAULT_TENANT = getDefaultTenantId();
 
 const tenantStore = new AsyncLocalStorage<TenantContext>();
 

@@ -1,7 +1,9 @@
 import { getCurrentTenantId } from "../../utils/tenantStore.js";
 
-export const MIN_REQUIRED_GUARANTORS = 1;
-export const MIN_REQUIRED_COLLATERALS = 2;
+// These defaults preserve the legacy product policy for existing/new products.
+// Customer onboarding itself does not require loan security records.
+export const DEFAULT_MINIMUM_GUARANTORS = 1;
+export const DEFAULT_MINIMUM_COLLATERALS = 2;
 
 export function normalizeName(value: unknown) {
   return String(value || "")
@@ -135,10 +137,6 @@ export function deriveOnboardingStatus(payload: {
   hasProfilePhoto: boolean;
   hasPinnedLocation: boolean;
   kycStatus: string;
-  hasGuarantor: boolean;
-  guarantorDocumentsComplete: boolean;
-  hasCollateral: boolean;
-  collateralDocumentsComplete: boolean;
   feesPaid: boolean;
 }) {
   const normalizedKycStatus = String(payload.kycStatus || "pending").trim().toLowerCase();
@@ -147,10 +145,6 @@ export function deriveOnboardingStatus(payload: {
     normalizedKycStatus === "verified"
     && payload.hasProfilePhoto
     && payload.hasPinnedLocation
-    && payload.hasGuarantor
-    && payload.guarantorDocumentsComplete
-    && payload.hasCollateral
-    && payload.collateralDocumentsComplete
     && payload.feesPaid
   ) {
     return "complete";
@@ -168,10 +162,6 @@ export function deriveOnboardingNextStep(payload: {
   hasProfilePhoto: boolean;
   hasPinnedLocation: boolean;
   kycStatus: string;
-  hasGuarantor: boolean;
-  guarantorDocumentsComplete: boolean;
-  hasCollateral: boolean;
-  collateralDocumentsComplete: boolean;
   feesPaid: boolean;
 }) {
   const normalizedKycStatus = String(payload.kycStatus || "pending").trim().toLowerCase();
@@ -196,18 +186,6 @@ export function deriveOnboardingNextStep(payload: {
   }
   if (!payload.hasProfilePhoto) {
     return "capture_profile_photo";
-  }
-  if (!payload.hasGuarantor) {
-    return "add_guarantor";
-  }
-  if (!payload.guarantorDocumentsComplete) {
-    return "complete_guarantor_documents";
-  }
-  if (!payload.hasCollateral) {
-    return "add_collateral";
-  }
-  if (!payload.collateralDocumentsComplete) {
-    return "complete_collateral_documents";
   }
   if (!payload.feesPaid) {
     return "record_fee_payment";

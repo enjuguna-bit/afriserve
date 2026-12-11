@@ -267,6 +267,7 @@ function createAppServiceRegistry(options: CreateAppServiceRegistryOptions): App
     writeAuditLog,
     invalidateReportCaches,
     generalLedgerService,
+    logger,
   });
   const loanLifecycleService = createLoanLifecycleService({
     get,
@@ -279,6 +280,7 @@ function createAppServiceRegistry(options: CreateAppServiceRegistryOptions): App
     writeAuditLog,
     invalidateReportCaches,
     requireVerifiedClientKycForLoanApproval,
+    allowConcurrentLoans,
     generalLedgerService,
     publishDomainEvent,
   });
@@ -379,10 +381,10 @@ function createAppServiceRegistry(options: CreateAppServiceRegistryOptions): App
 
   // Command handlers
   const createLoanApplication = new CreateLoanApplicationHandler(loanService);
-  const approveLoan            = new ApproveLoanHandler(loanRepository, eventBus);
-  const rejectLoan             = new RejectLoanHandler(loanRepository, eventBus);
-  const disburseLoan           = new DisburseLoanHandler(loanRepository, eventBus);
-  const recordRepayment        = new RecordRepaymentHandler(loanRepository, eventBus);
+  const approveLoan            = new ApproveLoanHandler(loanRepository, eventBus, executeTransaction);
+  const rejectLoan             = new RejectLoanHandler(loanRepository, eventBus, executeTransaction);
+  const disburseLoan           = new DisburseLoanHandler(loanRepository, eventBus, executeTransaction);
+  const recordRepayment        = new RecordRepaymentHandler(loanRepository, eventBus, executeTransaction);
 
   // Query handlers
   const getLoanDetails = new GetLoanDetailsHandler(get, all);

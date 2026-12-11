@@ -1,6 +1,33 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { startServer, api, loginAsAdmin } from "./integration-helpers.js";
+
+test("hierarchy tree keeps platform headquarters and branch counts tenant-scoped", async () => {
+  const { baseUrl, stop } = await startServer();
+
+  try {
+    const adminToken = await loginAsAdmin(baseUrl);
+    const platformTree = await api(baseUrl, "/api/hierarchy/tree", { token: adminToken });
+    assert.equal(platformTree.status, 200);
+
+    const tenantTree = await api(baseUrl, "/api/hierarchy/tree", {
+      token: adminToken,
+      headers: { "X-Tenant-ID": "tenant_b" },
+    });
+    assert.equal(tenantTree.status, 200);
+    assert.equal(tenantTree.data.headquarters, null);
+    assert.ok(
+      tenantTree.data.regions.every((region) => Number(region.branch_count || 0) === 0),
+      "Expected the tenant tree to count only branches owned by that tenant",
+    );
+    assert.ok(
+      tenantTree.data.regions.every((region) => Array.isArray(region.branches) && region.branches.length === 0),
+    );
+  } finally {
+    await stop();
+  }
+});
+
 test("branch and hierarchy management flows are covered end-to-end", async () => {
   const { baseUrl, stop } = await startServer();
 

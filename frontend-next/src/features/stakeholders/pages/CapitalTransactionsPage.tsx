@@ -326,8 +326,7 @@ export function CapitalTransactionsPage() {
           <p className={styles.eyebrow}>Stakeholders - Capital</p>
           <h1 className={styles.pageTitle}>Capital transactions</h1>
           <p className={styles.pageSubtitle}>
-            Investor, partner, and owner deposits and withdrawal requests.
-            All transactions require finance approval before posting to the general ledger.
+            Investor deposits and withdrawals require finance approval before posting.
           </p>
         </div>
       </div>

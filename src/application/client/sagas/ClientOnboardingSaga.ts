@@ -36,10 +36,7 @@
  */
 import type { IEventBus } from "../../../infrastructure/events/IEventBus.js";
 import type { DbGet, DbRun } from "../../../types/serviceContracts.js";
-import {
-  MIN_REQUIRED_COLLATERALS,
-  MIN_REQUIRED_GUARANTORS,
-} from "../../../services/client/clientValidation.js";
+import { deriveOnboardingStatus } from "../../../services/client/clientValidation.js";
 
 type ClientOnboardingEvent = {
   aggregateId?: number | string | null;
@@ -50,7 +47,7 @@ type ClientOnboardingEvent = {
 };
 
 // The onboarding step sequence â€” mirrors deriveOnboardingStatus in clientRouteService
-type OnboardingStep = "registered" | "kyc_pending" | "kyc_verified" | "fees_paid" | "complete";
+type OnboardingStep = "registered" | "kyc_pending" | "kyc_verified" | "complete";
 
 export class ClientOnboardingSaga {
   constructor(
@@ -71,10 +68,6 @@ export class ClientOnboardingSaga {
       "client.kyc_updated",
       "client.fees_paid",
       "client.profile_updated",
-      "client.guarantor_added",
-      "client.guarantor_updated",
-      "client.collateral_added",
-      "client.collateral_updated",
     ];
 
     for (const eventType of events) {
@@ -107,47 +100,26 @@ export class ClientOnboardingSaga {
     kycStatus: string;
     feePaymentStatus: string;
     feesPaidAt: string | null;
-    guarantorCount: number;
-    collateralCount: number;
   } | null> {
     const client = await this.get(
-      `SELECT onboarding_status, kyc_status, fee_payment_status, fees_paid_at
+      `SELECT onboarding_status, kyc_status, fee_payment_status, fees_paid_at,
+              photo_url, latitude, longitude
        FROM clients WHERE id = ? LIMIT 1`,
       [clientId],
     );
     if (!client) return null;
 
-    const [guarantorRow, collateralRow] = await Promise.all([
-      this.get(
-        "SELECT COUNT(*) AS cnt FROM guarantors WHERE client_id = ? AND is_active = 1",
-        [clientId],
-      ),
-      this.get(
-        "SELECT COUNT(*) AS cnt FROM collateral_assets WHERE client_id = ? AND status = 'active'",
-        [clientId],
-      ),
-    ]);
-
     const kycStatus        = String(client.kyc_status        ?? "pending").toLowerCase();
     const feePaymentStatus = String(client.fee_payment_status ?? "unpaid").toLowerCase();
-    const guarantorCount   = Number(guarantorRow?.cnt  ?? 0);
-    const collateralCount  = Number(collateralRow?.cnt ?? 0);
-
-    // Derive the correct onboarding status
-    let nextStatus: OnboardingStep = "registered";
-    if (kycStatus === "verified") {
-      if (feePaymentStatus === "paid") {
-        if (guarantorCount >= MIN_REQUIRED_GUARANTORS && collateralCount >= MIN_REQUIRED_COLLATERALS) {
-          nextStatus = "complete";
-        } else {
-          nextStatus = "fees_paid";
-        }
-      } else {
-        nextStatus = "kyc_verified";
-      }
-    } else if (kycStatus === "pending" || kycStatus === "in_review") {
-      nextStatus = "kyc_pending";
-    }
+    const nextStatus = deriveOnboardingStatus({
+      hasProfilePhoto: Boolean(String(client.photo_url || "").trim()),
+      hasPinnedLocation: client.latitude != null
+        && client.longitude != null
+        && Number.isFinite(Number(client.latitude))
+        && Number.isFinite(Number(client.longitude)),
+      kycStatus,
+      feesPaid: feePaymentStatus === "paid",
+    }) as OnboardingStep;
 
     return {
       currentStatus:   String(client.onboarding_status ?? "registered"),
@@ -155,8 +127,6 @@ export class ClientOnboardingSaga {
       kycStatus,
       feePaymentStatus,
       feesPaidAt:      client.fees_paid_at ? String(client.fees_paid_at) : null,
-      guarantorCount,
-      collateralCount,
     };
   }
 

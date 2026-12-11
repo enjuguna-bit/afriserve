@@ -11,17 +11,22 @@ import {
   loadRepaymentCollectionEvents,
 } from "../../services/repaymentCollectionReportService.js";
 import { normalizeKenyanPhone } from "../../utils/helpers.js";
+import { PORTFOLIO_RISK_THRESHOLDS } from "../../domain/portfolioRisk.js";
 import type { RouteRegistrar } from "../../types/routeDeps.js";
 
 const BUSINESS_TIME_ZONE_OFFSET_HOURS = 3;
 const BUSINESS_DATE_SHIFT_SQL = "+3 hours";
-const PAR_30_MIN_DAYS = 1;
-const PAR_30_MAX_DAYS = 30;
-const PAR_60_MIN_DAYS = 31;
-const PAR_60_MAX_DAYS = 60;
-const PAR_90_MIN_DAYS = 61;
-const PAR_90_MAX_DAYS = 90;
-const NPL_MIN_DAYS = 91;
+const AGING_1_30_MIN_DAYS = 1;
+const AGING_1_30_MAX_DAYS = 30;
+const AGING_31_60_MIN_DAYS = 31;
+const AGING_31_60_MAX_DAYS = 60;
+const AGING_61_90_MIN_DAYS = 61;
+const AGING_61_90_MAX_DAYS = 90;
+const PAR_1_MIN_DAYS = PORTFOLIO_RISK_THRESHOLDS.par1;
+const PAR_30_MIN_DAYS = PORTFOLIO_RISK_THRESHOLDS.par30;
+const PAR_60_MIN_DAYS = PORTFOLIO_RISK_THRESHOLDS.par60;
+const PAR_90_MIN_DAYS = PORTFOLIO_RISK_THRESHOLDS.par90;
+const NPL_MIN_DAYS = PORTFOLIO_RISK_THRESHOLDS.npl;
 const VALID_AGING_BUCKETS = new Set(["1_30", "31_60", "61_90", "91_plus"]);
 
 function resolveAgingBucketFilter(rawValue: unknown, res: any): string | null | undefined {
@@ -38,19 +43,47 @@ function resolveAgingBucketFilter(rawValue: unknown, res: any): string | null | 
   return normalized;
 }
 
+function resolveMinimumDaysPastDue(rawValue: unknown, res: any): number | null | undefined {
+  const normalized = String(rawValue || "").trim();
+  if (!normalized) {
+    return null;
+  }
+
+  const days = Number(normalized);
+  if (!Number.isInteger(days) || days < 1 || days > 3650) {
+    res.status(400).json({ message: "minimumDaysPastDue must be a whole number from 1 to 3650." });
+    return undefined;
+  }
+
+  return days;
+}
+
 function buildAgingBucketWhereSql(columnRef: string, agingBucket: string | null | undefined): string {
   switch (agingBucket) {
     case "1_30":
-      return `${columnRef} BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_30_MAX_DAYS}`;
+      return `${columnRef} BETWEEN ${AGING_1_30_MIN_DAYS} AND ${AGING_1_30_MAX_DAYS}`;
     case "31_60":
-      return `${columnRef} BETWEEN ${PAR_60_MIN_DAYS} AND ${PAR_60_MAX_DAYS}`;
+      return `${columnRef} BETWEEN ${AGING_31_60_MIN_DAYS} AND ${AGING_31_60_MAX_DAYS}`;
     case "61_90":
-      return `${columnRef} BETWEEN ${PAR_90_MIN_DAYS} AND ${PAR_90_MAX_DAYS}`;
+      return `${columnRef} BETWEEN ${AGING_61_90_MIN_DAYS} AND ${AGING_61_90_MAX_DAYS}`;
     case "91_plus":
       return `${columnRef} >= ${NPL_MIN_DAYS}`;
     default:
       return "";
   }
+}
+
+function buildArrearsDpdWhereSql(
+  columnRef: string,
+  agingBucket: string | null | undefined,
+  minimumDaysPastDue: number | null | undefined,
+): string {
+  const conditions = [
+    buildAgingBucketWhereSql(columnRef, agingBucket),
+    minimumDaysPastDue ? `${columnRef} >= ${minimumDaysPastDue}` : "",
+  ].filter(Boolean);
+
+  return conditions.length > 0 ? conditions.join(" AND ") : "";
 }
 
 function registerPortfolioReports(app: RouteRegistrar, context: Record<string, any>) {
@@ -509,9 +542,10 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
                     COUNT(*) AS loans_in_arrears,
                     COALESCE(SUM(arrears_amount), 0) AS total_arrears_amount,
                     COALESCE(SUM(outstanding_balance), 0) AS at_risk_balance,
-                    COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_30_MAX_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS par30_balance,
-                    COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_60_MIN_DAYS} AND ${PAR_60_MAX_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS par60_balance,
-                    COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_90_MIN_DAYS} AND ${PAR_90_MAX_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS par90_balance,
+                    COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_1_MIN_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS par1_balance,
+                    COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_30_MIN_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS par30_balance,
+                    COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_60_MIN_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS par60_balance,
+                    COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_90_MIN_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS par90_balance,
                     COALESCE(SUM(CASE WHEN days_overdue >= ${NPL_MIN_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS npl_balance
                   FROM loan_arrears
                 `,
@@ -540,9 +574,10 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
                     COUNT(*) AS loans_in_arrears,
                     COALESCE(SUM(la.arrears_amount), 0) AS total_arrears_amount,
                     COALESCE(SUM(la.outstanding_balance), 0) AS at_risk_balance,
-                    COALESCE(SUM(CASE WHEN la.days_overdue BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_30_MAX_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS par30_balance,
-                    COALESCE(SUM(CASE WHEN la.days_overdue BETWEEN ${PAR_60_MIN_DAYS} AND ${PAR_60_MAX_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS par60_balance,
-                    COALESCE(SUM(CASE WHEN la.days_overdue BETWEEN ${PAR_90_MIN_DAYS} AND ${PAR_90_MAX_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS par90_balance,
+                    COALESCE(SUM(CASE WHEN la.days_overdue >= ${PAR_1_MIN_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS par1_balance,
+                    COALESCE(SUM(CASE WHEN la.days_overdue >= ${PAR_30_MIN_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS par30_balance,
+                    COALESCE(SUM(CASE WHEN la.days_overdue >= ${PAR_60_MIN_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS par60_balance,
+                    COALESCE(SUM(CASE WHEN la.days_overdue >= ${PAR_90_MIN_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS par90_balance,
                     COALESCE(SUM(CASE WHEN la.days_overdue >= ${NPL_MIN_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS npl_balance
                   FROM loan_arrears la
                   INNER JOIN branches b ON b.id = la.branch_id
@@ -565,6 +600,7 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
             const totalOutstanding = Number(portfolio?.outstanding_balance || 0);
             const totalCollectedInPeriod = Number(collectionsSummary.total_collected || 0);
             const totalDueInPeriod = Number(dueSummary?.total_due || 0);
+            const par1Balance = Number(arrearsSummary?.par1_balance || 0);
             const par30Balance = Number(arrearsSummary?.par30_balance || 0);
             const par60Balance = Number(arrearsSummary?.par60_balance || 0);
             const par90Balance = Number(arrearsSummary?.par90_balance || 0);
@@ -572,6 +608,9 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
 
             const collectionRate = totalDueInPeriod > 0
               ? Number((Number(collectionsSummary.period_due_collected || 0) / totalDueInPeriod).toFixed(4))
+              : 0;
+            const par1Ratio = totalOutstanding > 0
+              ? Number((par1Balance / totalOutstanding).toFixed(4))
               : 0;
             const par30Ratio = totalOutstanding > 0
               ? Number((par30Balance / totalOutstanding).toFixed(4))
@@ -608,10 +647,12 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
                 loans_in_arrears: Number(arrearsSummary?.loans_in_arrears || 0),
                 total_arrears_amount: Number(arrearsSummary?.total_arrears_amount || 0),
                 at_risk_balance: Number(arrearsSummary?.at_risk_balance || 0),
+                par1_balance: par1Balance,
                 par30_balance: par30Balance,
                 par60_balance: par60Balance,
                 par90_balance: par90Balance,
                 npl_balance: nplBalance,
+                par1_ratio: par1Ratio,
                 par30_ratio: par30Ratio,
                 par60_ratio: par60Ratio,
                 par90_ratio: par90Ratio,
@@ -673,10 +714,12 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
             active_loans: payload.portfolio.active_loans,
             outstanding_balance: payload.portfolio.outstanding_balance,
             at_risk_balance: payload.risk.at_risk_balance,
+            par1_balance: payload.risk.par1_balance,
             par30_balance: payload.risk.par30_balance,
             par60_balance: payload.risk.par60_balance,
             par90_balance: payload.risk.par90_balance,
             npl_balance: payload.risk.npl_balance,
+            par1_ratio: payload.risk.par1_ratio,
             par30_ratio: payload.risk.par30_ratio,
             par60_ratio: payload.risk.par60_ratio,
             par90_ratio: payload.risk.par90_ratio,
@@ -684,6 +727,7 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
             collection_rate: payload.collections.collection_rate,
             risk_adjusted_collection_ratio: payload.sustainability.risk_adjusted_collection_ratio,
             top_risk_branch: payload.trends.top_risk_branches[0]?.branch_name || null,
+            top_risk_branch_par1_balance: payload.trends.top_risk_branches[0]?.par1_balance || 0,
             top_risk_branch_par30_balance: payload.trends.top_risk_branches[0]?.par30_balance || 0,
             top_risk_branch_par60_balance: payload.trends.top_risk_branches[0]?.par60_balance || 0,
             top_risk_branch_par90_balance: payload.trends.top_risk_branches[0]?.par90_balance || 0,
@@ -884,6 +928,10 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
         if (agingBucketFilter === undefined) {
           return;
         }
+        const minimumDaysPastDue = resolveMinimumDaysPastDue(req.query.minimumDaysPastDue, res);
+        if (minimumDaysPastDue === undefined) {
+          return;
+        }
         const cacheKeyPayload = {
           dateFrom: dateFrom || null,
           dateTo: dateTo || null,
@@ -891,6 +939,7 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
           branchId: branchFilter || null,
           officerIds: officerIdsFilter || null,
           agingBucket: agingBucketFilter || null,
+          minimumDaysPastDue,
         };
         const whereBuilder = createSqlWhereBuilder();
         whereBuilder.addClause("l.status IN ('active', 'restructured', 'overdue')");
@@ -926,8 +975,8 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
           )
         `;
 
-        const agingBucketWhereSql = buildAgingBucketWhereSql("days_overdue", agingBucketFilter);
-        const agingBucketDetailWhereSql = buildAgingBucketWhereSql("la.days_overdue", agingBucketFilter);
+        const agingBucketWhereSql = buildArrearsDpdWhereSql("days_overdue", agingBucketFilter, minimumDaysPastDue);
+        const agingBucketDetailWhereSql = buildArrearsDpdWhereSql("la.days_overdue", agingBucketFilter, minimumDaysPastDue);
         const summary = await resolveCachedReport({
           namespace: "reports:arrears:summary",
           user: req.user,
@@ -941,29 +990,29 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
                 COUNT(*)                                    AS loans_in_arrears,
                 COALESCE(SUM(arrears_amount), 0)            AS total_arrears_amount,
                 COALESCE(SUM(CASE
-                  WHEN days_overdue BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_90_MAX_DAYS}
+                  WHEN days_overdue >= ${PAR_1_MIN_DAYS} AND days_overdue < ${NPL_MIN_DAYS}
                     AND loan_status NOT IN ('restructured')
                   THEN arrears_amount
                   ELSE 0
                 END), 0)                                    AS pre_npl_arrears_amount,
                 COALESCE(SUM(outstanding_balance), 0)       AS at_risk_balance,
 
-                SUM(CASE WHEN days_overdue BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_30_MAX_DAYS} THEN 1 ELSE 0 END) AS par1_count,
-                SUM(CASE WHEN days_overdue BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_30_MAX_DAYS} THEN 1 ELSE 0 END) AS par30_count,
-                SUM(CASE WHEN days_overdue BETWEEN ${PAR_60_MIN_DAYS} AND ${PAR_60_MAX_DAYS} THEN 1 ELSE 0 END) AS par60_count,
-                SUM(CASE WHEN days_overdue BETWEEN ${PAR_90_MIN_DAYS} AND ${PAR_90_MAX_DAYS} THEN 1 ELSE 0 END) AS par90_count,
+                SUM(CASE WHEN days_overdue >= ${PAR_1_MIN_DAYS} THEN 1 ELSE 0 END) AS par1_count,
+                SUM(CASE WHEN days_overdue >= ${PAR_30_MIN_DAYS} THEN 1 ELSE 0 END) AS par30_count,
+                SUM(CASE WHEN days_overdue >= ${PAR_60_MIN_DAYS} THEN 1 ELSE 0 END) AS par60_count,
+                SUM(CASE WHEN days_overdue >= ${PAR_90_MIN_DAYS} THEN 1 ELSE 0 END) AS par90_count,
                 SUM(CASE WHEN days_overdue >= ${NPL_MIN_DAYS} THEN 1 ELSE 0 END) AS npl_count,
 
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_30_MAX_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS par1_balance,
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_30_MAX_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS par30_balance,
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_60_MIN_DAYS} AND ${PAR_60_MAX_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS par60_balance,
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_90_MIN_DAYS} AND ${PAR_90_MAX_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS par90_balance,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_1_MIN_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS par1_balance,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_30_MIN_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS par30_balance,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_60_MIN_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS par60_balance,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_90_MIN_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS par90_balance,
                 COALESCE(SUM(CASE WHEN days_overdue >= ${NPL_MIN_DAYS} THEN outstanding_balance ELSE 0 END), 0) AS npl_balance,
 
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_30_MAX_DAYS} THEN arrears_amount ELSE 0 END), 0) AS par1_arrears,
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_30_MAX_DAYS} THEN arrears_amount ELSE 0 END), 0) AS par30_arrears,
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_60_MIN_DAYS} AND ${PAR_60_MAX_DAYS} THEN arrears_amount ELSE 0 END), 0) AS par60_arrears,
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_90_MIN_DAYS} AND ${PAR_90_MAX_DAYS} THEN arrears_amount ELSE 0 END), 0) AS par90_arrears,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_1_MIN_DAYS} THEN arrears_amount ELSE 0 END), 0) AS par1_arrears,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_30_MIN_DAYS} THEN arrears_amount ELSE 0 END), 0) AS par30_arrears,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_60_MIN_DAYS} THEN arrears_amount ELSE 0 END), 0) AS par60_arrears,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_90_MIN_DAYS} THEN arrears_amount ELSE 0 END), 0) AS par90_arrears,
                 COALESCE(SUM(CASE WHEN days_overdue >= ${NPL_MIN_DAYS} THEN arrears_amount ELSE 0 END), 0) AS npl_arrears
               FROM loan_arrears${agingBucketWhereSql ? ` WHERE ${agingBucketWhereSql}` : ""}
             `,
@@ -1001,20 +1050,20 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
                 COUNT(*)                             AS loans_in_arrears,
                 COALESCE(SUM(la.arrears_amount), 0)  AS total_arrears_amount,
                 COALESCE(SUM(la.outstanding_balance), 0) AS at_risk_balance,
-                SUM(CASE WHEN days_overdue BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_30_MAX_DAYS} THEN 1 ELSE 0 END) AS par1_count,
-                SUM(CASE WHEN days_overdue BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_30_MAX_DAYS} THEN 1 ELSE 0 END) AS par30_count,
-                SUM(CASE WHEN days_overdue BETWEEN ${PAR_60_MIN_DAYS} AND ${PAR_60_MAX_DAYS} THEN 1 ELSE 0 END) AS par60_count,
-                SUM(CASE WHEN days_overdue BETWEEN ${PAR_90_MIN_DAYS} AND ${PAR_90_MAX_DAYS} THEN 1 ELSE 0 END) AS par90_count,
+                SUM(CASE WHEN days_overdue >= ${PAR_1_MIN_DAYS} THEN 1 ELSE 0 END) AS par1_count,
+                SUM(CASE WHEN days_overdue >= ${PAR_30_MIN_DAYS} THEN 1 ELSE 0 END) AS par30_count,
+                SUM(CASE WHEN days_overdue >= ${PAR_60_MIN_DAYS} THEN 1 ELSE 0 END) AS par60_count,
+                SUM(CASE WHEN days_overdue >= ${PAR_90_MIN_DAYS} THEN 1 ELSE 0 END) AS par90_count,
                 SUM(CASE WHEN days_overdue >= ${NPL_MIN_DAYS} THEN 1 ELSE 0 END) AS npl_count,
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_30_MAX_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS par1_balance,
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_30_MAX_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS par30_balance,
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_60_MIN_DAYS} AND ${PAR_60_MAX_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS par60_balance,
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_90_MIN_DAYS} AND ${PAR_90_MAX_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS par90_balance,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_1_MIN_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS par1_balance,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_30_MIN_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS par30_balance,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_60_MIN_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS par60_balance,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_90_MIN_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS par90_balance,
                 COALESCE(SUM(CASE WHEN days_overdue >= ${NPL_MIN_DAYS} THEN la.outstanding_balance ELSE 0 END), 0) AS npl_balance,
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_30_MAX_DAYS} THEN la.arrears_amount ELSE 0 END), 0) AS par1_arrears,
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_30_MIN_DAYS} AND ${PAR_30_MAX_DAYS} THEN la.arrears_amount ELSE 0 END), 0) AS par30_arrears,
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_60_MIN_DAYS} AND ${PAR_60_MAX_DAYS} THEN la.arrears_amount ELSE 0 END), 0) AS par60_arrears,
-                COALESCE(SUM(CASE WHEN days_overdue BETWEEN ${PAR_90_MIN_DAYS} AND ${PAR_90_MAX_DAYS} THEN la.arrears_amount ELSE 0 END), 0) AS par90_arrears,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_1_MIN_DAYS} THEN la.arrears_amount ELSE 0 END), 0) AS par1_arrears,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_30_MIN_DAYS} THEN la.arrears_amount ELSE 0 END), 0) AS par30_arrears,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_60_MIN_DAYS} THEN la.arrears_amount ELSE 0 END), 0) AS par60_arrears,
+                COALESCE(SUM(CASE WHEN days_overdue >= ${PAR_90_MIN_DAYS} THEN la.arrears_amount ELSE 0 END), 0) AS par90_arrears,
                 COALESCE(SUM(CASE WHEN days_overdue >= ${NPL_MIN_DAYS} THEN la.arrears_amount ELSE 0 END), 0) AS npl_arrears
               FROM loan_arrears la
               INNER JOIN branches b ON b.id = la.branch_id
@@ -1119,6 +1168,9 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
           at_risk_ratio: totalOutstandingBalance > 0
             ? Number((Number(summaryRecord.at_risk_balance || 0) / totalOutstandingBalance).toFixed(4))
             : 0,
+          par1_ratio: totalOutstandingBalance > 0
+            ? Number((Number(summaryRecord.par1_balance || 0) / totalOutstandingBalance).toFixed(4))
+            : 0,
           par30_ratio: totalOutstandingBalance > 0
             ? Number((Number(summaryRecord.par30_balance || 0) / totalOutstandingBalance).toFixed(4))
             : 0,
@@ -1148,6 +1200,7 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
         return res.status(200).json({
           period: { dateFrom: dateFrom || null, dateTo: dateTo || null },
           agingBucket: agingBucketFilter || null,
+          minimumDaysPastDue,
           summary: normalizedSummary,
           reportRows,
           branchBreakdown,
@@ -1582,6 +1635,7 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
           scope,
           branchColumnRef: "b.id",
           branchFilter,
+          tenantColumnRef: "b.tenant_id",
           res,
         })) {
           return;
@@ -1645,7 +1699,7 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
                 `
                   SELECT COUNT(DISTINCT l.client_id) AS active_borrowers
                   FROM loans l
-                  INNER JOIN clients c ON c.id = l.client_id
+                  INNER JOIN clients c ON c.id = l.client_id AND c.tenant_id = l.tenant_id
                   ${activeBorrowersWhereSql}
                 `,
                 activeBorrowersParams,
@@ -1654,15 +1708,16 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
                 `
                   WITH first_loan_per_client AS (
                     SELECT
+                      l.tenant_id,
                       l.client_id,
                       MIN(datetime(l.disbursed_at)) AS first_disbursed_at
                     FROM loans l
                     WHERE l.disbursed_at IS NOT NULL
-                    GROUP BY l.client_id
+                    GROUP BY l.tenant_id, l.client_id
                   )
                   SELECT COUNT(*) AS first_time_borrowers_in_period
                   FROM first_loan_per_client f
-                  INNER JOIN clients c ON c.id = f.client_id
+                  INNER JOIN clients c ON c.id = f.client_id AND c.tenant_id = f.tenant_id
                   ${firstTimeWhereSql}
                 `,
                 firstTimeParams,
@@ -1671,13 +1726,13 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
                 `
                   SELECT COUNT(*) AS total_repeat_borrowers
                   FROM (
-                    SELECT l.client_id
+                    SELECT l.tenant_id, l.client_id
                     FROM loans l
                     WHERE l.disbursed_at IS NOT NULL
-                    GROUP BY l.client_id
+                    GROUP BY l.tenant_id, l.client_id
                     HAVING COUNT(l.id) >= 2
                   ) rb
-                  INNER JOIN clients c ON c.id = rb.client_id
+                  INNER JOIN clients c ON c.id = rb.client_id AND c.tenant_id = rb.tenant_id
                   ${repeatBorrowersWhereSql}
                 `,
                 repeatBorrowersParams,
@@ -1686,7 +1741,7 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
                 `
                   SELECT COUNT(*) AS declined_loans
                   FROM loans l
-                  INNER JOIN clients c ON c.id = l.client_id
+                  INNER JOIN clients c ON c.id = l.client_id AND c.tenant_id = l.tenant_id
                   ${declinedLoansWhereSql}
                 `,
                 declinedLoansParams,
@@ -1714,17 +1769,18 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
             `
               WITH first_loan_per_client AS (
                 SELECT
+                  l.tenant_id,
                   l.client_id,
                   MIN(datetime(l.disbursed_at)) AS first_disbursed_at
                 FROM loans l
                 WHERE l.disbursed_at IS NOT NULL
-                GROUP BY l.client_id
+                GROUP BY l.tenant_id, l.client_id
               ),
               repeat_borrowers AS (
-                SELECT l.client_id
+                SELECT l.tenant_id, l.client_id
                 FROM loans l
                 WHERE l.disbursed_at IS NOT NULL
-                GROUP BY l.client_id
+                GROUP BY l.tenant_id, l.client_id
                 HAVING COUNT(l.id) >= 2
               )
               SELECT
@@ -1735,6 +1791,7 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
                   SELECT COUNT(*)
                   FROM clients c
                   WHERE c.branch_id = b.id
+                    AND c.tenant_id = b.tenant_id
                     ${newClientDateClauses.join("\n                    ")}
                     ${officerClientSql}
                 ) AS new_clients_registered,
@@ -1742,6 +1799,7 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
                   SELECT COUNT(*)
                   FROM clients c
                   WHERE c.branch_id = b.id
+                    AND c.tenant_id = b.tenant_id
                     AND c.is_active = 1
                     AND c.deleted_at IS NULL
                     ${officerClientSql}
@@ -1749,24 +1807,29 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
                 (
                   SELECT COUNT(DISTINCT l.client_id)
                   FROM loans l
-                  INNER JOIN clients c ON c.id = l.client_id
+                  INNER JOIN clients c ON c.id = l.client_id AND c.tenant_id = l.tenant_id
                   WHERE c.branch_id = b.id
+                    AND l.tenant_id = b.tenant_id
                     AND l.status IN ('active', 'restructured', 'overdue')
                     ${officerClientSql}
                 ) AS active_borrowers,
                 (
                   SELECT COUNT(*)
                   FROM first_loan_per_client f
-                  INNER JOIN clients c ON c.id = f.client_id
+                  INNER JOIN clients c ON c.id = f.client_id AND c.tenant_id = f.tenant_id
                   WHERE c.branch_id = b.id
+                    AND c.tenant_id = b.tenant_id
+                    AND f.tenant_id = b.tenant_id
                     ${firstLoanDateClauses.join("\n                    ")}
                     ${officerClientSql}
                 ) AS first_time_borrowers_in_period,
                 (
                   SELECT COUNT(*)
                   FROM repeat_borrowers rb
-                  INNER JOIN clients c ON c.id = rb.client_id
+                  INNER JOIN clients c ON c.id = rb.client_id AND c.tenant_id = rb.tenant_id
                   WHERE c.branch_id = b.id
+                    AND c.tenant_id = b.tenant_id
+                    AND rb.tenant_id = b.tenant_id
                     ${officerClientSql}
                 ) AS total_repeat_borrowers
               FROM branches b
@@ -1821,8 +1884,8 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
                 b.name AS branch,
                 c.created_at
               FROM clients c
-              LEFT JOIN users u ON u.id = COALESCE(c.officer_id, c.created_by_user_id)
-              LEFT JOIN branches b ON b.id = c.branch_id
+              LEFT JOIN users u ON u.id = COALESCE(c.officer_id, c.created_by_user_id) AND u.tenant_id = c.tenant_id
+              LEFT JOIN branches b ON b.id = c.branch_id AND b.tenant_id = c.tenant_id
               ${customerListWhereSql}
               ORDER BY datetime(c.created_at) DESC, c.id DESC
             `,

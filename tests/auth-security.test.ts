@@ -976,6 +976,7 @@ test("new role policies enforce officer origination while preserving manager app
         principal: 1000,
         termWeeks: 12,
       },
+      skipLoanOnboardingAutomation: true,
     });
     assert.equal(createLoanByBranchManager.status, 403);
 
@@ -1147,6 +1148,7 @@ test("collection action updates enforce role, scope, and status transitions", as
         actionType: "promise_to_pay",
         actionNote: "Customer promised to pay next week",
         promiseDate: tomorrowIso,
+        promiseAmount: 100,
         nextFollowUpDate: nextWeekIso,
         actionStatus: "open",
       },

@@ -70,8 +70,6 @@ import com.afriserve.loanofficer.presentation.component.FaceLivenessCaptureStudi
 import com.afriserve.loanofficer.domain.model.CollateralDraft
 import com.afriserve.loanofficer.domain.model.GuarantorDraft
 import com.afriserve.loanofficer.domain.model.KycReviewStatus
-import com.afriserve.loanofficer.domain.model.MIN_REQUIRED_COLLATERAL_COUNT
-import com.afriserve.loanofficer.domain.model.MIN_REQUIRED_GUARANTOR_COUNT
 import com.afriserve.loanofficer.domain.model.OnboardingDraft
 import com.afriserve.loanofficer.domain.model.OnboardingStep
 import com.afriserve.loanofficer.domain.model.hasDocument
@@ -152,8 +150,6 @@ fun OnboardingScreen(
         draft.activeStep,
         parityState.profileDone,
         parityState.kycDone,
-        parityState.guarantorDone,
-        parityState.collateralDone,
     ) {
         if (!canSelectStep(draft.activeStep, parityState)) {
             onSetStep(firstAvailableStep(parityState))
@@ -512,15 +508,10 @@ private fun ReadinessSummaryCard(
             complete = parityState.kycDone,
             supportingText = "Status ${parityState.kycStatusLabel}. Face ${statusWord(parityState.customerPhotoDone)}, ID ${statusWord(parityState.customerIdDone)}.",
         )
-        RequirementLine(
-            label = "Guarantor",
-            complete = parityState.guarantorDone,
-            supportingText = "${minOf(parityState.guarantorDocumentCount, MIN_REQUIRED_GUARANTOR_COUNT)}/$MIN_REQUIRED_GUARANTOR_COUNT required ID document ready.",
-        )
-        RequirementLine(
-            label = "Collateral",
-            complete = parityState.collateralDone,
-            supportingText = "${minOf(parityState.collateralDocumentCount, MIN_REQUIRED_COLLATERAL_COUNT)}/$MIN_REQUIRED_COLLATERAL_COUNT required proofs ready.",
+        Text(
+            text = "Security records are optional here; loan products set approval requirements.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         RequirementLine(
             label = "Fee",
@@ -886,7 +877,7 @@ private fun GuarantorSection(
     ) {
         SectionCard(
             title = "Guarantor coverage",
-            subtitle = "At least one guarantor with an ID document is required before collateral.",
+            subtitle = "Optional customer records. Add one when useful.",
             action = {
                 OutlinedButton(onClick = onAddGuarantor) {
                     Icon(Icons.Outlined.PersonAddAlt1, contentDescription = null)
@@ -894,15 +885,10 @@ private fun GuarantorSection(
                 }
             },
         ) {
-            RequirementLine(
-                label = "Linked guarantors",
-                complete = parityState.guarantorCount >= MIN_REQUIRED_GUARANTOR_COUNT,
-                supportingText = "${minOf(parityState.guarantorCount, MIN_REQUIRED_GUARANTOR_COUNT)}/$MIN_REQUIRED_GUARANTOR_COUNT required guarantor captured.",
-            )
-            RequirementLine(
-                label = "ID documents",
-                complete = parityState.guarantorDone,
-                supportingText = "${minOf(parityState.guarantorDocumentCount, MIN_REQUIRED_GUARANTOR_COUNT)}/$MIN_REQUIRED_GUARANTOR_COUNT required document ready.",
+            Text(
+                text = "${parityState.guarantorCount} on file · ${parityState.guarantorDocumentCount} ID documents",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             if (draft.guarantors.isEmpty()) {
@@ -938,7 +924,7 @@ private fun CollateralSection(
     ) {
         SectionCard(
             title = "Collateral register",
-            subtitle = "Use backend-aligned asset values. Any 2 collateral records with proof are required; extras stay optional.",
+            subtitle = "Optional customer records. Product rules are checked on each loan.",
             action = {
                 OutlinedButton(onClick = onAddCollateral) {
                     Icon(Icons.Outlined.CloudUpload, contentDescription = null)
@@ -946,15 +932,10 @@ private fun CollateralSection(
                 }
             },
         ) {
-            RequirementLine(
-                label = "Collateral items",
-                complete = parityState.collateralCount >= MIN_REQUIRED_COLLATERAL_COUNT,
-                supportingText = "${minOf(parityState.collateralCount, MIN_REQUIRED_COLLATERAL_COUNT)}/$MIN_REQUIRED_COLLATERAL_COUNT required assets captured.",
-            )
-            RequirementLine(
-                label = "Collateral documents",
-                complete = parityState.collateralDone,
-                supportingText = "${minOf(parityState.collateralDocumentCount, MIN_REQUIRED_COLLATERAL_COUNT)}/$MIN_REQUIRED_COLLATERAL_COUNT required proofs ready.",
+            Text(
+                text = "${parityState.collateralCount} on file · ${parityState.collateralDocumentCount} documents",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             if (draft.collaterals.isEmpty()) {
@@ -1036,21 +1017,20 @@ private fun FeeSection(
 
         SectionCard(
             title = "Final readiness",
-            subtitle = "Use the same completeness checks the web workflow exposes before creating a loan.",
+            subtitle = "Customer readiness is separate from product security checks.",
         ) {
             RequirementLine("Profile complete", parityState.profileDone, "Identity details and the pinned location are required.")
             RequirementLine("KYC verified", parityState.kycDone, "Current KYC status is ${parityState.kycStatusLabel}. Face, ID, and signature must all be complete.")
-            RequirementLine("Guarantor complete", parityState.guarantorDone, "${minOf(parityState.guarantorDocumentCount, MIN_REQUIRED_GUARANTOR_COUNT)}/$MIN_REQUIRED_GUARANTOR_COUNT required document ready.")
-            RequirementLine("Collateral complete", parityState.collateralDone, "${minOf(parityState.collateralDocumentCount, MIN_REQUIRED_COLLATERAL_COUNT)}/$MIN_REQUIRED_COLLATERAL_COUNT required proofs ready.")
             RequirementLine("Fee complete", parityState.feeDone, parityState.feeStatusLabel)
+            val ready = parityState.serverReady ?: parityState.overallReady
             Text(
-                text = if (parityState.serverReady || parityState.overallReady) {
-                    "Ready for loan application review."
+                text = if (ready) {
+                    "Customer ready. Product rules apply at loan approval."
                 } else {
                     "Still waiting on: ${parityState.nextStepLabel}"
                 },
                 style = MaterialTheme.typography.titleMedium,
-                color = if (parityState.serverReady || parityState.overallReady) {
+                color = if (ready) {
                     MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurface
@@ -1469,8 +1449,8 @@ private fun RiskSection(
             )
         }
 
-        // Checklist mirrors the five conditions the backend requires before
-        // readyForLoanApplication becomes true.
+        // This checklist reflects reusable customer readiness. Product
+        // security requirements are evaluated later during loan approval.
         draft.risk.checklist.forEach { item ->
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1509,6 +1489,7 @@ private fun ApprovalSection(
     onSetCustomerPin: (String) -> Unit,
     onSetOfficerNotes: (String) -> Unit,
 ) {
+    val parityState = remember(draft) { deriveParityState(draft) }
     Column(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -1610,13 +1591,13 @@ private fun ApprovalSection(
             }
 
             Text(
-                text = if (draft.approval.readyForSubmission) {
+                text = if (parityState.serverReady ?: parityState.overallReady) {
                     "✓ Ready for submission."
                 } else {
-                    "Complete all steps above before submitting."
+                    "Finish the required customer readiness steps."
                 },
                 style = MaterialTheme.typography.titleMedium,
-                color = if (draft.approval.readyForSubmission) {
+                color = if (parityState.serverReady ?: parityState.overallReady) {
                     MaterialTheme.colorScheme.primary
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -1666,7 +1647,7 @@ private fun GuarantorCard(
                 supportingText = documentStateLabel(
                     localUri = guarantor.idDocumentLocalUri,
                     remoteUrl = guarantor.idDocumentRemoteUrl,
-                    missingText = "Upload the guarantor ID before collateral.",
+                    missingText = "No ID document attached.",
                 ),
             )
             OutlinedButton(onClick = onAttachDocument) { Text("Attach ID document") }
@@ -1730,7 +1711,7 @@ private fun CollateralCard(
                 supportingText = documentStateLabel(
                     localUri = collateral.documentLocalUri,
                     remoteUrl = collateral.documentRemoteUrl,
-                    missingText = "Upload the collateral proof before the fee step.",
+                    missingText = "No collateral proof attached.",
                 ),
             )
             OutlinedButton(onClick = onAttachDocument) { Text("Attach collateral proof") }
@@ -1746,16 +1727,14 @@ private data class OnboardingParityState(
     val kycDone: Boolean,
     val guarantorCount: Int,
     val guarantorDocumentCount: Int,
-    val guarantorDone: Boolean,
     val collateralCount: Int,
     val collateralDocumentCount: Int,
-    val collateralDone: Boolean,
     val feeDone: Boolean,
     val feeStatusLabel: String,
     val kycStatusLabel: String,
     val nextStepLabel: String,
     val overallReady: Boolean,
-    val serverReady: Boolean,
+    val serverReady: Boolean?,
 )
 
 private data class ChipOption(
@@ -2131,19 +2110,11 @@ private fun deriveParityState(draft: OnboardingDraft): OnboardingParityState {
     val localGuarantorDocumentCount = localGuarantors.count(::guarantorHasDocument)
     val guarantorCount = maxOf(localGuarantorCount, serverStatus?.counts?.guarantors ?: 0)
     val guarantorDocumentCount = maxOf(localGuarantorDocumentCount, serverStatus?.counts?.guarantorDocuments ?: 0)
-    val guarantorDone =
-        guarantorCount >= MIN_REQUIRED_GUARANTOR_COUNT &&
-            guarantorDocumentCount >= MIN_REQUIRED_GUARANTOR_COUNT
-
     val localCollaterals = draft.startedCollaterals()
     val localCollateralCount = localCollaterals.size
     val localCollateralDocumentCount = localCollaterals.count(::collateralHasDocument)
     val collateralCount = maxOf(localCollateralCount, serverStatus?.counts?.collaterals ?: 0)
     val collateralDocumentCount = maxOf(localCollateralDocumentCount, serverStatus?.counts?.collateralDocuments ?: 0)
-    val collateralDone =
-        collateralCount >= MIN_REQUIRED_COLLATERAL_COUNT &&
-            collateralDocumentCount >= MIN_REQUIRED_COLLATERAL_COUNT
-
     val localFeeCaptured = (draft.financials.feePaymentAmount ?: 0.0) > 0.0 &&
         draft.financials.feePaymentReference.isNotBlank()
     val feeDone = serverStatus?.feePaymentStatus.equals("paid", ignoreCase = true) ||
@@ -2153,25 +2124,17 @@ private fun deriveParityState(draft: OnboardingDraft): OnboardingParityState {
 
     val nextStepLabel = serverStatus?.nextStep
         ?.takeIf { it.isNotBlank() }
+        ?.takeUnless { step ->
+            step.contains("guarantor", ignoreCase = true) || step.contains("collateral", ignoreCase = true)
+        }
         ?.let(::toDisplayLabel)
         ?: when {
-            !profileDone -> "Complete profile"
-            serverStatus?.nextStep.equals("capture_location", ignoreCase = true) -> "Capture field location"
+            !profileDone -> if (!locationDone) "Capture field location" else "Complete profile"
             !kycDone -> when {
                 !customerPhotoDone -> "Verify facial liveness"
                 draft.kyc.documentOcrStatus != com.afriserve.loanofficer.domain.model.CaptureStatus.VERIFIED || !customerIdDone -> "Capture and scan ID"
                 draft.kyc.signatureStatus != com.afriserve.loanofficer.domain.model.CaptureStatus.VERIFIED -> "Capture signature"
                 else -> "Review KYC"
-            }
-            !guarantorDone -> if (guarantorCount < MIN_REQUIRED_GUARANTOR_COUNT) {
-                "Add guarantor"
-            } else {
-                "Attach guarantor ID"
-            }
-            !collateralDone -> when {
-                collateralCount < MIN_REQUIRED_COLLATERAL_COUNT -> "Add 2 collateral assets"
-                collateralDocumentCount < MIN_REQUIRED_COLLATERAL_COUNT -> "Attach proof to 2 collaterals"
-                else -> "Review collateral coverage"
             }
             !feeDone -> "Record fee payment"
             else -> "Ready for sync"
@@ -2185,10 +2148,8 @@ private fun deriveParityState(draft: OnboardingDraft): OnboardingParityState {
         kycDone = kycDone,
         guarantorCount = guarantorCount,
         guarantorDocumentCount = guarantorDocumentCount,
-        guarantorDone = guarantorDone,
         collateralCount = collateralCount,
         collateralDocumentCount = collateralDocumentCount,
-        collateralDone = collateralDone,
         feeDone = feeDone,
         feeStatusLabel = when {
             serverStatus?.feePaymentStatus.equals("paid", ignoreCase = true) -> "Paid on server"
@@ -2198,8 +2159,8 @@ private fun deriveParityState(draft: OnboardingDraft): OnboardingParityState {
         },
         kycStatusLabel = toDisplayLabel(effectiveKycStatus),
         nextStepLabel = nextStepLabel,
-        overallReady = profileDone && kycDone && guarantorDone && collateralDone && feeDone,
-        serverReady = serverStatus?.readyForLoanApplication == true,
+        overallReady = profileDone && kycDone && feeDone,
+        serverReady = serverStatus?.readyForLoanApplication,
     )
 }
 
@@ -2211,16 +2172,14 @@ private fun canSelectStep(
         OnboardingStep.PROFILE -> true
         OnboardingStep.KYC -> parityState.profileDone
         OnboardingStep.GUARANTOR -> parityState.profileDone && parityState.kycDone
-        OnboardingStep.COLLATERAL -> parityState.profileDone && parityState.kycDone && parityState.guarantorDone
-        OnboardingStep.FEE -> parityState.profileDone && parityState.kycDone && parityState.guarantorDone && parityState.collateralDone
+        OnboardingStep.COLLATERAL -> parityState.profileDone && parityState.kycDone
+        OnboardingStep.FEE -> parityState.profileDone && parityState.kycDone
     }
 
 private fun firstAvailableStep(parityState: OnboardingParityState): OnboardingStep =
     when {
         !parityState.profileDone -> OnboardingStep.PROFILE
         !parityState.kycDone -> OnboardingStep.KYC
-        !parityState.guarantorDone -> OnboardingStep.GUARANTOR
-        !parityState.collateralDone -> OnboardingStep.COLLATERAL
         else -> OnboardingStep.FEE
     }
 

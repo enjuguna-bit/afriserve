@@ -403,7 +403,7 @@ export function LoanApprovalPage() {
           <span style={{ fontSize: '1.5rem' }}>🔒</span>
           <div>
             <strong style={{ display: 'block', color: 'var(--danger-text)', marginBottom: '0.25rem' }}>Access Restricted</strong>
-            <p style={{ margin: 0, color: 'var(--danger-text)', opacity: 0.85 }}>Your role does not have permission to view or manage loan approvals.</p>
+            <p style={{ margin: 0, color: 'var(--danger-text)', opacity: 0.85 }}>Your role cannot access loan approvals.</p>
           </div>
         </div>
       </div>
@@ -413,7 +413,6 @@ export function LoanApprovalPage() {
   return (
     <div>
       <h1>Approvals</h1>
-      <p className={styles.subtle}>Applications submitted by officers flow into this approval workspace automatically, alongside lifecycle maker-checker requests.</p>
 
       {recentlyApprovedLoan ? (
         <section className={styles.handoffBanner} style={{
@@ -451,7 +450,6 @@ export function LoanApprovalPage() {
       ) : null}
 
       <h2>Pending Loan Applications</h2>
-      <p className={styles.subtle}>New loan applications stay here until a branch, finance, or area approval role reviews them.</p>
 
       {canReviewPendingLoans ? (
         <>
@@ -626,11 +624,10 @@ export function LoanApprovalPage() {
           ) : null}
         </>
       ) : (
-        <p className={styles.subtle}>Your role can review lifecycle approval requests here, but standard pending loan applications are routed to branch, finance, and area approval roles.</p>
+        <p className={styles.subtle}>Your role can review lifecycle requests. Pending applications require an assigned approval role.</p>
       )}
 
       <h2>Lifecycle Approval Requests</h2>
-      <p className={styles.subtle}>Restructure, write-off, top-up, refinance, and term extension requests remain available below.</p>
 
       <div className={styles.toolbar}>
         <label className={styles.filterGroup}>

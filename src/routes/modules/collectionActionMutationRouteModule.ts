@@ -38,8 +38,8 @@ function registerCollectionActionMutationRoutes(options: CollectionManagementRou
 
         if (payload.installmentId) {
           const installment = await get(
-            "SELECT id, loan_id FROM loan_installments WHERE id = ?",
-            [payload.installmentId],
+            "SELECT id, loan_id FROM loan_installments WHERE id = ? AND tenant_id = ?",
+            [payload.installmentId, getCurrentTenantId()],
           );
           if (!installment || installment.loan_id !== payload.loanId) {
             res.status(400).json({ message: "installmentId does not belong to the selected loan" });
@@ -57,11 +57,12 @@ function registerCollectionActionMutationRoutes(options: CollectionManagementRou
               action_type,
               action_note,
               promise_date,
+              promise_amount,
               next_follow_up_date,
               action_status,
               created_by_user_id,
               created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
           `,
           [
             getCurrentTenantId(),
@@ -71,6 +72,7 @@ function registerCollectionActionMutationRoutes(options: CollectionManagementRou
             payload.actionType,
             payload.actionNote || null,
             payload.promiseDate || null,
+            payload.promiseAmount ?? null,
             payload.nextFollowUpDate || null,
             payload.actionStatus || "open",
             req.user.sub,
@@ -79,11 +81,11 @@ function registerCollectionActionMutationRoutes(options: CollectionManagementRou
 
         const createdAction = await get(
           `
-            SELECT id, loan_id, branch_id, installment_id, action_type, action_note, promise_date, next_follow_up_date, action_status, created_by_user_id, created_at
+            SELECT id, loan_id, branch_id, installment_id, action_type, action_note, promise_date, promise_amount, next_follow_up_date, action_status, created_by_user_id, created_at
             FROM collection_actions
-            WHERE id = ?
+            WHERE id = ? AND tenant_id = ?
           `,
-          [actionInsert.lastID],
+          [actionInsert.lastID, getCurrentTenantId()],
         );
 
         await writeAuditLog({
@@ -122,15 +124,27 @@ function registerCollectionActionMutationRoutes(options: CollectionManagementRou
         const payload = updateCollectionActionSchema.parse(req.body);
         const existingAction = await get(
           `
-            SELECT id, loan_id, branch_id, installment_id, action_type, action_note, promise_date, next_follow_up_date, action_status, created_by_user_id, created_at
+            SELECT id, loan_id, branch_id, installment_id, action_type, action_note, promise_date, promise_amount, next_follow_up_date, action_status, created_by_user_id, created_at
             FROM collection_actions
-            WHERE id = ?
+            WHERE id = ? AND tenant_id = ?
           `,
-          [actionId],
+          [actionId, getCurrentTenantId()],
         );
         if (!existingAction) {
           res.status(404).json({ message: "Collection action not found" });
           return;
+        }
+
+        if (
+          existingAction.action_type === "promise_to_pay" &&
+          (hasOwn(payload, "promiseDate") || hasOwn(payload, "promiseAmount"))
+        ) {
+          const resultingPromiseDate = hasOwn(payload, "promiseDate") ? payload.promiseDate : existingAction.promise_date;
+          const resultingPromiseAmount = hasOwn(payload, "promiseAmount") ? payload.promiseAmount : existingAction.promise_amount;
+          if (!resultingPromiseDate || Number(resultingPromiseAmount) <= 0) {
+            res.status(400).json({ message: "Promise amount and date are both required" });
+            return;
+          }
         }
 
         const scope = await hierarchyService.resolveHierarchyScope(req.user);
@@ -163,6 +177,16 @@ function registerCollectionActionMutationRoutes(options: CollectionManagementRou
           }
         }
 
+        if (hasOwn(payload, "promiseAmount")) {
+          const nextPromiseAmount = payload.promiseAmount ?? null;
+          const currentPromiseAmount = existingAction.promise_amount == null ? null : Number(existingAction.promise_amount);
+          if (nextPromiseAmount !== currentPromiseAmount) {
+            setClauses.push("promise_amount = ?");
+            queryParams.push(nextPromiseAmount);
+            changedFields.promiseAmount = nextPromiseAmount;
+          }
+        }
+
         if (hasOwn(payload, "nextFollowUpDate")) {
           const nextFollowUpDate = payload.nextFollowUpDate || null;
           const currentFollowUpDate = existingAction.next_follow_up_date || null;
@@ -191,9 +215,9 @@ function registerCollectionActionMutationRoutes(options: CollectionManagementRou
           `
             UPDATE collection_actions
             SET ${setClauses.join(", ")}
-            WHERE id = ?
+            WHERE id = ? AND tenant_id = ?
           `,
-          [...queryParams, actionId],
+          [...queryParams, actionId, getCurrentTenantId()],
         );
 
         const updatedAction = await get(
@@ -205,6 +229,7 @@ function registerCollectionActionMutationRoutes(options: CollectionManagementRou
               ca.action_type,
               ca.action_note,
               ca.promise_date,
+              ca.promise_amount,
               ca.next_follow_up_date,
               ca.action_status,
               ca.created_by_user_id,
@@ -212,9 +237,9 @@ function registerCollectionActionMutationRoutes(options: CollectionManagementRou
               u.full_name AS created_by_name
             FROM collection_actions ca
             LEFT JOIN users u ON u.id = ca.created_by_user_id
-            WHERE ca.id = ?
+            WHERE ca.id = ? AND ca.tenant_id = ?
           `,
-          [actionId],
+          [actionId, getCurrentTenantId()],
         );
         if (!updatedAction) {
           res.status(500).json({ message: "Collection action update could not be verified" });

@@ -98,9 +98,7 @@ export function StakeholderIncomePage() {
           <p className={styles.eyebrow}>Stakeholders - Income</p>
           <h1 className={styles.pageTitle}>Monthly income</h1>
           <p className={styles.pageSubtitle}>
-            Collections and collected fees for{' '}
-            {data?.month ? `the period ending ${data.month}` : 'the current calendar month'}.
-            Resets at midnight UTC on the 1st of each month.
+            {data?.month ? `Collections and fees through ${data.month}.` : 'Collections and fees for this month.'} Resets monthly at UTC midnight.
           </p>
         </div>
         <div className={styles.headerActions}>

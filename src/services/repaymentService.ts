@@ -1,6 +1,8 @@
 import type { DbRunResult } from "../types/dataLayer.js";
 import type { HierarchyServiceLike } from "../types/serviceContracts.js";
+import type { LoggerLike } from "../types/runtime.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
+import { getSafeErrorType } from "../utils/logRedaction.js";
 import { prisma, type PrismaTransactionClient } from "../db/prismaClient.js";
 import { Decimal } from "decimal.js";
 import {
@@ -25,8 +27,10 @@ interface RepaymentServiceDeps {
     targetId?: number | null;
     details?: string | null;
     ipAddress?: string | null;
+    transactionClient?: PrismaTransactionClient;
   }) => Promise<void> | void;
   invalidateReportCaches: () => Promise<void>;
+  logger?: LoggerLike | null;
   generalLedgerService: {
     ACCOUNT_CODES: Record<string, string>;
     postJournal: (options: {
@@ -52,6 +56,7 @@ function createRepaymentService(deps: RepaymentServiceDeps) {
     writeAuditLog,
     invalidateReportCaches,
     generalLedgerService,
+    logger = null,
   } = deps;
 
   const collectibleLoanStatuses = ["active", "restructured", "overdue"];
@@ -67,13 +72,6 @@ function createRepaymentService(deps: RepaymentServiceDeps) {
   function normalizeClientIdempotencyKey(value: unknown): string | null {
     const normalized = String(value || "").trim();
     return normalized ? normalized : null;
-  }
-
-  function isUniqueConstraintError(error: unknown): boolean {
-    const message = String((error as { message?: unknown })?.message || "").toLowerCase();
-    return message.includes("unique constraint")
-      || message.includes("duplicate key")
-      || message.includes("already exists");
   }
 
   async function reconcileInstallmentStatuses(
@@ -385,30 +383,27 @@ function createRepaymentService(deps: RepaymentServiceDeps) {
           throw new LoanStateConflictError("Repayment with this idempotency key is still being processed. Please retry.");
         }
 
-        try {
-          await tx.$executeRaw`
-            INSERT INTO repayment_idempotency_keys (
-              tenant_id,
-              loan_id,
-              client_idempotency_key,
-              request_amount,
-              created_at,
-              updated_at
-            )
-            VALUES (
-              ${tenantId},
-              ${loanId},
-              ${clientIdempotencyKey},
-              ${repaymentAmountNumber},
-              ${new Date().toISOString()},
-              ${new Date().toISOString()}
-            )
-          `;
-        } catch (error) {
-          if (!isUniqueConstraintError(error)) {
-            throw error;
-          }
+        const idempotencyKeyInserted = await tx.$executeRaw`
+          INSERT INTO repayment_idempotency_keys (
+            tenant_id,
+            loan_id,
+            client_idempotency_key,
+            request_amount,
+            created_at,
+            updated_at
+          )
+          VALUES (
+            ${tenantId},
+            ${loanId},
+            ${clientIdempotencyKey},
+            ${repaymentAmountNumber},
+            ${new Date().toISOString()},
+            ${new Date().toISOString()}
+          )
+          ON CONFLICT (loan_id, client_idempotency_key) DO NOTHING
+        `;
 
+        if (Number(idempotencyKeyInserted) === 0) {
           const replayRows = await tx.$queryRaw<Array<{
             repayment_id: number | null;
             request_amount: number | null;
@@ -628,6 +623,7 @@ function createRepaymentService(deps: RepaymentServiceDeps) {
         },
       ];
       if (appliedRepaymentAmount.greaterThan(0)) {
+        // Interest and penalties are recognized when accrued/charged; receiving payment clears the existing receivable.
         journalLines.push({
           accountCode: generalLedgerService.ACCOUNT_CODES.LOAN_RECEIVABLE ?? "",
           side: "credit",
@@ -656,6 +652,33 @@ function createRepaymentService(deps: RepaymentServiceDeps) {
         lines: journalLines,
       });
 
+      await writeAuditLog({
+        userId: user?.sub || null,
+        action: "loan.repayment.recorded",
+        targetType: "loan",
+        targetId: loanId,
+        details: JSON.stringify({
+          amount: payload.amount,
+          repaymentId: repaymentInsert.id,
+          journalId,
+          idempotentReplay: false,
+          allocations: {
+            penalty: penaltyAllocatedNumber,
+            interest: interestAllocatedNumber,
+            principal: principalAllocatedNumber,
+          },
+          overpaymentCredit: {
+            amount: overpaymentAmountNumber,
+            creditId: overpaymentCreditId,
+          },
+          channel: normalizedSource.channel,
+          externalReceipt: normalizedSource.externalReceipt,
+          clientIdempotencyKey,
+        }),
+        ipAddress: ipAddress || null,
+        transactionClient: tx,
+      });
+
       return {
         repayment: await tx.repayments.findUnique({ where: { id: repaymentInsert.id } }),
         loan: await tx.loans.findUnique({ where: { id: loanId } }),
@@ -679,32 +702,13 @@ function createRepaymentService(deps: RepaymentServiceDeps) {
     : await prisma.$transaction(async (tx: PrismaTransactionClient) => runRepaymentTx(tx));
 
     try {
-      await writeAuditLog({
-        userId: user?.sub || null,
-        action: "loan.repayment.recorded",
-        targetType: "loan",
-        targetId: loanId,
-        details: JSON.stringify({
-          amount: payload.amount,
-          repaymentId: repaymentResult.repaymentId,
-          journalId: repaymentResult.journalId,
-          idempotentReplay: repaymentResult.idempotentReplay,
-          allocations: repaymentResult.allocations,
-          overpaymentCredit: repaymentResult.overpaymentCredit,
-          channel: normalizedSource.channel,
-          externalReceipt: normalizedSource.externalReceipt,
-          clientIdempotencyKey: normalizeClientIdempotencyKey(payload.clientIdempotencyKey),
-        }),
-        ipAddress: ipAddress || null,
-      });
-    } catch (_error) {
-      // Audit logging failures should not fail repayments after commit.
-    }
-
-    try {
       await invalidateReportCaches();
-    } catch (_error) {
-      // Cache invalidation is best-effort for repayments.
+    } catch (error) {
+      logger?.warn?.("loan.repayment.report_cache_invalidation_failed", {
+        loanId,
+        repaymentId: repaymentResult.repaymentId,
+        errorType: getSafeErrorType(error),
+      });
     }
 
 

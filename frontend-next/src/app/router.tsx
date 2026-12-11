@@ -93,7 +93,7 @@ export const appRouter = createBrowserRouter([
           { path: 'loans/:id',         element: withSuspense(<LoanDetailPage />) },
           { path: 'loans/:id/repay',   element: withSuspense(<RepaymentPage />) },
           {
-            element: <RequireRole allowedRoles={['admin', 'ceo', 'operations_manager', 'finance']} />,
+            element: <RequireRole allowedRoles={['admin']} />,
             children: [
               { path: 'loans/products', element: withSuspense(<LoanProductsPage />) },
             ],
@@ -128,12 +128,19 @@ export const appRouter = createBrowserRouter([
           // â”€â”€ Profile & admin â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
           { path: 'profile', element: withSuspense(<ProfileSettingsPage />) },
 
-          // Admin routes — restricted to admin/ceo/operations_manager
+          // User management is available to admins and IT, matching the API role policy.
           {
-            element: <RequireRole allowedRoles={['admin', 'ceo', 'operations_manager']} />,
+            element: <RequireRole allowedRoles={['admin', 'it']} />,
+            children: [
+              { path: 'admin/users', element: withSuspense(<UserManagementPage />) },
+            ],
+          },
+
+          // Platform and organization setup routes are administrator-only.
+          {
+            element: <RequireRole allowedRoles={['admin']} />,
             children: [
               { path: 'admin',            element: withSuspense(<AdminPage />) },
-              { path: 'admin/users',      element: withSuspense(<UserManagementPage />) },
               { path: 'admin/branches',   element: withSuspense(<BranchManagementPage />) },
               { path: 'admin/audit-logs', element: withSuspense(<AuditLogsPage />) },
               { path: 'admin/hierarchy',  element: withSuspense(<HierarchyManagementPage />) },

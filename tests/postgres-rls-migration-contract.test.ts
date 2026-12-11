@@ -192,6 +192,39 @@ test("raw Postgres connections propagate app.tenant_id before queries and transa
   );
 });
 
+test("Prisma RLS uses a transaction-local tenant setting on the query connection", () => {
+  const prismaClientSource = fs.readFileSync(
+    path.join(repoRoot, "src", "db", "prismaClient.ts"),
+    "utf8",
+  );
+
+  assert.match(
+    prismaClientSource,
+    /\$transaction\(\[[\s\S]*?set_config\('app\.tenant_id', \$\{tenantId\}, true\)[\s\S]*?query\(args\)[\s\S]*?\]\)/,
+    "Prisma should set the tenant locally and execute the protected query in the same batch transaction",
+  );
+  assert.doesNotMatch(
+    prismaClientSource,
+    /basePrisma as any\)\.\$use/,
+    "Postgres tenant context must not depend on the removed Prisma middleware API",
+  );
+  assert.match(
+    prismaClientSource,
+    /async findUnique[\s\S]*?withTenantPredicate\(args\.where, getCurrentTenantId\(\)\)/,
+    "single-row Prisma reads must retain their unique key and append the tenant guard",
+  );
+  assert.match(
+    prismaClientSource,
+    /data: \{ \.\.\.args\.data, tenant_id: tenantId \}/,
+    "Prisma creates must assign the active tenant even when input data supplies another tenant",
+  );
+  assert.match(
+    prismaClientSource,
+    /tenantPrismaTransactionStorage\.run\(true,[\s\S]*?tx\.\$executeRaw`SELECT set_config\('app\.tenant_id', \$\{getCurrentTenantId\(\)\}, true\)`/,
+    "interactive Prisma transactions must install tenant context before running their callback",
+  );
+});
+
 // ── Migration 20260401000001 — mobile money + idempotency tenant_id columns ──
 test("SQLite migration 20260401000001 adds tenant_id to mobile money and idempotency tables", () => {
   const migrationSql = fs.readFileSync(

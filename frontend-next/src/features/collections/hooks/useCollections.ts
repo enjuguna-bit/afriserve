@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   createCollectionAction,
+  assignRecoveryOfficer,
   getCollectionsSummary,
+  listRecoveryOfficers,
   listCollectionActions,
   listOverdueCollections,
 } from '../../../services/collectionService'
 import { queryKeys } from '../../../services/queryKeys'
 import { queryPolicies } from '../../../services/queryPolicies'
-import type { CollectionAction, CollectionsSummary, CreateCollectionActionPayload, PagedResponse } from '../../../types/collection'
+import type { AssignRecoveryOfficerPayload, CollectionAction, CollectionsSummary, CreateCollectionActionPayload, PagedResponse } from '../../../types/collection'
 
 function isCollectionActionsResponse(value: unknown): value is PagedResponse<CollectionAction> {
   return Boolean(
@@ -40,6 +42,27 @@ export function useOverdueCollections(params: Record<string, unknown>) {
     queryKey: queryKeys.collections.overdue(params),
     queryFn: () => listOverdueCollections(params),
     ...queryPolicies.list,
+  })
+}
+
+export function useRecoveryOfficers(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.collections.recoveryOfficers(),
+    queryFn: listRecoveryOfficers,
+    enabled,
+    ...queryPolicies.list,
+  })
+}
+
+export function useAssignRecoveryOfficer() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ loanId, ...payload }: { loanId: number } & AssignRecoveryOfficerPayload) =>
+      assignRecoveryOfficer(loanId, payload),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.collections.overdues(), refetchType: 'active' })
+      queryClient.invalidateQueries({ queryKey: queryKeys.collections.summaries(), refetchType: 'active' })
+    },
   })
 }
 
@@ -77,6 +100,7 @@ export function useCreateCollectionAction() {
           action_type: payload.actionType,
           action_note: payload.actionNote ?? null,
           promise_date: payload.promiseDate ?? null,
+          promise_amount: payload.promiseAmount ?? null,
           next_follow_up_date: payload.nextFollowUpDate ?? null,
           action_status: payload.actionStatus ?? 'open',
           created_by_user_id: 0,

@@ -56,7 +56,7 @@ function createCollectionReadRepository(deps: CollectionReadRepositoryDeps) {
     }
 
     if (Number.isInteger(filters.officerId) && Number(filters.officerId) > 0) {
-      where.addEquals("l.officer_id", Number(filters.officerId));
+      where.addEquals("l.recovery_officer_id", Number(filters.officerId));
     }
 
     const whereSql = where.buildWhere();
@@ -71,6 +71,10 @@ function createCollectionReadRepository(deps: CollectionReadRepositoryDeps) {
           l.client_id,
           c.full_name AS client_name,
           c.phone AS client_phone,
+          b.name AS branch_name,
+          b.code AS branch_code,
+          l.recovery_officer_id AS officer_id,
+          u.full_name AS officer_name,
           l.balance,
           COUNT(i.id) AS overdue_installments,
           ROUND(COALESCE(SUM(i.amount_due - i.amount_paid), 0), 2) AS overdue_amount,
@@ -80,6 +84,7 @@ function createCollectionReadRepository(deps: CollectionReadRepositoryDeps) {
             SELECT i2.id
             FROM loan_installments i2
             WHERE i2.loan_id = l.id
+              AND i2.tenant_id = l.tenant_id
               AND i2.status != 'paid'
               AND date(i2.due_date) < date('now')
             ORDER BY date(i2.due_date) ASC, i2.id ASC
@@ -88,13 +93,17 @@ function createCollectionReadRepository(deps: CollectionReadRepositoryDeps) {
           (
             SELECT COUNT(*)
             FROM collection_actions ca
-            WHERE ca.loan_id = l.id AND ca.action_status = 'open'
+            WHERE ca.loan_id = l.id
+              AND ca.tenant_id = l.tenant_id
+              AND ca.action_status = 'open'
           ) AS open_collection_actions
         FROM loans l
-        INNER JOIN clients c ON c.id = l.client_id
-        INNER JOIN loan_installments i ON i.loan_id = l.id
+        INNER JOIN clients c ON c.id = l.client_id AND c.tenant_id = l.tenant_id
+        LEFT JOIN branches b ON b.id = l.branch_id AND b.tenant_id = l.tenant_id
+        INNER JOIN loan_installments i ON i.loan_id = l.id AND i.tenant_id = l.tenant_id
+        LEFT JOIN users u ON u.id = l.recovery_officer_id AND u.tenant_id = l.tenant_id
         ${whereSql}
-        GROUP BY l.id, l.client_id, c.full_name, c.phone, l.balance
+        GROUP BY l.id, l.client_id, c.full_name, c.phone, b.name, b.code, l.recovery_officer_id, u.full_name, l.balance
         HAVING CAST(julianday(date('now')) - julianday(date(MIN(i.due_date))) AS INTEGER) >= ?
         ORDER BY ${sortColumn} ${sortOrder}, l.id DESC
         LIMIT ? OFFSET ?
@@ -108,7 +117,7 @@ function createCollectionReadRepository(deps: CollectionReadRepositoryDeps) {
         FROM (
           SELECT l.id
           FROM loans l
-          INNER JOIN loan_installments i ON i.loan_id = l.id
+          INNER JOIN loan_installments i ON i.loan_id = l.id AND i.tenant_id = l.tenant_id
           ${whereSql}
           GROUP BY l.id
           HAVING CAST(julianday(date('now')) - julianday(date(MIN(i.due_date))) AS INTEGER) >= ?
@@ -136,7 +145,7 @@ function createCollectionReadRepository(deps: CollectionReadRepositoryDeps) {
     }
 
     if (Number.isInteger(filters.officerId) && Number(filters.officerId) > 0) {
-      where.addEquals("l.officer_id", Number(filters.officerId));
+      where.addEquals("l.recovery_officer_id", Number(filters.officerId));
     }
 
     if (filters.scopeCondition?.sql) {
@@ -155,14 +164,15 @@ function createCollectionReadRepository(deps: CollectionReadRepositoryDeps) {
           ca.action_type,
           ca.action_note,
           ca.promise_date,
+          ca.promise_amount,
           ca.next_follow_up_date,
           ca.action_status,
           ca.created_by_user_id,
           ca.created_at,
           u.full_name AS created_by_name
         FROM collection_actions ca
-        INNER JOIN loans l ON l.id = ca.loan_id
-        LEFT JOIN users u ON u.id = ca.created_by_user_id
+        INNER JOIN loans l ON l.id = ca.loan_id AND l.tenant_id = ca.tenant_id
+        LEFT JOIN users u ON u.id = ca.created_by_user_id AND u.tenant_id = ca.tenant_id
         ${whereSql}
         ORDER BY ca.id DESC
         LIMIT ? OFFSET ?
@@ -174,7 +184,7 @@ function createCollectionReadRepository(deps: CollectionReadRepositoryDeps) {
       `
         SELECT COUNT(*) AS total
         FROM collection_actions ca
-        INNER JOIN loans l ON l.id = ca.loan_id
+        INNER JOIN loans l ON l.id = ca.loan_id AND l.tenant_id = ca.tenant_id
         ${whereSql}
       `,
       queryParams,

@@ -335,6 +335,8 @@ function validateEnvironment(env: NodeJS.ProcessEnv = process.env): ValidationRe
       const parsed = new URL(String(env.PASSWORD_RESET_WEBHOOK_URL));
       if (!["http:", "https:"].includes(parsed.protocol)) {
         errors.push("PASSWORD_RESET_WEBHOOK_URL must use http or https.");
+      } else if (isProduction && parsed.protocol !== "https:") {
+        errors.push("PASSWORD_RESET_WEBHOOK_URL must use HTTPS in production.");
       }
     } catch (_error) {
       errors.push("PASSWORD_RESET_WEBHOOK_URL must be a valid URL.");

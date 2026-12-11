@@ -421,17 +421,20 @@ export function DashboardPage() {
   const collectionCoverage = scheduledDueToday > 0 ? Math.min(1, collectionsToday / scheduledDueToday) : 0
   const repaidLoanCount = Number(collectionsSummary.loans_with_repayments || collectionsSummary.unique_loans || 0)
   const totalArrears = Number(arrearsSummary.pre_npl_arrears_amount || arrearsSummary.total_arrears_amount || overdueAmount)
-  const par30Balance = Number(arrearsSummary.par30_balance || arrearsSummary.par1_balance || 0)
+  const par1Balance = Number(arrearsSummary.par1_balance ?? 0)
+  const par30Balance = Number(arrearsSummary.par30_balance ?? 0)
   const par60Balance = Number(arrearsSummary.par60_balance || 0)
   const par90Balance = Number(arrearsSummary.par90_balance || 0)
   const nplBalance = Number(arrearsSummary.npl_balance || 0)
   const nplLoanCount = Number(arrearsSummary.npl_count || 0)
-  const portfolioAtRiskBalance = Number(arrearsSummary.at_risk_balance || (par30Balance + par60Balance + par90Balance + nplBalance))
+  const portfolioAtRiskBalance = Number(arrearsSummary.at_risk_balance ?? par1Balance)
+  const par1RatioFallback = outstandingBalance > 0 ? par1Balance / outstandingBalance : 0
   const par30RatioFallback = outstandingBalance > 0 ? par30Balance / outstandingBalance : 0
   const par60RatioFallback = outstandingBalance > 0 ? par60Balance / outstandingBalance : 0
   const par90RatioFallback = outstandingBalance > 0 ? par90Balance / outstandingBalance : 0
   const nplRatioFallback = outstandingBalance > 0 ? nplBalance / outstandingBalance : 0
   const portfolioAtRiskRatioFallback = outstandingBalance > 0 ? portfolioAtRiskBalance / outstandingBalance : 0
+  const par1Ratio = Number(arrearsSummary.par1_ratio ?? par1RatioFallback)
   const par30Ratio = Number(arrearsSummary.par30_ratio ?? par30RatioFallback)
   const par60Ratio = Number(arrearsSummary.par60_ratio ?? par60RatioFallback)
   const par90Ratio = Number(arrearsSummary.par90_ratio ?? par90RatioFallback)
@@ -568,6 +571,18 @@ export function DashboardPage() {
       officerId: officerIdFilter,
     })
   ), [branchIdFilter, officerIdFilter, todayBusinessDate])
+  const par1ArrearsReportFilterParams = useMemo(() => (
+    buildDashboardReportFilterParams({
+      reportId: 'operations-red-flag',
+      categoryId: 'operations',
+      datePreset: 'custom_range',
+      customDateFrom: todayBusinessDate,
+      customDateTo: todayBusinessDate,
+      officeId: branchIdFilter,
+      officerId: officerIdFilter,
+      extraParams: { minimumDaysPastDue: '1' },
+    })
+  ), [branchIdFilter, officerIdFilter, todayBusinessDate])
   const par30ArrearsReportFilterParams = useMemo(() => (
     buildDashboardReportFilterParams({
       reportId: 'operations-red-flag',
@@ -577,7 +592,7 @@ export function DashboardPage() {
       customDateTo: todayBusinessDate,
       officeId: branchIdFilter,
       officerId: officerIdFilter,
-      extraParams: { agingBucket: '1_30' },
+      extraParams: { minimumDaysPastDue: '30' },
     })
   ), [branchIdFilter, officerIdFilter, todayBusinessDate])
   const par60ArrearsReportFilterParams = useMemo(() => (
@@ -589,7 +604,7 @@ export function DashboardPage() {
       customDateTo: todayBusinessDate,
       officeId: branchIdFilter,
       officerId: officerIdFilter,
-      extraParams: { agingBucket: '31_60' },
+      extraParams: { minimumDaysPastDue: '60' },
     })
   ), [branchIdFilter, officerIdFilter, todayBusinessDate])
   const par90ArrearsReportFilterParams = useMemo(() => (
@@ -601,7 +616,7 @@ export function DashboardPage() {
       customDateTo: todayBusinessDate,
       officeId: branchIdFilter,
       officerId: officerIdFilter,
-      extraParams: { agingBucket: '61_90' },
+      extraParams: { minimumDaysPastDue: '90' },
     })
   ), [branchIdFilter, officerIdFilter, todayBusinessDate])
   const highRiskArrearsReportFilterParams = useMemo(() => (
@@ -617,6 +632,11 @@ export function DashboardPage() {
     })
   ), [branchIdFilter, officerIdFilter, todayBusinessDate])
   const scaffoldShortcutTargets = useMemo(() => ({
+    par1: {
+      destinationRoute: '/reports',
+      filterParams: par1ArrearsReportFilterParams,
+      ariaLabel: 'Open arrears report for PAR 1+ accounts in this dashboard scope',
+    },
     par30: {
       destinationRoute: '/reports',
       filterParams: par30ArrearsReportFilterParams,
@@ -683,6 +703,7 @@ export function DashboardPage() {
     collectionsDueTodayReportFilterParams,
     collectionsTodayReportFilterParams,
     highRiskArrearsReportFilterParams,
+    par1ArrearsReportFilterParams,
     par30ArrearsReportFilterParams,
     par60ArrearsReportFilterParams,
     par90ArrearsReportFilterParams,
@@ -754,8 +775,8 @@ export function DashboardPage() {
       label: 'Disbursed today',
       value: String(dailyDisbursedLoans),
       meta: dailyDisbursedLoans > 0
-        ? `New ${dailyNewDisbursements} / Repeat ${dailyRepeatDisbursements}`
-        : 'No loans disbursed yet today',
+        ? `New ${dailyNewDisbursements} · Repeat ${dailyRepeatDisbursements}`
+        : 'Loans issued',
       destinationRoute: '/reports',
       filterParams: todayDisbursementsReportFilterParams,
       ariaLabel: "Open today's disbursement report for this dashboard scope",
@@ -764,7 +785,7 @@ export function DashboardPage() {
     {
       label: 'New today',
       value: String(dailyNewDisbursements),
-      meta: 'First-time customer disbursements today',
+      meta: 'First-time borrowers',
       destinationRoute: '/reports',
       filterParams: todayDisbursementsReportFilterParams,
       ariaLabel: "Open today's new-customer disbursement report for this dashboard scope",
@@ -773,7 +794,7 @@ export function DashboardPage() {
     {
       label: 'Repeat today',
       value: String(dailyRepeatDisbursements),
-      meta: 'Repeat customer disbursements today',
+      meta: 'Repeat borrowers',
       destinationRoute: '/reports',
       filterParams: todayDisbursementsReportFilterParams,
       ariaLabel: "Open today's repeat-customer disbursement report for this dashboard scope",
@@ -782,7 +803,7 @@ export function DashboardPage() {
     {
       label: 'Collected today',
       value: `Ksh ${formatCurrency(collectionsToday)}`,
-      meta: 'Current dues collected in the selected scope',
+      meta: 'Scheduled dues',
       destinationRoute: '/reports',
       filterParams: collectionsTodayReportFilterParams,
       ariaLabel: 'Open the collections report for payments received today in this dashboard scope',
@@ -791,7 +812,7 @@ export function DashboardPage() {
     {
       label: 'Arrears recovered',
       value: `Ksh ${formatCurrency(arrearsCollectedToday)}`,
-      meta: 'Older overdue recoveries collected today',
+      meta: 'Past-due collections',
       destinationRoute: '/reports',
       filterParams: arrearsCollectedTodayReportFilterParams,
       ariaLabel: 'Open the collections report for overdue recoveries collected today in this dashboard scope',
@@ -802,16 +823,16 @@ export function DashboardPage() {
     {
       label: 'New customers',
       value: String(monthlyNewCustomers),
-      meta: `Registered from ${monthStartBusinessDate} to ${todayBusinessDate}`,
+      meta: 'Registered this month',
       destinationRoute: '/reports',
       filterParams: monthlyCustomersReportFilterParams,
       ariaLabel: 'Open the customers report for this dashboard month',
       toneClass: monthlyNewCustomers > 0 ? styles.textGreen : '',
     },
     {
-      label: 'Disbursed this month',
+      label: 'Loans disbursed',
       value: String(monthlyDisbursedLoans),
-      meta: `New ${monthlyNewDisbursements} / Repeat ${monthlyRepeatDisbursements}`,
+      meta: `New ${monthlyNewDisbursements} · Repeat ${monthlyRepeatDisbursements}`,
       destinationRoute: '/reports',
       filterParams: monthlyDisbursementsReportFilterParams,
       ariaLabel: 'Open the disbursement report for this dashboard month',
@@ -820,7 +841,7 @@ export function DashboardPage() {
     {
       label: 'Declined loans',
       value: String(monthlyDeclinedLoans),
-      meta: 'Applications declined this month',
+      meta: 'Applications declined',
       destinationRoute: '/loans',
       filterParams: rejectedLoansFilterParams,
       ariaLabel: 'Open rejected loans for this dashboard scope',
@@ -1283,6 +1304,8 @@ export function DashboardPage() {
           <Suspense fallback={<section className={`${styles.panel} ${styles.scaffoldSection}`}><div className={styles.scaffoldHeader}><h2>Portfolio Risk</h2></div></section>}>
             <DashboardScaffoldPanels
               totalArrears={totalArrears}
+              par1Balance={par1Balance}
+              par1Ratio={par1Ratio}
               par30Balance={par30Balance}
               par30Ratio={par30Ratio}
               par60Balance={par60Balance}
@@ -1309,12 +1332,9 @@ export function DashboardPage() {
             <section className={`${styles.panel} ${styles.zonePanel}`}>
               <div className={styles.zoneHeaderCompact}>
                 <div>
-                  <p className={styles.zoneEyebrow}>Today&apos;s activity</p>
-                  <h2>What moved today</h2>
+                  <p className={styles.zoneEyebrow}>Today</p>
+                  <h2>Lending and collections</h2>
                 </div>
-                <p className={styles.zoneIntroCompact}>
-                  Daily lending and recovery signals stay together so the team can see throughput, borrower mix, and recoveries in one pass.
-                </p>
               </div>
 
               <div className={styles.activityGrid}>
@@ -1337,12 +1357,9 @@ export function DashboardPage() {
             <section className={`${styles.panel} ${styles.zonePanel}`}>
               <div className={styles.zoneHeaderCompact}>
                 <div>
-                  <p className={styles.zoneEyebrow}>Month-to-date</p>
-                  <h2>Portfolio scale and lending pace</h2>
+                  <p className={styles.zoneEyebrow}>Month to date</p>
+                  <h2>Portfolio and lending</h2>
                 </div>
-                <p className={styles.zoneIntroCompact}>
-                  Current book size stays visible while monthly acquisition, disbursement pace, and declines remain available without competing with the alerts zone.
-                </p>
               </div>
 
               <div className={styles.monthGrid}>
@@ -1354,7 +1371,6 @@ export function DashboardPage() {
                 >
                   <div className={styles.featureCardLabel}>Current book</div>
                   <div className={styles.featureCardValue}>Ksh {formatCurrency(outstandingBalance)}</div>
-                  <p className={styles.featureCardCopy}>Outstanding loan balance across the selected dashboard scope.</p>
                   <div className={styles.featureStats}>
                     <div className={styles.featureStat}>
                       <span>Customers</span>
@@ -1382,16 +1398,6 @@ export function DashboardPage() {
                     </DashboardMetricCard>
                   ))}
 
-                  <DashboardMetricCard
-                    className={`${styles.compactCard} ${styles.compactCardInteractive}`}
-                    destinationRoute="/clients"
-                    filterParams={dashboardListFilterParams}
-                    ariaLabel="Open the customer register for this dashboard scope"
-                  >
-                    <div className={styles.compactCardLabel}>Customers</div>
-                    <div className={styles.compactCardValue}>{borrowerCount}</div>
-                    <div className={styles.compactCardMeta}>Borrowers currently in the selected scope</div>
-                  </DashboardMetricCard>
                 </div>
               </div>
             </section>

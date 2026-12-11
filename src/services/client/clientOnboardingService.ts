@@ -11,8 +11,6 @@ import {
   deriveOnboardingStatus,
   deriveOnboardingNextStep,
   hasDuplicateNationalId,
-  MIN_REQUIRED_COLLATERALS,
-  MIN_REQUIRED_GUARANTORS,
 } from "./clientValidation.js";
 
 type UserLike = AuthSessionUser & Record<string, unknown>;
@@ -116,30 +114,20 @@ export function createClientOnboardingService(deps: {
       && String(clientRow.longitude).trim() !== ""
       && Number.isFinite(Number(clientRow.latitude))
       && Number.isFinite(Number(clientRow.longitude));
-    const guarantorDocumentsComplete =
-      guarantorCount >= MIN_REQUIRED_GUARANTORS && guarantorDocumentCount >= MIN_REQUIRED_GUARANTORS;
-    const collateralDocumentsComplete =
-      collateralCount >= MIN_REQUIRED_COLLATERALS && collateralDocumentCount >= MIN_REQUIRED_COLLATERALS;
+    const guarantorDocumentsComplete = guarantorCount > 0 && guarantorDocumentCount >= guarantorCount;
+    const collateralDocumentsComplete = collateralCount > 0 && collateralDocumentCount >= collateralCount;
     const feesPaid = String(clientRow?.fee_payment_status || "unpaid").toLowerCase() === "paid";
     const kycStatus = String(clientRow?.kyc_status || "pending").toLowerCase();
     const nextStatus = deriveOnboardingStatus({
       hasProfilePhoto,
       hasPinnedLocation,
       kycStatus,
-      hasGuarantor: guarantorCount >= MIN_REQUIRED_GUARANTORS,
-      guarantorDocumentsComplete,
-      hasCollateral: collateralCount >= MIN_REQUIRED_COLLATERALS,
-      collateralDocumentsComplete,
       feesPaid,
     });
     const nextStep = deriveOnboardingNextStep({
       hasProfilePhoto,
       hasPinnedLocation,
       kycStatus,
-      hasGuarantor: guarantorCount >= MIN_REQUIRED_GUARANTORS,
-      guarantorDocumentsComplete,
-      hasCollateral: collateralCount >= MIN_REQUIRED_COLLATERALS,
-      collateralDocumentsComplete,
       feesPaid,
     });
 
@@ -1116,9 +1104,9 @@ export function createClientOnboardingService(deps: {
     const checklist = {
       profilePhotoAdded: onboarding.hasProfilePhoto,
       locationCaptured: onboarding.hasPinnedLocation,
-      guarantorAdded: onboarding.guarantorCount >= MIN_REQUIRED_GUARANTORS,
+      guarantorAdded: onboarding.guarantorCount > 0,
       guarantorDocumentsComplete: onboarding.guarantorDocumentsComplete,
-      collateralAdded: onboarding.collateralCount >= MIN_REQUIRED_COLLATERALS,
+      collateralAdded: onboarding.collateralCount > 0,
       collateralDocumentsComplete: onboarding.collateralDocumentsComplete,
       feesPaid: onboarding.feesPaid,
       complete,

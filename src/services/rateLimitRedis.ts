@@ -1,6 +1,7 @@
 import { rateLimit } from "express-rate-limit";
 import type { Store } from "express-rate-limit";
 import { Redis } from "ioredis";
+import { getSafeErrorType } from "../utils/logRedaction.js";
 
 type CounterWindowResult = {
   count: number;
@@ -59,7 +60,11 @@ async function resolveRedisClient(): Promise<Redis | null> {
       } catch (error) {
         if (!redisWarningLogged) {
           redisWarningLogged = true;
-          console.warn("rate_limit.redis_unavailable", error);
+          process.stderr.write(JSON.stringify({
+            level: "warn",
+            message: "rate_limit.redis_unavailable",
+            errorType: getSafeErrorType(error),
+          }) + "\n");
         }
         return null;
       }

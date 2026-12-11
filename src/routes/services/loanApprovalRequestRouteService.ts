@@ -2,6 +2,7 @@
 import type { ClientHierarchyServiceLike } from "../../types/routeDeps.js";
 import { createLoanApprovalRequestReadRepository } from "../../repositories/loanApprovalRequestReadRepository.js";
 import { applyRbacPolicy } from "../../middleware/rbacPolicy.js";
+import { getCurrentTenantId } from "../../utils/tenantStore.js";
 
 type LoanApprovalRequestRouteOptions = {
   app: RouteRegistrar;
@@ -180,15 +181,15 @@ function registerLoanApprovalRequestRoutes(options: LoanApprovalRequestRouteOpti
               ar.created_at,
               ar.updated_at
             FROM approval_requests ar
-            INNER JOIN loans l ON l.id = ar.loan_id
-            LEFT JOIN clients c ON c.id = l.client_id
-            LEFT JOIN branches b ON b.id = ar.branch_id
-            INNER JOIN users maker ON maker.id = ar.requested_by_user_id
-            LEFT JOIN users checker ON checker.id = ar.checker_user_id
-            WHERE ar.id = ?
+            INNER JOIN loans l ON l.id = ar.loan_id AND l.tenant_id = ar.tenant_id
+            LEFT JOIN clients c ON c.id = l.client_id AND c.tenant_id = l.tenant_id
+            LEFT JOIN branches b ON b.id = ar.branch_id AND b.tenant_id = ar.tenant_id
+            INNER JOIN users maker ON maker.id = ar.requested_by_user_id AND maker.tenant_id = ar.tenant_id
+            LEFT JOIN users checker ON checker.id = ar.checker_user_id AND checker.tenant_id = ar.tenant_id
+            WHERE ar.id = ? AND ar.tenant_id = ?
             LIMIT 1
           `,
-          [requestId],
+          [requestId, getCurrentTenantId()],
         );
         const row = rows[0];
         if (!row || !hierarchyService.isBranchInScope(scope, row.branch_id)) {

@@ -6,6 +6,7 @@ import type {
   GetClientOnboardingStatusQuery,
 } from "../queries/ClientQueries.js";
 import { getCurrentTenantId } from "../../../utils/tenantStore.js";
+import { deriveOnboardingStatus } from "../../../services/client/clientValidation.js";
 
 type DbRow = Record<string, unknown>;
 type DbGet = (sql: string, params?: unknown[]) => Promise<DbRow | null | undefined>;
@@ -61,7 +62,8 @@ export class GetClientDetailsHandler {
   async getOnboardingStatus(query: GetClientOnboardingStatusQuery): Promise<ClientOnboardingStatusDto | null> {
     const tenantId = getCurrentTenantId();
     const client = await this.get(
-      `SELECT id, kyc_status, onboarding_status, fee_payment_status, fees_paid_at
+      `SELECT id, kyc_status, onboarding_status, fee_payment_status, fees_paid_at,
+              photo_url, latitude, longitude
        FROM clients WHERE id = ? AND tenant_id = ?`,
       [query.clientId, tenantId],
     );
@@ -76,15 +78,26 @@ export class GetClientDetailsHandler {
     const collateralCount = Number(collateralRow?.cnt ?? 0);
     const kycVerified     = String(client.kyc_status || "").toLowerCase() === "verified";
     const feesPaid        = String(client.fee_payment_status || "").toLowerCase() === "paid";
+    const hasProfilePhoto = Boolean(String(client.photo_url || "").trim());
+    const hasPinnedLocation = client.latitude != null
+      && client.longitude != null
+      && Number.isFinite(Number(client.latitude))
+      && Number.isFinite(Number(client.longitude));
     const blockers: string[] = [];
-    if (!kycVerified)     blockers.push("kyc_not_verified");
-    if (!feesPaid)        blockers.push("fees_unpaid");
-    if (guarantorCount === 0) blockers.push("no_guarantor");
-    if (collateralCount === 0) blockers.push("no_collateral");
+    if (!hasPinnedLocation) blockers.push("location_missing");
+    if (!kycVerified) blockers.push("kyc_not_verified");
+    if (!hasProfilePhoto) blockers.push("profile_photo_missing");
+    if (!feesPaid) blockers.push("fees_unpaid");
+    const onboardingStatus = deriveOnboardingStatus({
+      hasProfilePhoto,
+      hasPinnedLocation: Boolean(hasPinnedLocation),
+      kycStatus: String(client.kyc_status || "pending"),
+      feesPaid,
+    });
 
     return {
       clientId:               query.clientId,
-      onboarding_status:      String(client.onboarding_status || "registered"),
+      onboarding_status:      onboardingStatus || String(client.onboarding_status || "registered"),
       kyc_status:             String(client.kyc_status || "pending"),
       fee_payment_status:     String(client.fee_payment_status || "unpaid"),
       fees_paid_at:           client.fees_paid_at ? String(client.fees_paid_at) : null,
@@ -107,14 +120,14 @@ export class GetClientDetailsHandler {
       this.get(
         `SELECT
            COUNT(*) AS total_loans,
-           SUM(CASE WHEN status IN ('active','restructured') THEN 1 ELSE 0 END) AS active_loans,
+           SUM(CASE WHEN status IN ('active','overdue','restructured') THEN 1 ELSE 0 END) AS active_loans,
            SUM(CASE WHEN status = 'closed'        THEN 1 ELSE 0 END) AS closed_loans,
            SUM(CASE WHEN status = 'written_off'   THEN 1 ELSE 0 END) AS written_off_loans,
            SUM(CASE WHEN status = 'pending_approval' THEN 1 ELSE 0 END) AS pending_approval_loans,
            COALESCE(SUM(CASE WHEN disbursed_at IS NOT NULL THEN principal ELSE 0 END), 0)
              AS total_principal_disbursed,
            COALESCE(SUM(repaid_total), 0) AS total_repaid,
-           COALESCE(SUM(CASE WHEN status IN ('active','restructured') THEN balance ELSE 0 END), 0)
+           COALESCE(SUM(CASE WHEN status IN ('active','overdue','restructured') THEN balance ELSE 0 END), 0)
              AS total_outstanding_balance,
            MIN(disbursed_at) AS first_disbursed_at,
            MAX(disbursed_at) AS latest_disbursed_at

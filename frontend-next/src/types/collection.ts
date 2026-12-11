@@ -22,6 +22,13 @@ export type CollectionOverdueRow = {
   branch_code?: string | null
 }
 
+export type RecoveryOfficer = {
+  id: number
+  full_name: string
+  branch_id: number
+  branch_name: string | null
+}
+
 export type PagedResponse<T> = {
   data: T[]
   paging: {
@@ -39,9 +46,10 @@ export type CollectionAction = {
   id: number
   loan_id: number
   installment_id: number | null
-  action_type: 'contact_attempt' | 'promise_to_pay' | 'note' | 'status_change'
+  action_type: 'contact_attempt' | 'field_visit' | 'demand_notice' | 'promise_to_pay' | 'note' | 'status_change'
   action_note: string | null
   promise_date: string | null
+  promise_amount: number | null
   next_follow_up_date: string | null
   action_status: 'open' | 'completed' | 'cancelled'
   created_by_user_id: number
@@ -51,9 +59,14 @@ export type CollectionAction = {
 export type CreateCollectionActionPayload = {
   loanId: number
   installmentId?: number
-  actionType: 'contact_attempt' | 'promise_to_pay' | 'note' | 'status_change'
+  actionType: 'contact_attempt' | 'field_visit' | 'demand_notice' | 'promise_to_pay' | 'note' | 'status_change'
   actionNote?: string
   promiseDate?: string
+  promiseAmount?: number
   nextFollowUpDate?: string
   actionStatus?: 'open' | 'completed' | 'cancelled'
+}
+
+export type AssignRecoveryOfficerPayload = {
+  officerId: number | null
 }

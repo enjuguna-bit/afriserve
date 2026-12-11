@@ -126,12 +126,14 @@ export interface UploadRouteDeps {
   documentStorage: {
     maxFileSizeBytes: number;
     storeClientDocument: (payload: {
+      tenantId: string;
       clientId: number;
       documentType: "photo" | "id_document" | "guarantor_id_document" | "collateral_document";
       fileBuffer: Buffer;
       mimeType: string;
       originalName: string;
     }) => Promise<{ url: string; objectKey: string; storageDriver: "local" | "s3" }>;
+    readClientDocument: (objectKey: string, tenantId: string) => Promise<{ buffer: Buffer; mimeType: string }>;
   };
   reportCache?: ReportCacheLike | null;
 }

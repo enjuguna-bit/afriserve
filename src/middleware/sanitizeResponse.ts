@@ -1,4 +1,9 @@
 import type { NextFunction, Request, Response } from "express";
+import { getCurrentTenantId } from "../utils/tenantStore.js";
+import {
+  createSignedClientDocumentUrl,
+  extractClientDocumentObjectKey,
+} from "../utils/privateDocumentUrls.js";
 
 const sensitiveKeys = new Set([
   "password_hash",
@@ -15,6 +20,8 @@ const sensitiveKeys = new Set([
   "mfa_secret",
   "totp_secret",
 ]);
+
+const documentUrlKeys = new Set(["photo_url", "id_document_url", "photoUrl", "idDocumentUrl"]);
 
 function isDecimalLike(value: unknown): value is { toString: () => string } {
   if (!value || typeof value !== "object") {
@@ -47,7 +54,14 @@ function sanitizeResponsePayload(payload: unknown): unknown {
 
   Object.entries(source).forEach(([key, value]) => {
     if (!sensitiveKeys.has(key)) {
-      result[key] = sanitizeResponsePayload(value);
+      if (documentUrlKeys.has(key) && typeof value === "string") {
+        const objectKey = extractClientDocumentObjectKey(value);
+        result[key] = objectKey
+          ? createSignedClientDocumentUrl(objectKey, getCurrentTenantId())
+          : sanitizeResponsePayload(value);
+      } else {
+        result[key] = sanitizeResponsePayload(value);
+      }
     }
   });
 

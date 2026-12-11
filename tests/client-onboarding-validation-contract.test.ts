@@ -10,15 +10,16 @@ const basePayload = {
   hasProfilePhoto: true,
   hasPinnedLocation: true,
   kycStatus: "verified",
-  hasGuarantor: true,
-  guarantorDocumentsComplete: true,
-  hasCollateral: true,
-  collateralDocumentsComplete: true,
   feesPaid: true,
 };
 
 describe("client onboarding validation contract", () => {
-  it("only marks onboarding complete when profile, KYC, documents, and fees are all present", () => {
+  it("does not require guarantors or collateral for product-independent customer onboarding", () => {
+    assert.equal(deriveOnboardingStatus(basePayload), "complete");
+    assert.equal(deriveOnboardingNextStep(basePayload), null);
+  });
+
+  it("only marks onboarding complete when profile, KYC, location, and fees are present", () => {
     assert.equal(deriveOnboardingStatus(basePayload), "complete");
     assert.equal(
       deriveOnboardingStatus({
@@ -31,20 +32,6 @@ describe("client onboarding validation contract", () => {
       deriveOnboardingStatus({
         ...basePayload,
         hasPinnedLocation: false,
-      }),
-      "kyc_verified",
-    );
-    assert.equal(
-      deriveOnboardingStatus({
-        ...basePayload,
-        guarantorDocumentsComplete: false,
-      }),
-      "kyc_verified",
-    );
-    assert.equal(
-      deriveOnboardingStatus({
-        ...basePayload,
-        collateralDocumentsComplete: false,
       }),
       "kyc_verified",
     );
@@ -65,22 +52,6 @@ describe("client onboarding validation contract", () => {
         hasProfilePhoto: false,
       }),
       "start_kyc",
-    );
-    assert.equal(
-      deriveOnboardingNextStep({
-        ...basePayload,
-        hasGuarantor: true,
-        guarantorDocumentsComplete: false,
-      }),
-      "complete_guarantor_documents",
-    );
-    assert.equal(
-      deriveOnboardingNextStep({
-        ...basePayload,
-        hasCollateral: true,
-        collateralDocumentsComplete: false,
-      }),
-      "complete_collateral_documents",
     );
     assert.equal(
       deriveOnboardingNextStep({

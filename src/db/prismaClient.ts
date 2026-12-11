@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
@@ -222,56 +223,10 @@ const basePrisma = globalForPrisma[globalClientKey] || new PrismaClientCtor(
     : undefined,
 );
 
-// ---------------------------------------------------------------------------
-// Postgres RLS hook — sets app.tenant_id on the connection before every query.
-//
-// Why $use (deprecated) instead of $extends?
-//   Prisma's $extends query extension does not expose a way to execute raw SQL
-//   before delegating to the underlying query.  $use (Prisma middleware) runs
-//   before the query and has access to basePrisma.$executeRawUnsafe.
-//   $use is deprecated in Prisma v5 in favour of $extends, but still fully
-//   functional; replace with the official solution once Prisma exposes a
-//   "before-query raw execute" hook in extensions.
-//
-// set_config(key, value, is_local):
-//   is_local = true  → SET LOCAL  (resets at end of transaction — use with
-//                                   PgBouncer in transaction mode)
-//   is_local = false → SET SESSION (persists for the connection lifetime — use
-//                                   with direct connections / session-mode pool)
-//
-//   We default to is_local = false (session scope) because Azure PostgreSQL
-//   Flexible Server is typically used without PgBouncer and Prisma does not
-//   wrap every operation in an explicit transaction.  If you add PgBouncer in
-//   transaction mode, change false → true here AND ensure every write path is
-//   wrapped in prisma.$transaction().
-// ---------------------------------------------------------------------------
-if (configuredDbClient === "postgres" && typeof (basePrisma as any).$use === "function") {
-  (basePrisma as any).$use(async (params: any, next: (params: any) => Promise<any>) => {
-    const tenantId = getCurrentTenantId();
-    try {
-      // set_config is preferred over SET SESSION because it works correctly
-      // inside and outside transactions and is injection-safe via parameterised
-      // calls.  We sanitise tenantId in tenantContext.ts (alphanumeric + - _,
-      // max 64 chars) but still use parameterised form here as defence-in-depth.
-      await (basePrisma as any).$executeRawUnsafe(
-        `SELECT set_config('app.tenant_id', $1, false)`,
-        tenantId,
-      );
-    } catch (err) {
-      // Non-fatal: if the session variable cannot be set (e.g. during health-
-      // check queries that run before full bootstrap) log and continue.  The
-      // RLS policy uses current_setting('app.tenant_id', true) with missing_ok
-      // = true, which returns NULL and the policy evaluates to false — no rows
-      // are exposed rather than all rows, so this is a safe failure mode.
-      console.error("[prismaClient] Failed to set app.tenant_id session variable:", err);
-    }
-    return next(params);
-  });
-} else if (configuredDbClient === "postgres") {
-  console.warn(
-    "[prismaClient] Prisma middleware API ($use) is unavailable; skipping session-level app.tenant_id propagation.",
-  );
-}
+// Marks work already running inside an interactive transaction whose tenant
+// setting has been installed. This prevents the query extension below from
+// opening a second transaction for each operation in that work unit.
+const tenantPrismaTransactionStorage = new AsyncLocalStorage<boolean>();
 
 // ---------------------------------------------------------------------------
 // Build the set of Prisma model names that have a tenant_id column.
@@ -283,6 +238,20 @@ const tenantScopedPrismaModels = new Set<string>(
     .filter((m) => m.fields.some((f) => f.name === "tenant_id"))
     .map((m) => m.name),
 );
+
+function withTenantPredicate(where: Record<string, any> | undefined, tenantId: string): Record<string, any> {
+  const existingAnd = where?.["AND"];
+  const andClauses = existingAnd == null
+    ? []
+    : Array.isArray(existingAnd)
+      ? existingAnd
+      : [existingAnd];
+
+  return {
+    ...(where ?? {}),
+    AND: [...andClauses, { tenant_id: tenantId }],
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Step 1: Normalisation extension (decimal / datetime coercion).
@@ -300,12 +269,11 @@ const tenantScopedPrismaModels = new Set<string>(
 //   create / createMany                               — inject tenant_id in data
 //   updateMany / deleteMany                           — inject WHERE tenant_id
 //
-// Operations intentionally NOT rewritten:
-//   findUnique — typed to require a unique-constraint key; adding tenant_id
-//               would break TypeScript types. Protected by branch-scope checks.
-//   update / delete (single) — same as above.
+// Single-record lookups and mutations retain their unique selector and append
+// tenant_id as an AND predicate. This works with extendedWhereUnique while
+// ensuring caller-supplied tenant filters cannot replace the active tenant.
 // ---------------------------------------------------------------------------
-const prisma = basePrisma
+const extendedPrisma = basePrisma
   .$extends({
     query: {
       $allModels: {
@@ -320,38 +288,50 @@ const prisma = basePrisma
     query: {
       $allModels: {
         // ── Reads ──────────────────────────────────────────────────────────
+        async findUnique({ model, args, query }: { model: string; args: any; query: (args: any) => Promise<any> }) {
+          if (tenantScopedPrismaModels.has(model)) {
+            args = { ...args, where: withTenantPredicate(args.where, getCurrentTenantId()) };
+          }
+          return query(args);
+        },
+        async findUniqueOrThrow({ model, args, query }: { model: string; args: any; query: (args: any) => Promise<any> }) {
+          if (tenantScopedPrismaModels.has(model)) {
+            args = { ...args, where: withTenantPredicate(args.where, getCurrentTenantId()) };
+          }
+          return query(args);
+        },
         async findMany({ model, args, query }: { model: string; args: any; query: (args: any) => Promise<any> }) {
           if (tenantScopedPrismaModels.has(model)) {
             const tenantId = getCurrentTenantId();
-            args = { ...args, where: { tenant_id: tenantId, ...(args.where ?? {}) } };
+            args = { ...args, where: withTenantPredicate(args.where, tenantId) };
           }
           return query(args);
         },
         async findFirst({ model, args, query }: { model: string; args: any; query: (args: any) => Promise<any> }) {
           if (tenantScopedPrismaModels.has(model)) {
             const tenantId = getCurrentTenantId();
-            args = { ...args, where: { tenant_id: tenantId, ...(args.where ?? {}) } };
+            args = { ...args, where: withTenantPredicate(args.where, tenantId) };
           }
           return query(args);
         },
         async count({ model, args, query }: { model: string; args: any; query: (args: any) => Promise<any> }) {
           if (tenantScopedPrismaModels.has(model)) {
             const tenantId = getCurrentTenantId();
-            args = { ...args, where: { tenant_id: tenantId, ...(args.where ?? {}) } };
+            args = { ...args, where: withTenantPredicate(args.where, tenantId) };
           }
           return query(args);
         },
         async aggregate({ model, args, query }: { model: string; args: any; query: (args: any) => Promise<any> }) {
           if (tenantScopedPrismaModels.has(model)) {
             const tenantId = getCurrentTenantId();
-            args = { ...args, where: { tenant_id: tenantId, ...(args.where ?? {}) } };
+            args = { ...args, where: withTenantPredicate(args.where, tenantId) };
           }
           return query(args);
         },
         async groupBy({ model, args, query }: { model: string; args: any; query: (args: any) => Promise<any> }) {
           if (tenantScopedPrismaModels.has(model)) {
             const tenantId = getCurrentTenantId();
-            args = { ...args, where: { tenant_id: tenantId, ...(args.where ?? {}) } };
+            args = { ...args, where: withTenantPredicate(args.where, tenantId) };
           }
           return query(args);
         },
@@ -359,11 +339,7 @@ const prisma = basePrisma
         async create({ model, args, query }: { model: string; args: any; query: (args: any) => Promise<any> }) {
           if (tenantScopedPrismaModels.has(model)) {
             const tenantId = getCurrentTenantId();
-            // Only set tenant_id if not explicitly provided — lets seeds and
-            // migrations override with a specific tenant.
-            if (!args.data?.tenant_id) {
-              args = { ...args, data: { ...args.data, tenant_id: tenantId } };
-            }
+            args = { ...args, data: { ...args.data, tenant_id: tenantId } };
           }
           return query(args);
         },
@@ -373,29 +349,101 @@ const prisma = basePrisma
             const data = Array.isArray(args.data) ? args.data : [args.data];
             args = {
               ...args,
-              data: data.map((item: any) => (item.tenant_id ? item : { ...item, tenant_id: tenantId })),
+              data: data.map((item: any) => ({ ...item, tenant_id: tenantId })),
             };
           }
           return query(args);
         },
         // ── Bulk mutations ─────────────────────────────────────────────────
+        async update({ model, args, query }: { model: string; args: any; query: (args: any) => Promise<any> }) {
+          if (tenantScopedPrismaModels.has(model)) {
+            const tenantId = getCurrentTenantId();
+            args = {
+              ...args,
+              where: withTenantPredicate(args.where, tenantId),
+              data: { ...args.data, tenant_id: tenantId },
+            };
+          }
+          return query(args);
+        },
+        async delete({ model, args, query }: { model: string; args: any; query: (args: any) => Promise<any> }) {
+          if (tenantScopedPrismaModels.has(model)) {
+            args = { ...args, where: withTenantPredicate(args.where, getCurrentTenantId()) };
+          }
+          return query(args);
+        },
+        async upsert({ model, args, query }: { model: string; args: any; query: (args: any) => Promise<any> }) {
+          if (tenantScopedPrismaModels.has(model)) {
+            const tenantId = getCurrentTenantId();
+            args = {
+              ...args,
+              where: withTenantPredicate(args.where, tenantId),
+              create: { ...args.create, tenant_id: tenantId },
+              update: { ...args.update, tenant_id: tenantId },
+            };
+          }
+          return query(args);
+        },
         async updateMany({ model, args, query }: { model: string; args: any; query: (args: any) => Promise<any> }) {
           if (tenantScopedPrismaModels.has(model)) {
             const tenantId = getCurrentTenantId();
-            args = { ...args, where: { tenant_id: tenantId, ...(args.where ?? {}) } };
+            args = { ...args, where: withTenantPredicate(args.where, tenantId) };
           }
           return query(args);
         },
         async deleteMany({ model, args, query }: { model: string; args: any; query: (args: any) => Promise<any> }) {
           if (tenantScopedPrismaModels.has(model)) {
             const tenantId = getCurrentTenantId();
-            args = { ...args, where: { tenant_id: tenantId, ...(args.where ?? {}) } };
+            args = { ...args, where: withTenantPredicate(args.where, tenantId) };
           }
           return query(args);
         },
       },
     },
-  });
+  })
+  .$extends(
+    Prisma.defineExtension((client: typeof basePrisma) => client.$extends({
+      name: "postgres-tenant-rls",
+      query: {
+        $allOperations({ args, query }: { args: any; query: (args: any) => Promise<any> }) {
+          if (configuredDbClient !== "postgres" || tenantPrismaTransactionStorage.getStore()) {
+            return query(args);
+          }
+
+          const tenantId = getCurrentTenantId();
+          return client.$transaction([
+            client.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`,
+            query(args),
+          ]).then((results: unknown[]) => results[1]);
+        },
+      },
+    })),
+  );
+
+// Interactive transactions must install their tenant before any work and then
+// reuse that same transaction for all operations in the callback. Query
+// extensions are otherwise wrapped in a short batch transaction per call.
+const prisma = new Proxy(extendedPrisma, {
+  get(target, property, receiver) {
+    if (property !== "$transaction" || configuredDbClient !== "postgres") {
+      return Reflect.get(target, property, receiver);
+    }
+
+    const transactionMethod = Reflect.get(target, property, target) as (...args: unknown[]) => unknown;
+    return (workOrQueries: unknown, options?: unknown) => {
+      if (typeof workOrQueries !== "function") {
+        return transactionMethod.call(target, workOrQueries, options);
+      }
+
+      return transactionMethod.call(target, async (tx: PrismaTransactionClient) => (
+        tenantPrismaTransactionStorage.run(true, async () => {
+          await tx.$executeRaw`SELECT set_config('app.tenant_id', ${getCurrentTenantId()}, true)`;
+          return (workOrQueries as (transactionClient: PrismaTransactionClient) => unknown)(tx);
+        })
+      ), options);
+    };
+  },
+});
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma[globalClientKey] = basePrisma;

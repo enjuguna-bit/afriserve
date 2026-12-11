@@ -59,7 +59,7 @@ COPY package*.json ./
 # remain available even though most devDependencies are omitted.
 RUN npm ci --omit=dev --ignore-scripts \
   && npm rebuild better-sqlite3 \
-  && npm install --no-save --ignore-scripts prisma@6.19.2
+  && npm install --no-save --ignore-scripts prisma@6.19.3
 
 # ── Stage 4: minimal production runtime ───────────────────────────────────────
 FROM node:22-bookworm-slim AS production

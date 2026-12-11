@@ -239,7 +239,7 @@ export function LoansPage() {
           <p className={styles.eyebrow}>Portfolio register</p>
           <h1>Loan Facilities</h1>
           <p className={styles.subtitle}>
-            Live firm-wide view of all loan facilities, balances, interest expectations, and application statuses.
+            Applications, balances, and repayment status.
           </p>
         </div>
         <div className={styles.heroMeta}>

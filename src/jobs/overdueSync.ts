@@ -298,9 +298,10 @@ function createOverdueSyncJob(options: OverdueSyncJobOptions) {
                ON li.loan_id = l.id
               AND li.status = 'overdue'
         WHERE l.status IN ('active', 'restructured')
+          AND l.tenant_id = ?
         GROUP BY l.id
       `,
-      [],
+      [getCurrentTenantId()],
     );
 
     if (candidateRows.length === 0) {
@@ -312,8 +313,8 @@ function createOverdueSyncJob(options: OverdueSyncJobOptions) {
       const idList = candidateRows.map((r) => Number(r["id"]));
       const placeholders = idList.map(() => "?").join(", ");
       await run(
-        `UPDATE loans SET status = 'overdue' WHERE id IN (${placeholders})`,
-        idList,
+        `UPDATE loans SET status = 'overdue' WHERE id IN (${placeholders}) AND tenant_id = ?`,
+        [...idList, getCurrentTenantId()],
       );
       if (logger && typeof logger.warn === "function") {
         logger.warn("background.overdue_sync.aggregate_path_skipped", {

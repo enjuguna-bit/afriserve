@@ -114,9 +114,7 @@ export function StakeholderCashFlowPage() {
           <p className={styles.eyebrow}>Stakeholders - Cash Flow</p>
           <h1 className={styles.pageTitle}>Cash flow status</h1>
           <p className={styles.pageSubtitle}>
-            Cumulative fund movements synchronised with the general ledger, including
-            approved capital deposits and withdrawals.
-            {data?.period ? ` Period: ${data.period}.` : ' Lifetime continuous.'}
+            Cumulative ledger movements, including approved capital. {data?.period ? `Period: ${data.period}.` : 'Lifetime.'}
           </p>
         </div>
         <div className={styles.headerActions}>

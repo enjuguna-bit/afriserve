@@ -10,6 +10,10 @@ import {
 import { LoanApplicationSubmitted } from "../domain/loan/events/LoanApplicationSubmitted.js";
 import type { DomainEventPublisher, HierarchyServiceLike } from "../types/serviceContracts.js";
 import { getClientOnboardingSnapshot } from "./loanWorkflowSnapshotService.js";
+import {
+  DEFAULT_MINIMUM_COLLATERALS,
+  DEFAULT_MINIMUM_GUARANTORS,
+} from "./client/clientValidation.js";
 import { buildLoanContractSnapshotTx, recordLoanContractVersionTx } from "./loanContractVersioning.js";
 import { calculateLoanProductPricing } from "./loanProductPricing.js";
 import { checkUserPermission } from "./permissionService.js";
@@ -196,6 +200,18 @@ function createLoanService(deps: LoanServiceDeps) {
     }
 
     const selectedProduct = await resolveLoanProduct(payload);
+    const configuredMinimumGuarantors = Number(selectedProduct["minimum_guarantors"]);
+    const configuredMinimumCollaterals = Number(selectedProduct["minimum_collaterals"]);
+    const requiredGuarantors = Number.isInteger(configuredMinimumGuarantors)
+      && configuredMinimumGuarantors >= 0
+      && configuredMinimumGuarantors <= 20
+      ? configuredMinimumGuarantors
+      : DEFAULT_MINIMUM_GUARANTORS;
+    const requiredCollaterals = Number.isInteger(configuredMinimumCollaterals)
+      && configuredMinimumCollaterals >= 0
+      && configuredMinimumCollaterals <= 20
+      ? configuredMinimumCollaterals
+      : DEFAULT_MINIMUM_COLLATERALS;
     const minTermWeeks = Number(selectedProduct["min_term_weeks"] || 0);
     const maxTermWeeks = Number(selectedProduct["max_term_weeks"] || 0);
     if (payload.termWeeks < minTermWeeks || payload.termWeeks > maxTermWeeks) {
@@ -350,14 +366,16 @@ function createLoanService(deps: LoanServiceDeps) {
           registration_fee, processing_fee,
           expected_total, balance, repaid_total,
           status, officer_id, purpose,
+          required_guarantors_snapshot, required_collaterals_snapshot,
           tenant_id, created_at
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [
           payload.clientId, selectedProduct["id"], Number(branchId), user.sub,
           payload.principal, interestRate, termMonths, payload.termWeeks,
           registrationFee, processingFee,
           expectedTotal, expectedTotal, 0,
           "pending_approval", selectedOfficerId, loanPurpose,
+          requiredGuarantors, requiredCollaterals,
           tenantId, createdAt,
         ],
       );
@@ -415,6 +433,8 @@ function createLoanService(deps: LoanServiceDeps) {
         onboardingStatus: clientOnboarding.onboarding_status,
         autoLinkedGuarantors: clientOnboarding.guarantor_count,
         autoLinkedCollaterals: clientOnboarding.collateral_count,
+        requiredGuarantors,
+        requiredCollaterals,
       }),
       ipAddress: ipAddress || null,
     });

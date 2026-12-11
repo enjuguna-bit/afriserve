@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRef } from 'react'
 import {
   addLoanGuarantor,
   addLoanCollateral,
@@ -231,8 +232,26 @@ export function useCreateLoan() {
 
 export function useCreateRepayment(loanId: number) {
   const queryClient = useQueryClient()
+  const attemptKeys = useRef(new Map<string, string>())
+  const getAttemptFingerprint = (payload: LoanRepaymentPayload) => JSON.stringify({
+    amount: Number(payload.amount),
+    note: payload.note?.trim() ?? '',
+    paymentChannel: payload.paymentChannel ?? 'manual',
+    paymentProvider: payload.paymentProvider?.trim() ?? '',
+    externalReceipt: payload.externalReceipt?.trim() ?? '',
+    externalReference: payload.externalReference?.trim() ?? '',
+    payerPhone: payload.payerPhone?.trim() ?? '',
+  })
+
   return useMutation({
-    mutationFn: (payload: LoanRepaymentPayload) => createRepayment(loanId, payload),
+    mutationFn: (payload: LoanRepaymentPayload) => {
+      const fingerprint = getAttemptFingerprint(payload)
+      const idempotencyKey = payload.clientIdempotencyKey
+        || attemptKeys.current.get(fingerprint)
+        || globalThis.crypto.randomUUID()
+      attemptKeys.current.set(fingerprint, idempotencyKey)
+      return createRepayment(loanId, { ...payload, clientIdempotencyKey: idempotencyKey })
+    },
     onMutate: async (payload) => {
       await Promise.all([
         queryClient.cancelQueries({ queryKey: queryKeys.loans.statement(loanId) }),
@@ -327,7 +346,10 @@ export function useCreateRepayment(loanId: number) {
         queryClient.setQueryData(key, data)
       })
     },
-    onSettled: () => {
+    onSettled: (_data, error, payload) => {
+      if (!error) {
+        attemptKeys.current.delete(getAttemptFingerprint(payload))
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.loans.statement(loanId), exact: true, refetchType: 'active' })
       queryClient.invalidateQueries({ queryKey: queryKeys.loans.lists(), refetchType: 'active' })
       queryClient.invalidateQueries({ queryKey: queryKeys.loans.detail(loanId), exact: true, refetchType: 'active' })

@@ -203,6 +203,63 @@ test("portfolio report honors frontend branch and report date query filters", as
   }
 });
 
+test("customer report branch breakdown does not expose other tenant branches", async () => {
+  const { baseUrl, stop, dbFilePath } = await startServer();
+
+  try {
+    const adminToken = await loginAsAdmin(baseUrl);
+    assert.ok(dbFilePath, "Expected SQLite test database path");
+    const db = new Database(String(dbFilePath));
+    let foreignBranchId: number;
+    try {
+      const sourceBranch = db.prepare(`
+        SELECT name, code, location_address, county, town, region_id
+        FROM branches
+        WHERE tenant_id = 'default'
+        ORDER BY id ASC
+        LIMIT 1
+      `).get() as {
+        name: string;
+        code: string;
+        location_address: string;
+        county: string;
+        town: string;
+        region_id: number;
+      };
+      assert.ok(sourceBranch);
+      const insert = db.prepare(`
+        INSERT INTO branches (
+          tenant_id, name, code, location_address, county, town,
+          region_id, is_active, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+      `).run(
+        "tenant-report-isolation",
+        `${sourceBranch.name} External Tenant`,
+        `${sourceBranch.code}-EXT`,
+        sourceBranch.location_address,
+        sourceBranch.county,
+        sourceBranch.town,
+        sourceBranch.region_id,
+        new Date().toISOString(),
+        new Date().toISOString(),
+      );
+      foreignBranchId = Number(insert.lastInsertRowid);
+    } finally {
+      db.close();
+    }
+
+    const response = await api(baseUrl, "/api/reports/clients", { token: adminToken });
+    assert.equal(response.status, 200);
+    assert.ok(Array.isArray(response.data.branchBreakdown));
+    assert.ok(
+      !response.data.branchBreakdown.some((row: Record<string, unknown>) => Number(row.branch_id) === foreignBranchId),
+      "Customer branch breakdown must exclude branches from other tenants",
+    );
+  } finally {
+    await stop();
+  }
+});
+
 test("portfolio report accepts multiple officer ids for subset filtering", async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
@@ -847,7 +904,7 @@ test("arrears report exposes pre-NPL arrears separately from NPL and restructure
   }
 });
 
-test("arrears report maps PAR 30, PAR 60, PAR 90, and NPL to distinct overdue ranges", async () => {
+test("arrears report maps cumulative PAR 1, PAR 30, PAR 60, PAR 90, and NPL thresholds", async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 
@@ -964,25 +1021,35 @@ test("arrears report maps PAR 30, PAR 60, PAR 90, and NPL to distinct overdue ra
 
       const summary = arrearsReport.data?.summary ?? {};
       const totalOutstandingBalance = Number(summary.total_outstanding_balance || 0);
-      assert.equal(Number(summary.par30_count || 0), 1);
-      assert.equal(Number(summary.par60_count || 0), 1);
-      assert.equal(Number(summary.par90_count || 0), 1);
+      assert.equal(Number(summary.par1_count || 0), 4);
+      assert.equal(Number(summary.par30_count || 0), 4);
+      assert.equal(Number(summary.par60_count || 0), 3);
+      assert.equal(Number(summary.par90_count || 0), 2);
       assert.equal(Number(summary.npl_count || 0), 1);
-      assert.equal(Number(Number(summary.par30_balance || 0).toFixed(2)), Number(Number(par30Balance.balance || 0).toFixed(2)));
-      assert.equal(Number(Number(summary.par60_balance || 0).toFixed(2)), Number(Number(par60Balance.balance || 0).toFixed(2)));
-      assert.equal(Number(Number(summary.par90_balance || 0).toFixed(2)), Number(Number(par90Balance.balance || 0).toFixed(2)));
+      const expectedPar1Balance = par30Balance.balance + par60Balance.balance + par90Balance.balance + nplBalance.balance;
+      const expectedPar30Balance = expectedPar1Balance;
+      const expectedPar60Balance = par60Balance.balance + par90Balance.balance + nplBalance.balance;
+      const expectedPar90Balance = par90Balance.balance + nplBalance.balance;
+      assert.equal(Number(Number(summary.par1_balance || 0).toFixed(2)), Number(expectedPar1Balance.toFixed(2)));
+      assert.equal(Number(Number(summary.par30_balance || 0).toFixed(2)), Number(expectedPar30Balance.toFixed(2)));
+      assert.equal(Number(Number(summary.par60_balance || 0).toFixed(2)), Number(expectedPar60Balance.toFixed(2)));
+      assert.equal(Number(Number(summary.par90_balance || 0).toFixed(2)), Number(expectedPar90Balance.toFixed(2)));
       assert.equal(Number(Number(summary.npl_balance || 0).toFixed(2)), Number(Number(nplBalance.balance || 0).toFixed(2)));
       assert.equal(
+        Number(Number(summary.par1_ratio || 0).toFixed(4)),
+        totalOutstandingBalance > 0 ? Number((expectedPar1Balance / totalOutstandingBalance).toFixed(4)) : 0,
+      );
+      assert.equal(
         Number(Number(summary.par30_ratio || 0).toFixed(4)),
-        totalOutstandingBalance > 0 ? Number((Number(par30Balance.balance || 0) / totalOutstandingBalance).toFixed(4)) : 0,
+        totalOutstandingBalance > 0 ? Number((expectedPar30Balance / totalOutstandingBalance).toFixed(4)) : 0,
       );
       assert.equal(
         Number(Number(summary.par60_ratio || 0).toFixed(4)),
-        totalOutstandingBalance > 0 ? Number((Number(par60Balance.balance || 0) / totalOutstandingBalance).toFixed(4)) : 0,
+        totalOutstandingBalance > 0 ? Number((expectedPar60Balance / totalOutstandingBalance).toFixed(4)) : 0,
       );
       assert.equal(
         Number(Number(summary.par90_ratio || 0).toFixed(4)),
-        totalOutstandingBalance > 0 ? Number((Number(par90Balance.balance || 0) / totalOutstandingBalance).toFixed(4)) : 0,
+        totalOutstandingBalance > 0 ? Number((expectedPar90Balance / totalOutstandingBalance).toFixed(4)) : 0,
       );
       assert.equal(
         Number(Number(summary.npl_ratio || 0).toFixed(4)),
@@ -992,6 +1059,16 @@ test("arrears report maps PAR 30, PAR 60, PAR 90, and NPL to distinct overdue ra
         Number(Number(summary.at_risk_ratio || 0).toFixed(4)),
         totalOutstandingBalance > 0 ? Number((Number(summary.at_risk_balance || 0) / totalOutstandingBalance).toFixed(4)) : 0,
       );
+
+      const par60FilteredReport = await api(
+        baseUrl,
+        `/api/reports/arrears?branchId=${branchId}&minimumDaysPastDue=60&dateTo=${encodeURIComponent("2026-03-20T20:59:59.999Z")}`,
+        { token: adminToken },
+      );
+      assert.equal(par60FilteredReport.status, 200);
+      assert.equal(par60FilteredReport.data?.minimumDaysPastDue, 60);
+      assert.equal(Number(par60FilteredReport.data?.summary?.loans_in_arrears || 0), 3);
+      assert.equal(Number(par60FilteredReport.data?.summary?.par60_count || 0), 3);
     } finally {
       db.close();
     }
@@ -1000,7 +1077,7 @@ test("arrears report maps PAR 30, PAR 60, PAR 90, and NPL to distinct overdue ra
   }
 });
 
-test("capital adequacy report uses exclusive PAR 30, PAR 60, PAR 90, and NPL buckets", async () => {
+test("capital adequacy report uses cumulative PAR 1, PAR 30, PAR 60, PAR 90, and NPL thresholds", async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 
@@ -1121,22 +1198,31 @@ test("capital adequacy report uses exclusive PAR 30, PAR 60, PAR 90, and NPL buc
       const expectedPar90Balance = Number(Number(par90Balance.balance || 0).toFixed(2));
       const expectedNplBalance = Number(Number(nplBalance.balance || 0).toFixed(2));
       const grossOutstanding = Number(payload.gross_outstanding || 0);
+      const expectedPar1Balance = Number((expectedPar30Balance + expectedPar60Balance + expectedPar90Balance + expectedNplBalance).toFixed(2));
+      const expectedCumulativePar30Balance = expectedPar1Balance;
+      const expectedCumulativePar60Balance = Number((expectedPar60Balance + expectedPar90Balance + expectedNplBalance).toFixed(2));
+      const expectedCumulativePar90Balance = Number((expectedPar90Balance + expectedNplBalance).toFixed(2));
 
-      assert.equal(Number(Number(payload.par30_balance || 0).toFixed(2)), expectedPar30Balance);
-      assert.equal(Number(Number(payload.par60_balance || 0).toFixed(2)), expectedPar60Balance);
-      assert.equal(Number(Number(payload.par90_balance || 0).toFixed(2)), expectedPar90Balance);
+      assert.equal(Number(Number(payload.par1_balance || 0).toFixed(2)), expectedPar1Balance);
+      assert.equal(Number(Number(payload.par30_balance || 0).toFixed(2)), expectedCumulativePar30Balance);
+      assert.equal(Number(Number(payload.par60_balance || 0).toFixed(2)), expectedCumulativePar60Balance);
+      assert.equal(Number(Number(payload.par90_balance || 0).toFixed(2)), expectedCumulativePar90Balance);
       assert.equal(Number(Number(payload.npl_balance || 0).toFixed(2)), expectedNplBalance);
       assert.equal(
+        Number(Number(payload.par1_ratio || 0).toFixed(4)),
+        grossOutstanding > 0 ? Number((expectedPar1Balance / grossOutstanding).toFixed(4)) : 0,
+      );
+      assert.equal(
         Number(Number(payload.par30_ratio || 0).toFixed(4)),
-        grossOutstanding > 0 ? Number((expectedPar30Balance / grossOutstanding).toFixed(4)) : 0,
+        grossOutstanding > 0 ? Number((expectedCumulativePar30Balance / grossOutstanding).toFixed(4)) : 0,
       );
       assert.equal(
         Number(Number(payload.par60_ratio || 0).toFixed(4)),
-        grossOutstanding > 0 ? Number((expectedPar60Balance / grossOutstanding).toFixed(4)) : 0,
+        grossOutstanding > 0 ? Number((expectedCumulativePar60Balance / grossOutstanding).toFixed(4)) : 0,
       );
       assert.equal(
         Number(Number(payload.par90_ratio || 0).toFixed(4)),
-        grossOutstanding > 0 ? Number((expectedPar90Balance / grossOutstanding).toFixed(4)) : 0,
+        grossOutstanding > 0 ? Number((expectedCumulativePar90Balance / grossOutstanding).toFixed(4)) : 0,
       );
       assert.equal(
         Number(Number(payload.npl_ratio || 0).toFixed(4)),

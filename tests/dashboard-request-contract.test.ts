@@ -61,17 +61,19 @@ test("dashboard arrears collected shortcut deep-links into the arrears-only coll
   assert.match(collectionsReportSource, /payments: filteredPayments/);
 });
 
-test("dashboard total arrears and PAR shortcuts deep-link into filtered arrears report buckets", () => {
+test("dashboard PAR shortcuts use cumulative DPD filters while ageing buckets stay separate", () => {
   const dashboardSource = readRepoFile("frontend-next", "src", "features", "dashboard", "pages", "DashboardPage.tsx");
   const portfolioReportsSource = readRepoFile("src", "routes", "reports", "portfolioReports.ts");
 
   assert.match(dashboardSource, /reportId: 'operations-red-flag'/);
-  assert.match(dashboardSource, /agingBucket: '1_30'/);
-  assert.match(dashboardSource, /agingBucket: '31_60'/);
-  assert.match(dashboardSource, /agingBucket: '61_90'/);
+  assert.match(dashboardSource, /minimumDaysPastDue: '1'/);
+  assert.match(dashboardSource, /minimumDaysPastDue: '30'/);
+  assert.match(dashboardSource, /minimumDaysPastDue: '60'/);
+  assert.match(dashboardSource, /minimumDaysPastDue: '90'/);
   assert.match(dashboardSource, /agingBucket: '91_plus'/);
   assert.match(portfolioReportsSource, /resolveAgingBucketFilter\(req\.query\.agingBucket, res\)/);
-  assert.match(portfolioReportsSource, /buildAgingBucketWhereSql\("days_overdue", agingBucketFilter\)/);
+  assert.match(portfolioReportsSource, /resolveMinimumDaysPastDue\(req\.query\.minimumDaysPastDue, res\)/);
+  assert.match(portfolioReportsSource, /buildArrearsDpdWhereSql\("days_overdue", agingBucketFilter, minimumDaysPastDue\)/);
   assert.match(portfolioReportsSource, /agingBucket: agingBucketFilter \|\| null/);
 });
 
@@ -92,6 +94,7 @@ test("client and loan destination pages hydrate dashboard shortcut filters from 
 test("dashboard consumes backend PAR ratio fields from the arrears summary when available", () => {
   const dashboardSource = readRepoFile("frontend-next", "src", "features", "dashboard", "pages", "DashboardPage.tsx");
 
+  assert.match(dashboardSource, /arrearsSummary\.par1_ratio/);
   assert.match(dashboardSource, /arrearsSummary\.par30_ratio/);
   assert.match(dashboardSource, /arrearsSummary\.par60_ratio/);
   assert.match(dashboardSource, /arrearsSummary\.par90_ratio/);

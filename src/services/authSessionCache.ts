@@ -1,5 +1,6 @@
 import { Redis } from "ioredis";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
+import { getSafeErrorType } from "../utils/logRedaction.js";
 import type { AuthUserRow } from "../types/auth.js";
 
 type CacheStrategy = "redis" | "memory";
@@ -79,7 +80,11 @@ async function resolveRedisClient(): Promise<Redis | null> {
         if (!redisWarningLogged) {
           redisWarningLogged = true;
           // Write to stderr so the structured log aggregator picks it up
-        process.stderr.write(JSON.stringify({ level: "warn", message: "auth.session_cache.redis_unavailable", error: error instanceof Error ? error.message : String(error) }) + "\n");
+          process.stderr.write(JSON.stringify({
+            level: "warn",
+            message: "auth.session_cache.redis_unavailable",
+            errorType: getSafeErrorType(error),
+          }) + "\n");
         }
         return null;
       }

@@ -74,7 +74,7 @@ export function SearchPage() {
       <div className={styles.header}>
         <div>
           <h1>Global Search</h1>
-          <p className={styles.muted}>Search clients by text, loans by text or ID, and transactions by numeric IDs. For instant jump navigation, use the global command menu.</p>
+          <p className={styles.muted}>Search borrowers and loans by text or ID, or transactions by numeric ID.</p>
         </div>
         <div className={styles.actions}>
           <button type="button" onClick={openCommandMenu}>Open quick search</button>

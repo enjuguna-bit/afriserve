@@ -29,6 +29,8 @@ type LoanProductFormState = {
   penaltyCapPercentOfOutstanding: string
   minTermWeeks: string
   maxTermWeeks: string
+  minimumGuarantors: string
+  minimumCollaterals: string
   isActive: boolean
 }
 
@@ -47,6 +49,8 @@ const EMPTY_FORM: LoanProductFormState = {
   penaltyCapPercentOfOutstanding: '',
   minTermWeeks: '4',
   maxTermWeeks: '52',
+  minimumGuarantors: '1',
+  minimumCollaterals: '2',
   isActive: true,
 }
 
@@ -66,6 +70,8 @@ function toPayload(form: LoanProductFormState): CreateLoanProductPayload {
     penaltyCapPercentOfOutstanding: form.penaltyCapPercentOfOutstanding.trim() ? Number(form.penaltyCapPercentOfOutstanding) : null,
     minTermWeeks: Number(form.minTermWeeks),
     maxTermWeeks: Number(form.maxTermWeeks),
+    minimumGuarantors: Number(form.minimumGuarantors),
+    minimumCollaterals: Number(form.minimumCollaterals),
     isActive: form.isActive,
   }
 }
@@ -156,6 +162,8 @@ export function LoanProductsPage() {
       penaltyCapPercentOfOutstanding: product.penalty_cap_percent_of_outstanding == null ? '' : String(product.penalty_cap_percent_of_outstanding),
       minTermWeeks: String(product.min_term_weeks),
       maxTermWeeks: String(product.max_term_weeks),
+      minimumGuarantors: String(product.minimum_guarantors ?? 1),
+      minimumCollaterals: String(product.minimum_collaterals ?? 2),
       isActive: Number(product.is_active) === 1,
     })
   }
@@ -190,7 +198,7 @@ export function LoanProductsPage() {
       <div className={styles.header}>
         <div>
           <h1>Loan Products</h1>
-          <p className={styles.muted}>Create and manage pricing bands used in new loan origination.</p>
+          <p className={styles.muted}>Rates, fees, and security rules for new loans.</p>
         </div>
         <label className={styles.inputGroup}>
           <span>Display scope</span>
@@ -245,6 +253,14 @@ export function LoanProductsPage() {
           <label className={styles.inputGroup}>
             <span>Max term (weeks)</span>
             <input type="number" min={1} value={createForm.maxTermWeeks} onChange={(event) => setCreateForm((prev) => ({ ...prev, maxTermWeeks: event.target.value }))} required />
+          </label>
+          <label className={styles.inputGroup}>
+            <span>Minimum guarantors</span>
+            <input type="number" min={0} max={20} step={1} value={createForm.minimumGuarantors} onChange={(event) => setCreateForm((prev) => ({ ...prev, minimumGuarantors: event.target.value }))} required />
+          </label>
+          <label className={styles.inputGroup}>
+            <span>Minimum collateral assets</span>
+            <input type="number" min={0} max={20} step={1} value={createForm.minimumCollaterals} onChange={(event) => setCreateForm((prev) => ({ ...prev, minimumCollaterals: event.target.value }))} required />
           </label>
           <label className={styles.inputGroup}>
             <span>Status</span>
@@ -339,6 +355,14 @@ export function LoanProductsPage() {
                           <input type="number" step="0.01" min={0} value={editForm.interestRate} onChange={(event) => setEditForm((prev) => ({ ...prev, interestRate: event.target.value }))} />
                           <input type="number" step="0.01" min={0} value={editForm.registrationFee} onChange={(event) => setEditForm((prev) => ({ ...prev, registrationFee: event.target.value }))} />
                           <input type="number" step="0.01" min={0} value={editForm.processingFee} onChange={(event) => setEditForm((prev) => ({ ...prev, processingFee: event.target.value }))} />
+                          <label className={styles.inputGroup}>
+                            <span>Min guarantors</span>
+                            <input type="number" min={0} max={20} step={1} value={editForm.minimumGuarantors} onChange={(event) => setEditForm((prev) => ({ ...prev, minimumGuarantors: event.target.value }))} />
+                          </label>
+                          <label className={styles.inputGroup}>
+                            <span>Min collateral assets</span>
+                            <input type="number" min={0} max={20} step={1} value={editForm.minimumCollaterals} onChange={(event) => setEditForm((prev) => ({ ...prev, minimumCollaterals: event.target.value }))} />
+                          </label>
                         </div>
                       ) : (
                         <>
@@ -347,6 +371,7 @@ export function LoanProductsPage() {
                           <div>Accrual: {product.interest_accrual_method === 'daily_eod' ? 'Daily accrual' : 'Upfront / flat'}</div>
                           <div>Reg fee: {formatMoney(product.registration_fee)}</div>
                           <div>Proc fee: {formatMoney(product.processing_fee)}</div>
+                          <div>Security: {product.minimum_guarantors} guarantors, {product.minimum_collaterals} collateral</div>
                           <div>Penalty daily: {product.penalty_rate_daily || 0}%</div>
                           <div>Penalty flat: {formatMoney(product.penalty_flat_amount || 0)}</div>
                           <div>Penalty base: {String(product.penalty_base_amount || 'installment_outstanding').replace(/_/g, ' ')}</div>

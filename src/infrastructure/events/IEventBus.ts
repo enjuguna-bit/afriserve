@@ -1,4 +1,5 @@
 import type { DomainEvent } from "../../domain/shared/events/DomainEvent.js";
+import type { PersistenceTransaction } from "../../domain/shared/transactions/PersistenceTransaction.js";
 
 export type EventHandler<T extends DomainEvent = DomainEvent> = (event: T) => Promise<void>;
 
@@ -18,6 +19,12 @@ export interface IEventBus {
    * Convenience wrapper — equivalent to calling publish() for each event.
    */
   publishAll(events: DomainEvent[]): Promise<void>;
+
+  /** Write events into the caller's transaction without notifying subscribers. */
+  persistAll(events: DomainEvent[], transaction: PersistenceTransaction): Promise<void>;
+
+  /** Notify local subscribers after the transaction that stored events commits. */
+  dispatchAll(events: DomainEvent[]): Promise<void>;
 
   /**
    * Register a handler for a specific event type.

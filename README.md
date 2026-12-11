@@ -121,7 +121,7 @@ This keeps the existing UI working while reducing coupling and onboarding comple
   - `JOB_QUEUE_DLQ_INSPECT_INTERVAL_MS` interval for dead-letter queue inspection/alerts (default: `60000`)
   - `JOB_QUEUE_DLQ_ALERT_THRESHOLD` minimum dead-letter count before warning logs (default: `1`)
   - `JOB_QUEUE_DLQ_RETRY_BATCH_SIZE` number of dead-letter jobs to auto-requeue per inspect cycle (default: `0` = disabled)
-  - `PASSWORD_RESET_WEBHOOK_URL` to deliver reset tokens to your notification service
+  - `PASSWORD_RESET_WEBHOOK_URL` to deliver reset tokens to your notification service (HTTPS is required in production)
   - `PASSWORD_RESET_WEBHOOK_TIMEOUT_MS` to bound webhook delivery latency (default: `5000`)
   - `LOG_LEVEL_MODULES` per-module log level overrides, e.g. `auth=debug,queue=warn`
   - `LOG_HTTP_BODIES=true` to emit redacted request/response payload previews in structured request logs
@@ -131,7 +131,6 @@ This keeps the existing UI working while reducing coupling and onboarding comple
   - `ARCHIVE_CLOSED_LOANS_AFTER_YEARS` auto-archive threshold for closed loans (default: `3`)
   - `PURGE_SOFT_DELETED_CLIENTS_AFTER_DAYS` purge threshold for soft-deleted clients with no financial dependencies (default: `180`)
   - `HIERARCHY_CACHE_TTL_MS` to configure hierarchy service cache TTL in milliseconds (default: `30000`)
-  - `ALLOW_CONSOLE_RESET_TOKENS=true` for non-production console fallback delivery
   - `REQUIRE_VERIFIED_CLIENT_KYC_FOR_LOAN_APPROVAL=true` to block loan approvals until client KYC is verified
   - `ALLOW_CONCURRENT_LOANS=true` to allow creating multiple concurrent active/restructured loans per client (default `false`)
   - `UPLOAD_STORAGE_DRIVER` (`local` or `s3`, default `local`)
@@ -244,9 +243,14 @@ Prisma schema deployment:
 
 ## Run with Docker
 
-Set `JWT_SECRET` in your shell or `.env` before starting containers.
+Copy `.env.example` to `.env`, then set `JWT_SECRET`, `POSTGRES_PASSWORD`, and
+`RABBITMQ_PASS` to unique random values before starting containers. The example
+file includes the variable names and a command for generating URL-safe secrets.
+Compose rejects missing database or broker passwords, and database, Redis, and
+RabbitMQ ports bind to loopback by default. Set `DATABASE_URL` or `RABBITMQ_URL`
+only when you need to override the in-network connection strings.
 
-1. Build and start API + Redis:
+1. Build and start the API and its dependencies:
 
    ```bash
    docker compose up --build
@@ -699,8 +703,8 @@ Reset request:
 
 Response note: reset request endpoints do not return token values.
 Delivery note:
-- If `PASSWORD_RESET_WEBHOOK_URL` is set, tokens are sent to that webhook.
-- Otherwise, in non-production (or when `ALLOW_CONSOLE_RESET_TOKENS=true`) tokens are logged to server console.
+- Reset tokens are sent only to `PASSWORD_RESET_WEBHOOK_URL`; production requires an HTTPS endpoint.
+- Without a configured webhook, delivery fails safely and tokens are never written to logs.
 
 Reset confirm:
 

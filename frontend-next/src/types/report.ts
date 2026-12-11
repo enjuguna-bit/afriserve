@@ -89,10 +89,12 @@ export type BoardSummaryReport = {
     loans_in_arrears: number
     total_arrears_amount: number
     at_risk_balance: number
+    par1_balance: number
     par30_balance: number
     par60_balance: number
     par90_balance: number
     npl_balance: number
+    par1_ratio: number
     par30_ratio: number
     par60_ratio: number
     par90_ratio: number
@@ -131,6 +133,7 @@ export type BoardSummaryReport = {
       loans_in_arrears: number
       total_arrears_amount: number
       at_risk_balance: number
+      par1_balance: number
       par30_balance: number
       par60_balance: number
       par90_balance: number
@@ -333,10 +336,12 @@ export type CapitalAdequacyReport = {
   provision_pool: number
   written_off_principal: number
   written_off_net_loss: number
+  par1_balance: number
   par30_balance: number
   par60_balance: number
   par90_balance: number
   npl_balance: number
+  par1_ratio: number
   par30_ratio: number
   par60_ratio: number
   par90_ratio: number

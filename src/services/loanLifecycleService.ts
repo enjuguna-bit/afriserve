@@ -73,6 +73,7 @@ export interface LoanLifecycleServiceDeps {
   }) => Promise<void> | void;
   invalidateReportCaches: () => Promise<void>;
   requireVerifiedClientKycForLoanApproval: boolean;
+  allowConcurrentLoans: boolean;
   generalLedgerService: GeneralLedgerServiceLike;
   publishDomainEvent?: DomainEventPublisher;
 }

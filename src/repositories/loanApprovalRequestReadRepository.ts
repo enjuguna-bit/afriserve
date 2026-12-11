@@ -1,4 +1,5 @@
 import { createSqlWhereBuilder } from "../utils/sqlBuilder.js";
+import { getCurrentTenantId } from "../utils/tenantStore.js";
 
 type DbAll = (sql: string, params?: unknown[]) => Promise<Array<Record<string, any>>>;
 
@@ -17,6 +18,7 @@ function createLoanApprovalRequestReadRepository(deps: LoanApprovalRequestReadRe
 
   async function listApprovalRequests(filters: ListApprovalRequestsFilters) {
     const where = createSqlWhereBuilder();
+    where.addEquals("ar.tenant_id", getCurrentTenantId());
     where.addEquals("ar.status", filters.status);
 
     if (filters.requestType) {
@@ -67,11 +69,11 @@ function createLoanApprovalRequestReadRepository(deps: LoanApprovalRequestReadRe
           ar.created_at,
           ar.updated_at
         FROM approval_requests ar
-        INNER JOIN loans l ON l.id = ar.loan_id
-        LEFT JOIN clients c ON c.id = l.client_id
-        LEFT JOIN branches b ON b.id = ar.branch_id
-        INNER JOIN users maker ON maker.id = ar.requested_by_user_id
-        LEFT JOIN users checker ON checker.id = ar.checker_user_id
+        INNER JOIN loans l ON l.id = ar.loan_id AND l.tenant_id = ar.tenant_id
+        LEFT JOIN clients c ON c.id = l.client_id AND c.tenant_id = l.tenant_id
+        LEFT JOIN branches b ON b.id = ar.branch_id AND b.tenant_id = ar.tenant_id
+        INNER JOIN users maker ON maker.id = ar.requested_by_user_id AND maker.tenant_id = ar.tenant_id
+        LEFT JOIN users checker ON checker.id = ar.checker_user_id AND checker.tenant_id = ar.tenant_id
         ${where.buildWhere()}
         ORDER BY ar.id DESC
       `,

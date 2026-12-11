@@ -33,7 +33,7 @@ function registerCollectionSummaryRoutes(options: CollectionManagementRouteOptio
           const scopeCondition = hierarchyService.buildScopeCondition(scope, "l.branch_id");
           const scopeSql = scopeCondition.sql ? `AND ${scopeCondition.sql}` : "";
           const filteredOfficerId = effectiveOfficerFilter.officerId;
-          const officerSql = filteredOfficerId != null ? "AND l.officer_id = ?" : "";
+          const officerSql = filteredOfficerId != null ? "AND l.recovery_officer_id = ?" : "";
           const scopedLoanParams = [tenantId, ...scopeCondition.params, ...(filteredOfficerId != null ? [filteredOfficerId] : [])];
           const totals = await get(
             `
@@ -42,7 +42,7 @@ function registerCollectionSummaryRoutes(options: CollectionManagementRouteOptio
                 COUNT(i.id) AS overdue_installments,
                 ROUND(COALESCE(SUM(i.amount_due - i.amount_paid), 0), 2) AS overdue_amount
               FROM loan_installments i
-              INNER JOIN loans l ON l.id = i.loan_id
+              INNER JOIN loans l ON l.id = i.loan_id AND l.tenant_id = i.tenant_id
               WHERE i.status != 'paid'
                 AND l.status IN ('active', 'restructured', 'overdue')
                 AND l.tenant_id = ?
@@ -64,7 +64,7 @@ function registerCollectionSummaryRoutes(options: CollectionManagementRouteOptio
                 SUM(CASE WHEN action_status = 'open' THEN 1 ELSE 0 END) AS open_collection_actions,
                 SUM(CASE WHEN action_type = 'promise_to_pay' AND action_status = 'open' THEN 1 ELSE 0 END) AS open_promises
               FROM collection_actions ca
-              INNER JOIN loans l ON l.id = ca.loan_id
+              INNER JOIN loans l ON l.id = ca.loan_id AND l.tenant_id = ca.tenant_id
               WHERE l.tenant_id = ?
                 ${actionScopeSql}
                 ${officerSql}
@@ -82,13 +82,13 @@ function registerCollectionSummaryRoutes(options: CollectionManagementRouteOptio
                   COUNT(DISTINCT i.loan_id) AS overdue_loans_for_officer,
                   ROUND(COALESCE(SUM(i.amount_due - i.amount_paid), 0), 2) AS overdue_amount_for_officer
                 FROM loan_installments i
-                INNER JOIN loans l ON l.id = i.loan_id
+                INNER JOIN loans l ON l.id = i.loan_id AND l.tenant_id = i.tenant_id
                 WHERE i.status != 'paid'
                   AND l.status IN ('active', 'restructured', 'overdue')
                   AND l.tenant_id = ?
                   AND date(i.due_date) < date('now')
                   ${scopeSql}
-                  AND l.officer_id = ?
+                  AND l.recovery_officer_id = ?
               `,
               [tenantId, ...scopeCondition.params, quickCountOfficerId],
             )

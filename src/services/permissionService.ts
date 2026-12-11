@@ -1,6 +1,7 @@
 import { all, get, run } from "../db.js";
 import { createLogger } from "./logger.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
+import { getSafeErrorType } from "../utils/logRedaction.js";
 
 const PERMISSION_DEFINITIONS = [
   { permissionId: "user.manage", description: "Create, update, activate, deactivate, and revoke user accounts" },
@@ -247,14 +248,10 @@ async function getEffectivePermissionsForUser(
       ...customPermissions.map((entry) => String(entry.permission_id || "").trim()).filter(Boolean),
     ])].sort((left, right) => left.localeCompare(right));
   } catch (error) {
-    console.error(
-      "[permissionService] Failed to load custom permissions from database, falling back to static matrix:",
-      error,
-    );
     logger.error("permissions.effective_permissions_lookup_failed", {
       userId,
       roles: normalizedRoles,
-      error,
+      errorType: getSafeErrorType(error),
     });
     return fallbackPermissions;
   }

@@ -41,6 +41,8 @@ function createLoanProductCatalogService(deps: LoanProductCatalogServiceDeps): L
           max_principal,
           min_term_weeks,
           max_term_weeks,
+          minimum_guarantors,
+          minimum_collaterals,
           is_active
         FROM loan_products
         WHERE is_active = 1
@@ -73,6 +75,8 @@ function createLoanProductCatalogService(deps: LoanProductCatalogServiceDeps): L
           max_principal,
           min_term_weeks,
           max_term_weeks,
+          minimum_guarantors,
+          minimum_collaterals,
           is_active
         FROM loan_products
         WHERE id = ?
