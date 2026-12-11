@@ -264,6 +264,83 @@ function createSimpleXlsxWorkbook({ headers, rows, title = "Report" }: CreateSim
   return createStoredZip(entries);
 }
 
+interface CreateMultiSheetXlsxWorkbookSheet {
+  name: string;
+  headers: string[];
+  rows: Array<Record<string, unknown>>;
+}
+
+interface CreateMultiSheetXlsxWorkbookOptions {
+  title?: string;
+  sheets: CreateMultiSheetXlsxWorkbookSheet[];
+}
+
+function buildMultiSheetContentTypesXml(sheetCount: number): string {
+  const overrides = Array.from({ length: sheetCount }, (_value, index) => (
+    `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
+  ));
+  return [
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">',
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>',
+    '<Default Extension="xml" ContentType="application/xml"/>',
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>',
+    ...overrides,
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>',
+    "</Types>",
+  ].join("");
+}
+
+function buildMultiSheetWorkbookXml(sheetNames: string[]): string {
+  const sheetsXml = sheetNames.map((sheetName, index) => (
+    `<sheet name="${escapeXml(sheetName)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`
+  ));
+  return [
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">',
+    "<sheets>",
+    ...sheetsXml,
+    "</sheets>",
+    "</workbook>",
+  ].join("");
+}
+
+function buildMultiSheetWorkbookRelsXml(sheetCount: number): string {
+  const sheetRels = Array.from({ length: sheetCount }, (_value, index) => (
+    `<Relationship Id="rId${index + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${index + 1}.xml"/>`
+  ));
+  return [
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">',
+    ...sheetRels,
+    `<Relationship Id="rId${sheetCount + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`,
+    "</Relationships>",
+  ].join("");
+}
+
+function createMultiSheetXlsxWorkbook({ title = "Report", sheets }: CreateMultiSheetXlsxWorkbookOptions): Buffer {
+  const safeSheets = Array.isArray(sheets) && sheets.length > 0
+    ? sheets
+    : [{ name: title, headers: ["No data"], rows: [] }];
+  const safeSheetNames = safeSheets.map((sheet) => (
+    sheet.name.replace(/[\\/*?:[\]]/g, "").trim().slice(0, 31) || "Report"
+  ));
+
+  const entries = [
+    { name: "[Content_Types].xml", data: Buffer.from(buildMultiSheetContentTypesXml(safeSheets.length), "utf8") },
+    { name: "_rels/.rels", data: Buffer.from(rootRelsXml, "utf8") },
+    { name: "xl/workbook.xml", data: Buffer.from(buildMultiSheetWorkbookXml(safeSheetNames), "utf8") },
+    { name: "xl/_rels/workbook.xml.rels", data: Buffer.from(buildMultiSheetWorkbookRelsXml(safeSheets.length), "utf8") },
+    { name: "xl/styles.xml", data: Buffer.from(stylesXml, "utf8") },
+    ...safeSheets.map((sheet, index) => ({
+      name: `xl/worksheets/sheet${index + 1}.xml`,
+      data: Buffer.from(buildSheetXml(sheet.headers, sheet.rows), "utf8"),
+    })),
+  ];
+  return createStoredZip(entries);
+}
+
 export {
   createSimpleXlsxWorkbook,
+  createMultiSheetXlsxWorkbook,
 };

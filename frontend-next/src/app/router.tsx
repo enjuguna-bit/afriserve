@@ -28,6 +28,7 @@ const BranchManagementPage    = lazy(() => import('../features/admin/pages/Branc
 const GuarantorsPage          = lazy(() => import('../features/risk/pages/GuarantorsPage').then((m) => ({ default: m.GuarantorsPage })))
 const CollateralAssetsPage    = lazy(() => import('../features/risk/pages/CollateralAssetsPage').then((m) => ({ default: m.CollateralAssetsPage })))
 const MobileMoneyDashboardPage = lazy(() => import('../features/mobile-money/pages/MobileMoneyDashboardPage').then((m) => ({ default: m.MobileMoneyDashboardPage })))
+const StatementIntelligencePage = lazy(() => import('../features/mobile-money/pages/StatementIntelligencePage').then((m) => ({ default: m.StatementIntelligencePage })))
 const AccountingDashboardPage = lazy(() => import('../features/accounting/pages/AccountingDashboardPage').then((m) => ({ default: m.AccountingDashboardPage })))
 const AuditLogsPage           = lazy(() => import('../features/system/pages/AuditLogsPage').then((m) => ({ default: m.AuditLogsPage })))
 const HierarchyManagementPage = lazy(() => import('../features/system/pages/HierarchyManagementPage').then((m) => ({ default: m.HierarchyManagementPage })))
@@ -111,6 +112,12 @@ export const appRouter = createBrowserRouter([
           { path: 'guarantors',        element: withSuspense(<GuarantorsPage />) },
           { path: 'collateral-assets', element: withSuspense(<CollateralAssetsPage />) },
           { path: 'mobile-money',      element: withSuspense(<MobileMoneyDashboardPage />) },
+          {
+            element: <RequireRole allowedRoles={['admin', 'finance', 'operations_manager']} />,
+            children: [
+              { path: 'mobile-money/intelligence', element: withSuspense(<StatementIntelligencePage />) },
+            ],
+          },
           {
             element: <RequireRole allowedRoles={['admin', 'ceo', 'finance', 'operations_manager', 'area_manager']} />,
             children: [

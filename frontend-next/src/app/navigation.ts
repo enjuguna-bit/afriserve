@@ -140,7 +140,26 @@ export const sidebarNavItems: SidebarNavItem[] = [
   { to: '/dashboard',    label: 'Dashboard',    section: 'measure' },
   { to: '/reports',      label: 'Reports',      section: 'measure', roles: ALL_REPORT_ROLES },
   { to: '/accounting',   label: 'Accounting',   section: 'measure', roles: ['admin', 'finance', 'operations_manager'] },
-  { to: '/mobile-money', label: 'Mobile money', section: 'measure', roles: ['admin', 'finance', 'operations_manager'] },
+  {
+    to: '/mobile-money',
+    label: 'Mobile money',
+    section: 'measure',
+    roles: ['admin', 'finance', 'operations_manager'],
+    children: [
+      {
+        to: '/mobile-money',
+        label: 'Dashboard',
+        section: 'measure',
+        roles: ['admin', 'finance', 'operations_manager'],
+      },
+      {
+        to: '/mobile-money/intelligence',
+        label: 'Transaction intelligence',
+        section: 'measure',
+        roles: ['admin', 'finance', 'operations_manager'],
+      },
+    ],
+  },
   {
     to: '/stakeholders',
     label: 'Stakeholders',

@@ -26,6 +26,7 @@ import { registerBranchRoutes } from "../routes/branchRoutes.js";
 import { registerReportRoutes } from "../routes/reportRoutes.js";
 import registerSimplifiedReportingRoutes from "../routes/simplifiedReportingRoutes.js";
 import { registerUploadRoutes } from "../routes/uploadRoutes.js";
+import { registerStatementIntelligenceRoutes } from "../routes/statementIntelligenceRoutes.js";
 import { registerLocationRoutes } from "../routes/locationRoutes.js";
 import { registerCapitalRoutes } from "../routes/capitalRoutes.js";
 import { registerTenantRoutes } from "../routes/tenantRoutes.js";
@@ -129,6 +130,7 @@ function createApp(options: CreateAppOptions) {
   registerBranchRoutes(app, routeDeps as unknown as Parameters<typeof registerBranchRoutes>[1]);
   registerReportRoutes(app, routeDeps as unknown as Parameters<typeof registerReportRoutes>[1]);
   registerSimplifiedReportingRoutes(app, routeDeps as unknown as Parameters<typeof registerSimplifiedReportingRoutes>[1]);
+  registerStatementIntelligenceRoutes(app, routeDeps as unknown as Parameters<typeof registerStatementIntelligenceRoutes>[1]);
   registerCapitalRoutes(app, routeDeps as unknown as Parameters<typeof registerCapitalRoutes>[1]);
   registerTenantRoutes(app, routeDeps as unknown as Parameters<typeof registerTenantRoutes>[1]);
 
