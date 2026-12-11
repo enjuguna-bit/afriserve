@@ -18,7 +18,6 @@ test("creating a loan writes the loan.application.submitted outbox event on the 
       },
     });
     assert.equal(createClient.status, 201);
-
     const createLoan = await api(baseUrl, "/api/loans", {
       method: "POST",
       token: adminToken,
@@ -65,7 +64,7 @@ test("creating a loan writes the loan.application.submitted outbox event on the 
   }
 });
 
-test("creating a loan on the live route keeps onboarding links, contract versioning, and underwriting in sync", async () => {
+test("creating a loan leaves customer security unselected while preserving contract versioning", async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
 
   try {
@@ -80,10 +79,53 @@ test("creating a loan on the live route keeps onboarding links, contract version
       },
     });
     assert.equal(createClient.status, 201);
+    assert.ok(dbFilePath, "Expected sqlite database path for test verification");
+    const clientId = Number(createClient.data?.id || 0);
+
+    const createGuarantor = await api(baseUrl, `/api/clients/${clientId}/guarantors`, {
+      method: "POST",
+      token: adminToken,
+      body: {
+        fullName: "Loan Explicit Selection Guarantor",
+        phone: "+254711003102",
+        nationalId: "LES-3102",
+        monthlyIncome: 48000,
+        guaranteeAmount: 20000,
+      },
+    });
+    assert.equal(createGuarantor.status, 201);
+    const guarantorId = Number(createGuarantor.data?.guarantor?.id || 0);
+    assert.ok(guarantorId > 0);
+
+    const createCollateral = await api(baseUrl, `/api/clients/${clientId}/collaterals`, {
+      method: "POST",
+      token: adminToken,
+      body: {
+        assetType: "vehicle",
+        description: "Loan explicit selection vehicle",
+        estimatedValue: 410000,
+        registrationNumber: "LES3102",
+      },
+    });
+    assert.equal(createCollateral.status, 201);
+    const existingCollateralId = Number(createCollateral.data?.collateral?.id || 0);
+    assert.ok(existingCollateralId > 0);
+
+    const setupDatabase = new Database(dbFilePath);
+    try {
+      setupDatabase.prepare(`
+        UPDATE collateral_assets
+        SET status = 'released'
+        WHERE id = ? AND tenant_id = 'default'
+      `).run(existingCollateralId);
+    } finally {
+      setupDatabase.close();
+    }
 
     const createLoan = await api(baseUrl, "/api/loans", {
       method: "POST",
       token: adminToken,
+      skipLoanSecuritySelectionAutomation: true,
       body: {
         clientId: Number(createClient.data?.id),
         principal: 2400,
@@ -93,25 +135,29 @@ test("creating a loan on the live route keeps onboarding links, contract version
     });
     assert.equal(createLoan.status, 201);
 
-    assert.ok(dbFilePath, "Expected sqlite database path for test verification");
     const database = new Database(dbFilePath, { readonly: true });
     try {
       const loanId = Number(createLoan.data?.id || 0);
-      const clientId = Number(createClient.data?.id || 0);
 
       const loanGuarantorRow = database.prepare(`
         SELECT COUNT(*) AS total
         FROM loan_guarantors
         WHERE loan_id = ?
       `).get(loanId) as Record<string, unknown> | undefined;
-      assert.ok(Number(loanGuarantorRow?.total || 0) >= 1, "Expected onboarding guarantors to auto-link to the loan");
+      assert.equal(Number(loanGuarantorRow?.total || 0), 0, "Client guarantors require explicit loan selection");
 
       const loanCollateralRow = database.prepare(`
         SELECT COUNT(*) AS total
         FROM loan_collaterals
         WHERE loan_id = ?
       `).get(loanId) as Record<string, unknown> | undefined;
-      assert.ok(Number(loanCollateralRow?.total || 0) >= 1, "Expected onboarding collaterals to auto-link to the loan");
+      assert.equal(Number(loanCollateralRow?.total || 0), 0, "Client collateral requires explicit loan selection");
+      const releasedCollateral = database.prepare(`
+        SELECT status
+        FROM collateral_assets
+        WHERE id = ? AND tenant_id = 'default'
+      `).get(existingCollateralId) as Record<string, unknown> | undefined;
+      assert.equal(String(releasedCollateral?.status), "released", "Loan creation must not reactivate released collateral");
 
       const creationVersionRow = database.prepare(`
         SELECT event_type, created_by_user_id, snapshot_json
@@ -137,8 +183,8 @@ test("creating a loan on the live route keeps onboarding links, contract version
       `).get(loanId) as Record<string, unknown> | undefined;
       assert.ok(assessmentRow, "Expected a refreshed underwriting assessment");
       assert.equal(Number(assessmentRow?.loan_id || 0), loanId);
-      assert.ok(Number(assessmentRow?.guarantor_count || 0) >= 1);
-      assert.ok(Number(assessmentRow?.collateral_count || 0) >= 1);
+      assert.equal(Number(assessmentRow?.guarantor_count || 0), 0);
+      assert.equal(Number(assessmentRow?.collateral_count || 0), 0);
     } finally {
       database.close();
     }

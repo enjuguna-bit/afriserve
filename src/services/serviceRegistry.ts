@@ -30,7 +30,6 @@ import { RecordClientFeePaymentHandler } from "../application/client/handlers/Re
 import { DeactivateClientHandler, ReactivateClientHandler } from "../application/client/handlers/ClientStatusHandlers.js";
 import { GetClientDetailsHandler }      from "../application/client/handlers/GetClientDetailsHandler.js";
 import { LoanDisbursementSaga } from "../application/loan/sagas/LoanDisbursementSaga.js";
-import { LoanOnboardingLinkSaga } from "../application/loan/sagas/LoanOnboardingLinkSaga.js";
 import { LoanContractVersionSaga } from "../application/loan/sagas/LoanContractVersionSaga.js";
 import { LoanUnderwritingRefreshSaga } from "../application/loan/sagas/LoanUnderwritingRefreshSaga.js";
 // ClientOnboardingSaga is wired on the shared event bus here so every route
@@ -235,9 +234,6 @@ function createAppServiceRegistry(options: CreateAppServiceRegistryOptions): App
     get,
     run,
   });
-  const loanOnboardingLinkSaga = new LoanOnboardingLinkSaga({
-    executeTransaction,
-  });
   const loanContractVersionSaga = new LoanContractVersionSaga({
     executeTransaction,
   });
@@ -257,7 +253,6 @@ function createAppServiceRegistry(options: CreateAppServiceRegistryOptions): App
     allowConcurrentLoans,
     publishDomainEvent,
     loanUnderwritingService,
-    loanOnboardingLinkSaga,
     loanContractVersionSaga,
     loanUnderwritingRefreshSaga,
   });
@@ -348,7 +343,6 @@ function createAppServiceRegistry(options: CreateAppServiceRegistryOptions): App
   // any configured external broker. In-process subscribers are still called immediately.
   const eventBus: IEventBus = new OutboxEventBus(publishDomainEvent, logger);
 
-  loanOnboardingLinkSaga.register(eventBus);
   loanContractVersionSaga.register(eventBus);
   loanUnderwritingRefreshSaga.register(eventBus);
 

@@ -471,7 +471,7 @@ function createRepaymentService(deps: RepaymentServiceDeps) {
           status = CASE
             WHEN ROUND(balance - ${appliedRepaymentAmountNumber}, 2) <= 0 THEN 'closed'
             WHEN status = 'restructured' THEN 'restructured'
-            ELSE 'active'
+            ELSE status
           END
         WHERE id = ${loanId}
           AND status IN ('active', 'restructured', 'overdue')
@@ -501,6 +501,23 @@ function createRepaymentService(deps: RepaymentServiceDeps) {
       const penaltyAllocation = await allocatePenaltyFirst(tx, loanId, appliedRepaymentAmount);
       const scheduledAllocation = await allocateScheduledInstallments(tx, loanId, penaltyAllocation.remaining);
       await reconcileInstallmentStatuses(tx, loanId);
+      await tx.$executeRaw`
+        UPDATE loans
+        SET status = CASE
+          WHEN ROUND(balance, 2) <= 0 THEN 'closed'
+          WHEN status = 'restructured' THEN 'restructured'
+          WHEN EXISTS (
+            SELECT 1
+            FROM loan_installments li
+            WHERE li.loan_id = loans.id
+              AND li.tenant_id = loans.tenant_id
+              AND li.status = 'overdue'
+          ) THEN 'overdue'
+          ELSE 'active'
+        END
+        WHERE id = ${loanId}
+          AND tenant_id = ${tenantId}
+      `;
 
       const penaltyAllocatedNumber = penaltyAllocation.penaltyAllocated.toNumber();
       const interestAllocatedNumber = scheduledAllocation.interestAllocated.toNumber();

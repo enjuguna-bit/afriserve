@@ -49,7 +49,6 @@ interface LoanServiceDeps {
   loanUnderwritingService?: {
     refreshLoanAssessment: (loanId: number) => Promise<unknown>;
   } | null;
-  loanOnboardingLinkSaga?: LoanApplicationSubmittedTxHandler | null;
   loanContractVersionSaga?: LoanApplicationSubmittedTxHandler | null;
   loanUnderwritingRefreshSaga?: LoanApplicationSubmittedAsyncHandler | null;
 }
@@ -67,7 +66,6 @@ function createLoanService(deps: LoanServiceDeps) {
     allowConcurrentLoans,
     publishDomainEvent,
     loanUnderwritingService = null,
-    loanOnboardingLinkSaga = null,
     loanContractVersionSaga = null,
     loanUnderwritingRefreshSaga = null,
   } = deps;
@@ -389,10 +387,6 @@ function createLoanService(deps: LoanServiceDeps) {
         createdByUserId: Number(user.sub),
         occurredAt: new Date(createdAt),
       });
-
-      if (loanOnboardingLinkSaga) {
-        await loanOnboardingLinkSaga.handle(submittedEvent, tx);
-      }
 
       if (loanContractVersionSaga) {
         await loanContractVersionSaga.handle(submittedEvent, tx);

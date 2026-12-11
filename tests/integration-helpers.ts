@@ -265,8 +265,8 @@ export async function startServer({ envOverrides = {} as any } = {}) {
 }
 
 // Set up product-independent customer readiness and only create the security
-// records required by the selected product. The loan request links those
-// records to its application after creation.
+// records required by the selected product. Test setup explicitly selects
+// those records for the loan after application creation.
 export async function ensureClientLoanOnboarding(
   baseUrl: string,
   clientId: number,
@@ -392,6 +392,7 @@ export async function api(
     body?: any;
     headers?: Record<string, string>;
     skipLoanOnboardingAutomation?: boolean;
+    skipLoanSecuritySelectionAutomation?: boolean;
     skipRepaymentIdempotencyAutomation?: boolean;
   } = {},
 ) {
@@ -401,10 +402,12 @@ export async function api(
     body,
     headers: customHeaders = {},
     skipLoanOnboardingAutomation = false,
+    skipLoanSecuritySelectionAutomation = false,
     skipRepaymentIdempotencyAutomation = false,
   } = options;
   const normalizedMethod = String(method || "GET").toUpperCase();
   const normalizedRoute = String(route || "").split("?")[0];
+  let onboardingSecurity: { guarantorIds: number[]; collateralAssetIds: number[] } | null = null;
 
   if (
     !skipLoanOnboardingAutomation &&
@@ -426,7 +429,7 @@ export async function api(
         ? products.find((product: Record<string, unknown>) => Number(product.id) === Number(body.productId || 0))
           || (!body.productId ? products[0] : null)
         : null;
-      await ensureClientLoanOnboarding(
+      onboardingSecurity = await ensureClientLoanOnboarding(
         baseUrl,
         clientIdCandidate,
         token,
@@ -466,6 +469,41 @@ export async function api(
 
   const contentType = response.headers.get("content-type") || "";
   const data = contentType.includes("application/json") ? await response.json() : null;
+
+  if (
+    response.ok
+    && normalizedMethod === "POST"
+    && normalizedRoute === "/api/loans"
+    && token
+    && onboardingSecurity
+    && !skipLoanSecuritySelectionAutomation
+  ) {
+    const loanId = Number(data?.id || 0);
+    if (Number.isInteger(loanId) && loanId > 0) {
+      for (const guarantorId of onboardingSecurity.guarantorIds) {
+        const linked = await fetch(`${baseUrl}/api/loans/${loanId}/guarantors`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ guarantorId }),
+        });
+        if (!linked.ok) {
+          const details = await linked.text().catch(() => "");
+          throw new Error(`Could not explicitly link onboarding guarantor (${linked.status}): ${details}`);
+        }
+      }
+      for (const collateralAssetId of onboardingSecurity.collateralAssetIds) {
+        const linked = await fetch(`${baseUrl}/api/loans/${loanId}/collaterals`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ collateralAssetId }),
+        });
+        if (!linked.ok) {
+          const details = await linked.text().catch(() => "");
+          throw new Error(`Could not explicitly link onboarding collateral (${linked.status}): ${details}`);
+        }
+      }
+    }
+  }
 
   return {
     status: response.status,

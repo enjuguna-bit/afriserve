@@ -132,9 +132,16 @@ These defaults close the policy questions raised in this audit. They define inte
 - **Repayment reversals:** there is no repayment-level reversal endpoint or linked reversal record. Existing repayments lack the installment-allocation provenance needed for safe schedule restoration. Implement the approved workflow above before exposing repayment correction.
 - **Arrears snapshots:** reports currently derive arrears from the live schedule and cannot reconstruct historical balances after repayments or restructures. Add the dated snapshot store, tenant business-date job, idempotent capture, and as-of report path before labeling movement data historical.
 - **Promise outcomes:** promises have no persisted outcome state or evaluator. Add the outcome migration, tenant-scoped due-date evaluator, repayment qualification rules, audited manager override, and report/UI status before claiming automatic outcomes are active.
-- **Loan-security selection:** the onboarding saga still auto-links active security and reactivates released collateral. Replace this with explicit loan-level selection and enforce product requirements before approval.
 
 ### Environment checks still blocked
 
 - **PostgreSQL runtime verification:** both Prisma schemas validate and PostgreSQL migration contracts pass, but live migration/drift and RLS behavior need a configured PostgreSQL database and shadow database. The existing SQLite drift command compares against a stale ignored CI snapshot; that snapshot was left untouched.
 - **Accounting activation:** integration tests use `ACCOUNTING_GL_SHADOW_MODE=true`, which logs rather than posts real GL entries. Confirm staging parity and the production setting before enabling live posting.
+
+## Follow-up implementation (2026-12-11)
+
+- [x] Remove automatic loan-security linking. Customer guarantors and collateral are now linked to a loan only through the explicit loan-level selection routes; released collateral is not reactivated as part of loan creation.
+- [x] Preserve overdue loan status during a partial repayment while an overdue installment remains, and return the loan to active after the overdue installment is cleared.
+- [x] Verify the continuous customer onboarding → loan application → selected security → approval/disbursement → overdue status → idempotent repayment → arrears cure flow against isolated SQLite integration data.
+
+Verification: `tests/loan-lifecycle-continuity.test.ts` passes; `tests/loan-workflows.test.ts` passes all 35 scenarios; the full `npm test` suite passes. PostgreSQL runtime behavior and GL activation remain environment-gated as listed above.

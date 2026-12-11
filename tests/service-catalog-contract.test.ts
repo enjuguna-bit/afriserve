@@ -79,14 +79,30 @@ test("system service catalog endpoint returns grouped backend service metadata",
 });
 
 test("bootstrap exposes a shared loan service registry", async () => {
-  const bootstrap = await createBootstrapContext();
+  const previousJwtSecret = process.env.JWT_SECRET;
+  let bootstrap: Awaited<ReturnType<typeof createBootstrapContext>> | null = null;
 
-  assert.ok(bootstrap.services.serviceRegistry);
-  assert.equal(bootstrap.routeDepsBase.serviceRegistry, bootstrap.services.serviceRegistry);
-  assert.equal(typeof bootstrap.routeDepsBase.serviceRegistry.loan.loanService.createLoan, "function");
-  assert.equal(typeof bootstrap.routeDepsBase.serviceRegistry.loan.loanLifecycleService.approveLoan, "function");
-  assert.equal(typeof bootstrap.routeDepsBase.serviceRegistry.loan.loanProductCatalogService.resolveLoanProduct, "function");
-  assert.equal(typeof bootstrap.routeDepsBase.serviceRegistry.report.reportQueryService.getPortfolioReport, "function");
-  assert.equal(typeof bootstrap.routeDepsBase.serviceRegistry.report.accountingBatchService.runBatch, "function");
-  assert.equal(typeof bootstrap.routeDepsBase.serviceRegistry.report.fxRateService.listRates, "function");
+  try {
+    process.env.JWT_SECRET = "service-catalog-contract-test-secret";
+    bootstrap = await createBootstrapContext();
+
+    assert.ok(bootstrap.services.serviceRegistry);
+    assert.equal(bootstrap.routeDepsBase.serviceRegistry, bootstrap.services.serviceRegistry);
+    assert.equal(typeof bootstrap.routeDepsBase.serviceRegistry.loan.loanService.createLoan, "function");
+    assert.equal(typeof bootstrap.routeDepsBase.serviceRegistry.loan.loanLifecycleService.approveLoan, "function");
+    assert.equal(typeof bootstrap.routeDepsBase.serviceRegistry.loan.loanProductCatalogService.resolveLoanProduct, "function");
+    assert.equal(typeof bootstrap.routeDepsBase.serviceRegistry.report.reportQueryService.getPortfolioReport, "function");
+    assert.equal(typeof bootstrap.routeDepsBase.serviceRegistry.report.accountingBatchService.runBatch, "function");
+    assert.equal(typeof bootstrap.routeDepsBase.serviceRegistry.report.fxRateService.listRates, "function");
+  } finally {
+    if (bootstrap) {
+      await bootstrap.stopConsumers();
+      await bootstrap.db.closeDb();
+    }
+    if (previousJwtSecret === undefined) {
+      delete process.env.JWT_SECRET;
+    } else {
+      process.env.JWT_SECRET = previousJwtSecret;
+    }
+  }
 });

@@ -9,8 +9,10 @@ const isPostgresTestMode = String(
     || "sqlite",
 ).toLowerCase() === "postgres";
 
-test("loan lifecycle remains continuous from client onboarding through arrears tracking", { skip: isPostgresTestMode }, async () => {
-  const { baseUrl, stop, dbFilePath } = await startServer();
+test("customer onboarding flows through selected security, loan arrears, and idempotent repayment", { skip: isPostgresTestMode }, async () => {
+  const { baseUrl, stop, dbFilePath } = await startServer({
+    envOverrides: { OVERDUE_SYNC_INTERVAL_MS: "1000" },
+  });
 
   try {
     assert.ok(dbFilePath, "Expected sqlite database path");
@@ -66,6 +68,8 @@ test("loan lifecycle remains continuous from client onboarding through arrears t
       },
     });
     assert.equal(addGuarantor.status, 201);
+    const guarantorId = Number(addGuarantor.data?.guarantor?.id || 0);
+    assert.ok(guarantorId > 0);
 
     const addCollateral = await api(baseUrl, `/api/clients/${clientId}/collaterals`, {
       method: "POST",
@@ -80,6 +84,8 @@ test("loan lifecycle remains continuous from client onboarding through arrears t
       },
     });
     assert.equal(addCollateral.status, 201);
+    const collateralId = Number(addCollateral.data?.collateral?.id || 0);
+    assert.ok(collateralId > 0);
 
     const addCollateralTwo = await api(baseUrl, `/api/clients/${clientId}/collaterals`, {
       method: "POST",
@@ -94,6 +100,8 @@ test("loan lifecycle remains continuous from client onboarding through arrears t
       },
     });
     assert.equal(addCollateralTwo.status, 201);
+    const collateralTwoId = Number(addCollateralTwo.data?.collateral?.id || 0);
+    assert.ok(collateralTwoId > 0);
 
     const recordFees = await api(baseUrl, `/api/clients/${clientId}/fees`, {
       method: "POST",
@@ -144,6 +152,25 @@ test("loan lifecycle remains continuous from client onboarding through arrears t
     assert.equal(createLoan.status, 201);
     const loanId = Number(createLoan.data.id);
     assert.ok(loanId > 0);
+
+    const linkGuarantor = await api(baseUrl, `/api/loans/${loanId}/guarantors`, {
+      method: "POST",
+      token: adminToken,
+      body: {
+        guarantorId,
+        guaranteeAmount: 30000,
+      },
+    });
+    assert.equal(linkGuarantor.status, 201);
+
+    for (const collateralAssetId of [collateralId, collateralTwoId]) {
+      const linkCollateral = await api(baseUrl, `/api/loans/${loanId}/collaterals`, {
+        method: "POST",
+        token: adminToken,
+        body: { collateralAssetId },
+      });
+      assert.equal(linkCollateral.status, 201);
+    }
 
     const createdLoanDetail = await api(baseUrl, `/api/loans/${loanId}`, {
       token: adminToken,
@@ -261,20 +288,35 @@ test("loan lifecycle remains continuous from client onboarding through arrears t
       db.close();
     }
 
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const overdueDb = new Database(String(dbFilePath), { readonly: true });
+    try {
+      const overdueLoan = overdueDb.prepare(
+        "SELECT status FROM loans WHERE id = ? AND tenant_id = 'default'",
+      ).get(loanId) as Record<string, unknown> | undefined;
+      const overdueInstallment = overdueDb.prepare(
+        "SELECT status FROM loan_installments WHERE loan_id = ? AND installment_number = 1",
+      ).get(loanId) as Record<string, unknown> | undefined;
+      assert.equal(String(overdueLoan?.status), "overdue");
+      assert.equal(String(overdueInstallment?.status), "overdue");
+    } finally {
+      overdueDb.close();
+    }
+
     const arrearsListBeforeSchedule = await api(baseUrl, "/api/loans?limit=20&sortBy=id&sortOrder=desc", {
       token: adminToken,
     });
     assert.equal(arrearsListBeforeSchedule.status, 200);
     const listedLoanBeforeSchedule = arrearsListBeforeSchedule.data.data.find((row) => Number(row.id) === loanId);
     assert.ok(listedLoanBeforeSchedule, "Expected loan to appear in portfolio list before schedule lookup");
-    assert.equal(String(listedLoanBeforeSchedule.workflow_stage), "arrears");
+    assert.equal(String(listedLoanBeforeSchedule.workflow_stage), "overdue");
 
     const arrearsSchedule = await api(baseUrl, `/api/loans/${loanId}/schedule`, {
       token: adminToken,
     });
     assert.equal(arrearsSchedule.status, 200);
     assert.ok(Number(arrearsSchedule.data.workflow.installment_summary.overdue_installments || 0) >= 1);
-    assert.equal(String(arrearsSchedule.data.workflow.lifecycle_stage), "arrears");
+    assert.equal(String(arrearsSchedule.data.workflow.lifecycle_stage), "overdue");
 
     const arrearsList = await api(baseUrl, "/api/loans?limit=20&sortBy=id&sortOrder=desc", {
       token: adminToken,
@@ -282,7 +324,107 @@ test("loan lifecycle remains continuous from client onboarding through arrears t
     assert.equal(arrearsList.status, 200);
     const listedLoan = arrearsList.data.data.find((row) => Number(row.id) === loanId);
     assert.ok(listedLoan, "Expected loan to appear in portfolio list");
-    assert.equal(String(listedLoan.workflow_stage), "arrears");
+    assert.equal(String(listedLoan.workflow_stage), "overdue");
+
+    const idempotencyKey = `lifecycle-repayment-${loanId}`;
+    const repayment = await api(baseUrl, `/api/loans/${loanId}/repayments`, {
+      method: "POST",
+      token: adminToken,
+      body: {
+        amount: 50,
+        note: "Partial repayment while in arrears",
+        clientIdempotencyKey: idempotencyKey,
+      },
+    });
+    assert.equal(repayment.status, 201);
+    const repaymentId = Number(repayment.data?.repayment?.id || 0);
+    assert.ok(repaymentId > 0);
+    assert.equal(String(repayment.data?.loan?.status), "overdue");
+
+    const repaymentReplay = await api(baseUrl, `/api/loans/${loanId}/repayments`, {
+      method: "POST",
+      token: adminToken,
+      body: {
+        amount: 50,
+        note: "Partial repayment while in arrears",
+        clientIdempotencyKey: idempotencyKey,
+      },
+    });
+    assert.equal(repaymentReplay.status, 201);
+    assert.equal(Number(repaymentReplay.data?.repayment?.id || 0), repaymentId);
+
+    const repaymentHistory = await api(baseUrl, `/api/loans/${loanId}/repayments`, {
+      token: adminToken,
+    });
+    assert.equal(repaymentHistory.status, 200);
+    assert.equal(
+      repaymentHistory.data.filter((row) => Number(row.id) === repaymentId).length,
+      1,
+    );
+
+    const loanJournals = await api(baseUrl, `/api/loans/${loanId}/gl-journals`, {
+      token: adminToken,
+    });
+    assert.equal(loanJournals.status, 200);
+    const repaymentJournal = loanJournals.data.journals.find(
+      (row) => Number(row.reference_id) === repaymentId && row.reference_type === "loan_repayment",
+    );
+    assert.ok(repaymentJournal, "Expected a ledger journal for the repayment");
+    assert.equal(Number(repaymentJournal.total_debit), Number(repaymentJournal.total_credit));
+
+    const finalDb = new Database(String(dbFilePath), { readonly: true });
+    try {
+      const finalLoan = finalDb.prepare(
+        "SELECT status, balance, repaid_total FROM loans WHERE id = ? AND tenant_id = 'default'",
+      ).get(loanId) as Record<string, unknown> | undefined;
+      const finalInstallment = finalDb.prepare(
+        "SELECT status, amount_paid FROM loan_installments WHERE loan_id = ? AND installment_number = 1",
+      ).get(loanId) as Record<string, unknown> | undefined;
+      const repaymentCount = finalDb.prepare(
+        "SELECT COUNT(*) AS total FROM repayments WHERE loan_id = ? AND tenant_id = 'default'",
+      ).get(loanId) as Record<string, unknown> | undefined;
+
+      assert.equal(String(finalLoan?.status), "overdue");
+      assert.equal(Number(finalLoan?.repaid_total || 0), 50);
+      assert.equal(String(finalInstallment?.status), "overdue");
+      assert.equal(Number(finalInstallment?.amount_paid || 0), 50);
+      assert.equal(Number(repaymentCount?.total || 0), 1);
+    } finally {
+      finalDb.close();
+    }
+
+    const arrearsCurePayment = await api(baseUrl, `/api/loans/${loanId}/repayments`, {
+      method: "POST",
+      token: adminToken,
+      body: {
+        amount: 1000,
+        note: "Clear the overdue installment and restore the loan to current",
+        clientIdempotencyKey: `lifecycle-arrears-cure-${loanId}`,
+      },
+    });
+    assert.equal(arrearsCurePayment.status, 201);
+    assert.equal(String(arrearsCurePayment.data?.loan?.status), "active");
+
+    const recoveredSchedule = await api(baseUrl, `/api/loans/${loanId}/schedule`, {
+      token: adminToken,
+    });
+    assert.equal(recoveredSchedule.status, 200);
+    assert.equal(Number(recoveredSchedule.data.workflow.installment_summary.overdue_installments || 0), 0);
+    assert.equal(String(recoveredSchedule.data.workflow.lifecycle_stage), "waiting_for_dues");
+
+    const recoveredDb = new Database(String(dbFilePath), { readonly: true });
+    try {
+      const recoveredLoan = recoveredDb.prepare(
+        "SELECT status FROM loans WHERE id = ? AND tenant_id = 'default'",
+      ).get(loanId) as Record<string, unknown> | undefined;
+      const recoveredInstallment = recoveredDb.prepare(
+        "SELECT status FROM loan_installments WHERE loan_id = ? AND installment_number = 1",
+      ).get(loanId) as Record<string, unknown> | undefined;
+      assert.equal(String(recoveredLoan?.status), "active");
+      assert.equal(String(recoveredInstallment?.status), "paid");
+    } finally {
+      recoveredDb.close();
+    }
   } finally {
     await stop();
   }
