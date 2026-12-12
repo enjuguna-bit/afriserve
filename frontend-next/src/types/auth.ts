@@ -24,10 +24,12 @@ export type AuthUser = {
 export type LoginRequest = {
   email: string
   password: string
+  tenantId?: string
 }
 
 export type LoginResponse = {
   token: string
   refreshToken?: string
+  tenantId?: string
   user: AuthUser
 }

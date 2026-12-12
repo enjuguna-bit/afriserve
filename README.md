@@ -44,6 +44,7 @@ This project is a minimal microfinance system with:
 - `docs/architecture/api-route-structure.md` for canonical API route structure
 - `docs/architecture/event-driven-cqrs-multitenant-plan.md` for end-to-end flow and transition planning
 - `docs/deployment/azure.md` for the recommended Azure production deployment shape for this repo
+- `docs/deployment/cloudflare.md` for the Cloudflare Containers deployment setup
 
 ## Frontend maintainability roadmap
 

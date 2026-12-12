@@ -1,27 +1,16 @@
-import axios from 'axios'
-import { apiClient, getActiveTenantId, setActiveTenantId } from './apiClient'
+import { apiClient, setActiveTenantId } from './apiClient'
 import { tokenManager } from './tokenManager'
 import type { AuthUser, LoginRequest, LoginResponse } from '../types/auth'
 
 export async function login(payload: LoginRequest): Promise<LoginResponse> {
-  try {
-    const { data } = await apiClient.post<LoginResponse>('/auth/login', payload)
-    return data
-  } catch (error) {
-    const isUnregisteredTenant = axios.isAxiosError<{ message?: string }>(error)
-      && error.response?.status === 403
-      && error.response.data?.message === 'Tenant is not registered.'
+  const { tenantId: requestedTenantId, ...credentials } = payload
+  const requestConfig = requestedTenantId
+    ? { headers: { 'X-Tenant-ID': requestedTenantId } }
+    : undefined
 
-    if (!isUnregisteredTenant || getActiveTenantId() === 'default') {
-      throw error
-    }
-
-    // A previous tenant can remain in localStorage after a local database reset.
-    // Retry the bootstrap login once using the registered default tenant.
-    setActiveTenantId('default')
-    const { data } = await apiClient.post<LoginResponse>('/auth/login', payload)
-    return data
-  }
+  const { data } = await apiClient.post<LoginResponse>('/auth/login', credentials, requestConfig)
+  if (data.tenantId) setActiveTenantId(data.tenantId)
+  return data
 }
 
 export async function getCurrentUser(): Promise<AuthUser> {

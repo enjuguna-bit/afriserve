@@ -13,6 +13,7 @@ import styles from './LoginPage.module.css'
 const loginSchema = z.object({
   email: z.email('Enter a valid email'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
+  tenantId: z.string().regex(/^[a-zA-Z0-9_-]{0,64}$/, 'Organization ID can contain letters, numbers, _ and -'),
 })
 
 type LoginInput = z.infer<typeof loginSchema>
@@ -24,6 +25,9 @@ export function LoginPage() {
   const pushToast   = useToastStore((state) => state.pushToast)
   const fromPath    = (location.state as { from?: { pathname?: string } } | null)
     ?.from?.pathname || '/dashboard'
+  const initialTenantId = new URLSearchParams(location.search).get('tenantId')
+    || new URLSearchParams(location.search).get('tenant')
+    || ''
 
   const loginMutation = useMutation({
     mutationFn: login,
@@ -43,7 +47,7 @@ export function LoginPage() {
     formState: { errors },
   } = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '' },
+    defaultValues: { email: '', password: '', tenantId: initialTenantId },
   })
 
   const onSubmit = (data: LoginInput) => loginMutation.mutate(data)
@@ -122,6 +126,18 @@ export function LoginPage() {
           />
         </label>
         {errors.password && <span className={styles.error}>{errors.password.message}</span>}
+
+        <label>
+          Organization ID <span>(optional)</span>
+          <input
+            className={styles.input}
+            type="text"
+            autoComplete="organization"
+            placeholder="If your email is used by multiple organizations"
+            {...register('tenantId')}
+          />
+        </label>
+        {errors.tenantId && <span className={styles.error}>{errors.tenantId.message}</span>}
         {apiErrorMessage && <span className={styles.error}>{apiErrorMessage}</span>}
 
         <button type="submit" disabled={loginMutation.isPending}>

@@ -37,7 +37,9 @@
         "test:coverage": "npm run build:server && c8 --reporter=text --reporter=lcov --reporter=html --reports-dir=coverage node scripts/run-node-tests.mjs",
         "test:coverage:ci": "npm run build:server && c8 --check-coverage --lines 70 --reporter=text --reporter=lcov --reporter=html --reports-dir=coverage node scripts/run-node-tests.mjs",
         "test:unit": "npm run build:server && node scripts/run-node-tests.mjs tests/domain-*.test.ts tests/financial-precision-regression.test.ts tests/validation-hardening.test.ts tests/sql-builder.test.ts",
-        "test:coverage:unit": "npm run build:server && c8 --reporter=text --reporter=lcov --reports-dir=coverage node scripts/run-node-tests.mjs tests/domain-*.test.ts tests/financial-precision-regression.test.ts tests/validation-hardening.test.ts tests/sql-builder.test.ts"
+        "test:coverage:unit": "npm run build:server && c8 --reporter=text --reporter=lcov --reports-dir=coverage node scripts/run-node-tests.mjs tests/domain-*.test.ts tests/financial-precision-regression.test.ts tests/validation-hardening.test.ts tests/sql-builder.test.ts",
+        "deploy:cloudflare": "wrangler deploy",
+        "dev:cloudflare": "wrangler dev"
     },
     "keywords": [],
     "author": "",
@@ -90,6 +92,7 @@
         "prettier": "^3.6.2",
         "prisma": "^6.19.2",
         "tsx": "^4.21.0",
-        "typescript": "^5.9.3"
+        "typescript": "^5.9.3",
+        "wrangler": "^4.173.1"
     }
 }

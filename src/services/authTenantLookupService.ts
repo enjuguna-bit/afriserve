@@ -1,5 +1,5 @@
 import { getDefaultTenantId } from "../utils/env.js";
-import { getCurrentTenantId } from "../utils/tenantStore.js";
+import { getCurrentTenantId, runWithTenant } from "../utils/tenantStore.js";
 import { getUserRolesForUser, resolveAssignedRoles } from "./userRoleService.js";
 
 type DbGet = (sql: string, params?: unknown[]) => Promise<Record<string, any> | null | undefined>;
@@ -106,7 +106,102 @@ async function loadUserWithPrivilegedTenantFallback<T extends Record<string, any
   };
 }
 
+async function loadUserForLogin<T extends Record<string, any>>({
+  get,
+  all,
+  lookupByTenant,
+  lookupAcrossActiveTenants,
+  discoverAcrossActiveTenants = true,
+}: {
+  get: DbGet;
+  all: DbAll;
+  lookupByTenant: (tenantId: string) => Promise<T | null | undefined>;
+  lookupAcrossActiveTenants: () => Promise<T[]>;
+  discoverAcrossActiveTenants?: boolean;
+}): Promise<TenantAuthLookupResult<T>> {
+  const activeTenantId = getCurrentTenantId();
+  const defaultTenantId = getDefaultTenantId();
+
+  if (discoverAcrossActiveTenants) {
+    const activeTenantUsers = await lookupAcrossActiveTenants();
+    const discoveredUser = activeTenantUsers[0];
+    if (activeTenantUsers.length !== 1 || !discoveredUser) {
+      return {
+        user: null,
+        roles: [],
+        lookupTenantId: activeTenantId,
+        privilegedTenantFallback: false,
+      };
+    }
+
+    const discoveredTenantId = String(discoveredUser.tenant_id || "").trim();
+    if (!discoveredTenantId) {
+      return {
+        user: null,
+        roles: [],
+        lookupTenantId: activeTenantId,
+        privilegedTenantFallback: false,
+      };
+    }
+
+    return {
+      user: discoveredUser,
+      roles: await runWithTenant(discoveredTenantId, () => resolveUserRolesForLookup({
+        get,
+        all,
+        user: discoveredUser,
+        tenantId: discoveredTenantId,
+      })),
+      lookupTenantId: discoveredTenantId,
+      privilegedTenantFallback: false,
+    };
+  }
+
+  const activeTenantUser = await runWithTenant(activeTenantId, () => lookupByTenant(activeTenantId)) || null;
+  if (activeTenantUser) {
+    return {
+      user: activeTenantUser,
+      roles: await runWithTenant(activeTenantId, () => resolveUserRolesForLookup({
+        get,
+        all,
+        user: activeTenantUser,
+        tenantId: activeTenantId,
+      })),
+      lookupTenantId: activeTenantId,
+      privilegedTenantFallback: false,
+    };
+  }
+
+  if (activeTenantId !== defaultTenantId) {
+    const defaultTenantUser = await runWithTenant(defaultTenantId, () => lookupByTenant(defaultTenantId)) || null;
+    if (defaultTenantUser) {
+      const roles = await runWithTenant(defaultTenantId, () => resolveUserRolesForLookup({
+        get,
+        all,
+        user: defaultTenantUser,
+        tenantId: defaultTenantId,
+      }));
+      if (roles.some((role) => PRIVILEGED_TENANT_FALLBACK_ROLES.has(role))) {
+        return {
+          user: defaultTenantUser,
+          roles,
+          lookupTenantId: defaultTenantId,
+          privilegedTenantFallback: true,
+        };
+      }
+    }
+  }
+
+  return {
+    user: null,
+    roles: [],
+    lookupTenantId: activeTenantId,
+    privilegedTenantFallback: false,
+  };
+}
+
 export {
+  loadUserForLogin,
   loadUserWithPrivilegedTenantFallback,
 };
 

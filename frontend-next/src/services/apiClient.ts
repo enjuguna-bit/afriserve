@@ -63,7 +63,12 @@ apiClient.interceptors.request.use((config) => {
   }
   // Attach active tenant ID so the backend's tenantContext middleware can set
   // app.tenant_id on the Postgres connection for RLS enforcement.
-  config.headers['X-Tenant-ID'] = getActiveTenantId()
+  // Login may carry an explicit tenant context (for users who share an email
+  // across organizations). Preserve that request-specific header.
+  const isLoginRequest = /(?:^|\/)auth\/login(?:\?|$)/.test(config.url || '')
+  if (!isLoginRequest && !config.headers['X-Tenant-ID'] && !config.headers['x-tenant-id']) {
+    config.headers['X-Tenant-ID'] = getActiveTenantId()
+  }
   return config
 })
 
@@ -85,7 +90,10 @@ apiClient.interceptors.response.use(
           const refreshResponse = await axios.post(
             `${appConfig.apiUrl}/auth/refresh`,
             { token: refreshToken },
-            { timeout: apiTimeoutMs },
+            {
+              timeout: apiTimeoutMs,
+              headers: { 'X-Tenant-ID': getActiveTenantId() },
+            },
           )
 
           const nextAccessToken = String(refreshResponse?.data?.token || '')

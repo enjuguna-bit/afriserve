@@ -1,9 +1,10 @@
 import type { AuthRouteDeps, RouteRegistrar } from "../types/routeDeps.js";
-import { getCurrentTenantId } from "../utils/tenantStore.js";
+import { getCurrentTenantId, runWithTenant } from "../utils/tenantStore.js";
+import { getDefaultTenantId } from "../utils/env.js";
 // Use env-configured rounds (default 12) — OWASP recommends ≥12 for bcrypt
 const bcryptRounds = Math.max(10, Math.min(16, parseInt(String(process.env.BCRYPT_ROUNDS || "12"), 10) || 12));
 import { invalidateCachedAuthSessionUser } from "../services/authSessionCache.js";
-import { loadUserWithPrivilegedTenantFallback } from "../services/authTenantLookupService.js";
+import { loadUserForLogin, loadUserWithPrivilegedTenantFallback } from "../services/authTenantLookupService.js";
 import { changePasswordLimiter, passwordResetLimiter } from "../middleware/userRateLimit.js";
 import { getEffectivePermissionsForUser } from "../services/permissionService.js";
 import { resolveAssignedRoles } from "../services/userRoleService.js";
@@ -119,30 +120,76 @@ function registerAuthRoutes(app: RouteRegistrar, deps: AuthRouteDeps) {
     try {
       const payload = req.body;
       const normalizedEmail = normalizeEmail(payload.email);
-      const lookupResult = await loadUserWithPrivilegedTenantFallback({
+      const requestTenantId = String(req.tenantId || "").trim() || getCurrentTenantId();
+      const lookupResult = await loadUserForLogin({
         get,
         all,
         lookupByTenant: async (tenantId) => (
           await get(
             `
               SELECT
-                id,
-                full_name,
-                email,
-                password_hash,
-                role,
-                is_active,
-                failed_login_attempts,
-                locked_until,
-                token_version,
-                branch_id,
-                primary_region_id
-              FROM users
-              WHERE LOWER(email) = ? AND tenant_id = ?
+                u.id,
+                u.full_name,
+                u.email,
+                u.password_hash,
+                u.role,
+                u.is_active,
+                u.failed_login_attempts,
+                u.locked_until,
+                u.token_version,
+                u.branch_id,
+                u.primary_region_id
+              FROM users u
+              INNER JOIN tenants t ON t.id = u.tenant_id
+              WHERE LOWER(u.email) = ?
+                AND u.tenant_id = ?
+                AND u.is_active = 1
+                AND LOWER(TRIM(t.status)) = 'active'
             `,
             [normalizedEmail, tenantId],
           )
         ) || null,
+        lookupAcrossActiveTenants: async () => {
+          const tenants = await all(
+            `
+              SELECT id
+              FROM tenants
+              WHERE LOWER(TRIM(status)) = 'active'
+              ORDER BY id ASC
+            `,
+          );
+          const users: Array<Record<string, any>> = [];
+          for (const tenant of tenants) {
+            const tenantId = String(tenant.id || "").trim();
+            if (!tenantId) continue;
+            const tenantUser = await runWithTenant(tenantId, () => get(
+              `
+                SELECT
+                  id,
+                  full_name,
+                  email,
+                  password_hash,
+                  role,
+                  is_active,
+                  failed_login_attempts,
+                  locked_until,
+                  token_version,
+                  branch_id,
+                  primary_region_id,
+                  tenant_id
+                FROM users
+                WHERE LOWER(email) = ?
+                  AND tenant_id = ?
+                  AND is_active = 1
+                LIMIT 1
+              `,
+              [normalizedEmail, tenantId],
+            ));
+            if (tenantUser) users.push(tenantUser);
+          }
+          return users;
+        },
+        discoverAcrossActiveTenants: requestTenantId === getDefaultTenantId(),
       });
       const user = lookupResult.user;
 
@@ -151,8 +198,16 @@ function registerAuthRoutes(app: RouteRegistrar, deps: AuthRouteDeps) {
         return;
       }
 
+      const loginTenantId = lookupResult.privilegedTenantFallback
+        ? requestTenantId
+        : lookupResult.lookupTenantId;
+      const writeLoginAudit = (audit: Record<string, unknown>) => runWithTenant(
+        lookupResult.lookupTenantId,
+        () => writeAuditLog(audit),
+      );
+
       if (user.locked_until && new Date(user.locked_until).getTime() > Date.now()) {
-        await writeAuditLog({
+        await writeLoginAudit({
           userId: user.id,
           action: "auth.login.blocked.locked",
           targetType: "user",
@@ -171,12 +226,12 @@ function registerAuthRoutes(app: RouteRegistrar, deps: AuthRouteDeps) {
           ? new Date(Date.now() + loginLockMinutes * 60 * 1000).toISOString()
           : null;
 
-        await run(
+        await runWithTenant(lookupResult.lookupTenantId, () => run(
           "UPDATE users SET failed_login_attempts = ?, locked_until = ? WHERE id = ? AND tenant_id = ?",
           [attempts, lockedUntil, user.id, lookupResult.lookupTenantId],
-        );
+        ));
 
-        await writeAuditLog({
+        await writeLoginAudit({
           userId: user.id,
           action: shouldLock ? "auth.login.failed.locked" : "auth.login.failed",
           targetType: "user",
@@ -189,21 +244,20 @@ function registerAuthRoutes(app: RouteRegistrar, deps: AuthRouteDeps) {
         return;
       }
 
-      await run(
+      await runWithTenant(lookupResult.lookupTenantId, () => run(
         "UPDATE users SET failed_login_attempts = 0, locked_until = NULL WHERE id = ? AND tenant_id = ?",
         [user.id, lookupResult.lookupTenantId],
-      );
+      ));
 
       const userRoles = lookupResult.roles;
-      const permissions = await getEffectivePermissionsForUser(Number(user.id), userRoles, {
+      const permissions = await runWithTenant(lookupResult.lookupTenantId, () => getEffectivePermissionsForUser(Number(user.id), userRoles, {
         tenantId: lookupResult.lookupTenantId,
-      });
-      const requestTenantId = String(req.tenantId || "").trim() || lookupResult.lookupTenantId;
-      const token = createToken({ ...user, roles: userRoles, tenantId: requestTenantId });
-      const refreshToken = await issueRefreshToken(user.id, Number(user.token_version || 0), {
-        tenantId: requestTenantId,
-      });
-      await writeAuditLog({
+      }));
+      const token = createToken({ ...user, roles: userRoles, tenantId: loginTenantId });
+      const refreshToken = await runWithTenant(loginTenantId, () => issueRefreshToken(user.id, Number(user.token_version || 0), {
+        tenantId: loginTenantId,
+      }));
+      await writeLoginAudit({
         userId: user.id,
         action: "auth.login.success",
         targetType: "user",
@@ -214,6 +268,7 @@ function registerAuthRoutes(app: RouteRegistrar, deps: AuthRouteDeps) {
       res.status(200).json({
         token,
         refreshToken,
+        tenantId: loginTenantId,
         user: {
           id: user.id,
           full_name: user.full_name,
