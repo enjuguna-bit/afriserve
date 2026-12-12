@@ -20,6 +20,7 @@ import { APPROVAL_DESK_ROLES } from '../../../app/navigation'
 import { ApprovalLimitPanel } from '../components/ApprovalLimitPanel'
 import { BorrowerSnapshot } from '../components/BorrowerSnapshot'
 import { RepaymentReversalQueue } from '../components/RepaymentReversalQueue'
+import { IdentityCorrectionQueue } from '../../clients/components/IdentityCorrections'
 
 // Same roles as GET /api/approval-requests (lifecycle requests: restructure, write-off, ...).
 const LIFECYCLE_REVIEW_ROLES = ['admin', 'finance', 'operations_manager', 'area_manager']
@@ -204,6 +205,9 @@ export function LoanApprovalPage() {
     && (!Array.isArray(user?.permissions) || user.permissions.includes('loan.approval_limit.manage'))
   const canSeeLimits = canManageLimits || hasAnyRole(user, ['admin', 'area_manager', 'investor', 'operations_manager'])
   const currentUserId = Number(user?.id || 0) || null
+  // Identity corrections are approved by admins only (decision 2026-12-12).
+  const canReviewIdentityChanges = hasAnyRole(user, ['admin'])
+    && (!Array.isArray(user?.permissions) || user.permissions.includes('client.pii.override'))
 
   const pendingLoansQuery = usePendingApprovalLoans({}, canViewPendingQueue)
   const approvalsQuery = useApprovalRequests(
@@ -466,6 +470,8 @@ export function LoanApprovalPage() {
       ) : null}
 
       {canReviewReversals ? <RepaymentReversalQueue currentUserId={currentUserId} /> : null}
+
+      {canReviewIdentityChanges ? <IdentityCorrectionQueue /> : null}
 
       <h2>Pending Loan Applications</h2>
       {canViewPendingQueue && !canReviewPendingLoans ? (

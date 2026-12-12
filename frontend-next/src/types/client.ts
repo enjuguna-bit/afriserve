@@ -302,3 +302,36 @@ export type ClientDuplicateCandidate = {
   national_id?: string | null
   [key: string]: unknown
 }
+
+// Identity corrections (maker-checker, decision 2026-12-12): requested by loan officers,
+// branch managers and admins; approved only by an admin who did not make the request.
+export type IdentityChangeField = 'nationalId' | 'phone' | 'kraPin'
+export type IdentityChangeStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
+
+export type IdentityChangeRequest = {
+  id: number
+  clientId: number
+  clientName: string | null
+  branchId: number | null
+  branchName: string | null
+  status: IdentityChangeStatus
+  changes: Array<{ field: IdentityChangeField; from: string | null; to: string }>
+  reason: string
+  evidenceUrl: string | null
+  requestedByUserId: number
+  requestedByName: string | null
+  reviewedByUserId: number | null
+  reviewedByName: string | null
+  reviewNote: string | null
+  requestedAt: string
+  reviewedAt: string | null
+  appliedAt: string | null
+}
+
+export type CreateIdentityChangePayload = {
+  nationalId?: string
+  phone?: string
+  kraPin?: string
+  reason: string
+  evidenceUrl?: string
+}

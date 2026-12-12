@@ -19,6 +19,9 @@ import type {
   RecordClientFeePayload,
   ReverseGeocodeResult,
   UpdateClientPayload,
+  CreateIdentityChangePayload,
+  IdentityChangeRequest,
+  IdentityChangeStatus,
 } from '../types/client'
 
 type DownloadedClientExport = {
@@ -166,3 +169,27 @@ export async function reverseGeocodeCoordinates(latitude: number, longitude: num
   return data
 }
 
+
+export async function listIdentityChangeRequests(
+  query: { status?: IdentityChangeStatus | 'all'; clientId?: number } = {},
+): Promise<IdentityChangeRequest[]> {
+  const { data } = await apiClient.get<{ data: IdentityChangeRequest[] }>('/client-identity-change-requests', { params: query })
+  return data.data || []
+}
+
+export async function createIdentityChangeRequest(
+  clientId: number,
+  payload: CreateIdentityChangePayload,
+): Promise<{ message: string; request: IdentityChangeRequest; warnings: string[] }> {
+  const { data } = await apiClient.post(`/clients/${clientId}/identity-change-requests`, payload)
+  return data
+}
+
+export async function reviewIdentityChangeRequest(
+  requestId: number,
+  action: 'approve' | 'reject' | 'cancel',
+  note?: string,
+): Promise<{ message: string; request: IdentityChangeRequest }> {
+  const { data } = await apiClient.post(`/client-identity-change-requests/${requestId}/${action}`, note ? { note } : {})
+  return data
+}

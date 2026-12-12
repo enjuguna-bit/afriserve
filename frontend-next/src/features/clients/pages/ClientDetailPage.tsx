@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { AsyncState } from '../../../components/common/AsyncState'
 import { useToastStore } from '../../../store/toastStore'
 import { hasAnyRole } from '../../../app/roleAccess'
+import { IdentityCorrectionPanel } from '../components/IdentityCorrections'
 import { useAuth } from '../../../hooks/useAuth'
 import { reverseGeocodeCoordinates } from '../../../services/clientService'
 import { getLoanStatement } from '../../../services/loanService'
@@ -1275,6 +1276,8 @@ export function ClientDetailPage() {
               ))}
             </div>
           </section>
+
+          <IdentityCorrectionPanel client={client} />
 
           <section className={styles.sectionCard}>
             <h2>Onboarding Status</h2>

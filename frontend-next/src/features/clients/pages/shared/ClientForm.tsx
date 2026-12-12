@@ -1,17 +1,21 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
+import { Link } from 'react-router-dom'
 import { clientFormSchema, type ClientFormValues } from './clientFormSchema'
 import styles from '../ClientFormPage.module.css'
 
 type ClientFormProps = {
   mode: 'create' | 'edit'
+  clientId?: number
   initialValues?: Partial<ClientFormValues>
   isSubmitting: boolean
   apiError: string | null
   onSubmit: (values: ClientFormValues) => void
 }
 
-export function ClientForm({ mode, initialValues, isSubmitting, apiError, onSubmit }: ClientFormProps) {
+export function ClientForm({ mode, clientId, initialValues, isSubmitting, apiError, onSubmit }: ClientFormProps) {
+  // Identity fields are corrected through an admin-approved request (decision 2026-12-12).
+  const identityLocked = mode === 'edit'
   const {
     register,
     handleSubmit,
@@ -45,18 +49,18 @@ export function ClientForm({ mode, initialValues, isSubmitting, apiError, onSubm
         </label>
         <label className={styles.field}>
           Phone
-          <input className={styles.input} {...register('phone')} />
+          <input className={styles.input} readOnly={identityLocked} aria-readonly={identityLocked} {...register('phone')} />
         </label>
         <label className={styles.field}>
           National ID
-          <input className={styles.input} {...register('nationalId')} />
+          <input className={styles.input} readOnly={identityLocked} aria-readonly={identityLocked} {...register('nationalId')} />
         </label>
       </div>
 
       <div className={styles.row}>
         <label className={styles.field}>
           KRA PIN
-          <input className={styles.input} {...register('kraPin')} />
+          <input className={styles.input} readOnly={identityLocked} aria-readonly={identityLocked} {...register('kraPin')} />
         </label>
         <label className={styles.field}>
           Next of kin name
@@ -117,19 +121,12 @@ export function ClientForm({ mode, initialValues, isSubmitting, apiError, onSubm
         )}
       </div>
 
-      {mode === 'edit' ? (
-        <div className={styles.row}>
-          <label className={styles.field}>
-            Admin correction reason
-            <textarea
-              className={styles.input}
-              rows={3}
-              {...register('piiOverrideReason')}
-            />
-            {errors.piiOverrideReason ? <span className={styles.error}>{errors.piiOverrideReason.message}</span> : null}
-            <span className={styles.meta}>Required when changing phone or National ID.</span>
-          </label>
-        </div>
+      {identityLocked ? (
+        <p className={styles.meta}>
+          Phone, National ID and KRA PIN can't be edited here. To fix one,{' '}
+          {clientId ? <Link to={`/clients/${clientId}#identity-correction`}>request an identity correction</Link> : 'request an identity correction'}
+          {' '}— an admin approves it and the old value is kept in the audit log.
+        </p>
       ) : null}
 
       {apiError ? <p className={styles.error}>{apiError}</p> : null}

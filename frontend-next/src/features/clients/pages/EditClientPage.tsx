@@ -51,6 +51,7 @@ export function EditClientPage() {
       </p>
       <ClientForm
         mode="edit"
+        clientId={client.id}
         initialValues={{
           fullName: client.full_name,
           phone: client.phone || '',
@@ -69,25 +70,10 @@ export function EditClientPage() {
         isSubmitting={updateMutation.isPending}
         apiError={updateMutation.isError ? getApiErrorMessage(updateMutation.error, 'Unable to update client.') : null}
         onSubmit={(payload) => {
-          const normalizedPhone = normalizeNullable(payload.phone)
-          const normalizedNationalId = normalizeNullable(payload.nationalId)
-          const piiOverrideReason = normalizeNullable(payload.piiOverrideReason)
-          const piiChanged = normalizedPhone !== normalizeNullable(client.phone || '')
-            || normalizedNationalId !== normalizeNullable(client.national_id || '')
-
-          if (piiChanged && !piiOverrideReason) {
-            pushToast({
-              type: 'error',
-              message: 'Enter an admin correction reason before changing the phone number or National ID.',
-            })
-            return
-          }
-
+          // Phone, National ID and KRA PIN are not sent: they change only through an
+          // admin-approved identity correction request (decision 2026-12-12).
           const updatePayload: UpdateClientPayload = {
             fullName: payload.fullName.trim(),
-            phone: normalizedPhone,
-            nationalId: normalizedNationalId,
-            kraPin: normalizeNullable(payload.kraPin),
             nextOfKinName: normalizeNullable(payload.nextOfKinName),
             nextOfKinPhone: normalizeNullable(payload.nextOfKinPhone),
             nextOfKinRelation: normalizeNullable(payload.nextOfKinRelation),
@@ -96,7 +82,6 @@ export function EditClientPage() {
             businessLocation: normalizeNullable(payload.businessLocation),
             residentialAddress: normalizeNullable(payload.residentialAddress),
             isActive: payload.isActive,
-            ...(piiOverrideReason ? { piiOverrideReason } : {}),
           }
 
           updateMutation.mutate(updatePayload, {

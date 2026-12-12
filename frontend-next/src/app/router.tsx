@@ -142,6 +142,8 @@ export const appRouter = createBrowserRouter([
             element: <RequireRole allowedRoles={['admin', 'it']} />,
             children: [
               { path: 'admin/users', element: withSuspense(<UserManagementPage />) },
+              // Role audit 2026-12-12: IT reads audit logs (API policy audit.logs.read).
+              { path: 'admin/audit-logs', element: withSuspense(<AuditLogsPage />) },
             ],
           },
           { path: 'admin/roles', element: withSuspense(<RoleManagementPage />) },
@@ -152,7 +154,6 @@ export const appRouter = createBrowserRouter([
             children: [
               { path: 'admin',            element: withSuspense(<AdminPage />) },
               { path: 'admin/branches',   element: withSuspense(<BranchManagementPage />) },
-              { path: 'admin/audit-logs', element: withSuspense(<AuditLogsPage />) },
               { path: 'admin/hierarchy',  element: withSuspense(<HierarchyManagementPage />) },
             ],
           },

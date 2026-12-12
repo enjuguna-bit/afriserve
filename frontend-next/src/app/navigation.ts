@@ -133,8 +133,11 @@ const ALL_REPORT_ROLES = [
   'operations_manager', 'area_manager', 'loan_officer', 'cashier',
 ]
 
+// Same roles as the API's clients.read policy (role audit 2026-12-12: cashiers open
+// client records to take payments). The client.view permission check still hides
+// these pages from IT, which holds no client.view.
 const BORROWER_ROLES = [
-  'admin', 'ceo', 'finance', 'operations_manager', 'it', 'area_manager', 'loan_officer',
+  'admin', 'ceo', 'finance', 'operations_manager', 'it', 'area_manager', 'loan_officer', 'cashier',
 ]
 
 const RISK_ROLES = [
@@ -256,7 +259,7 @@ export const sidebarNavItems: SidebarNavItem[] = [
   { to: '/admin/roles',      label: 'Roles & permissions', section: 'configure', roles: ['admin', 'it'] },
   { to: '/admin/branches',   label: 'Branches',      section: 'configure', roles: ['admin'] },
   { to: '/admin/hierarchy',  label: 'Hierarchy',     section: 'configure', roles: ['admin'] },
-  { to: '/admin/audit-logs', label: 'Audit logs',    section: 'configure', roles: ['admin'] },
+  { to: '/admin/audit-logs', label: 'Audit logs',    section: 'configure', roles: ['admin', 'it'] },
   { to: '/search',           label: 'Search',        section: 'configure' },
   { to: '/profile',          label: 'Profile',       section: 'configure' },
 ]
