@@ -219,9 +219,9 @@ export function LoanApprovalPage() {
   const [selectedLoanIds, setSelectedLoanIds] = useState<Set<number>>(new Set())
   const [isBatchApproving, setIsBatchApproving] = useState(false)
 
-  const canReviewPendingLoans = hasAnyRole(user, ['admin', 'operations_manager', 'finance', 'area_manager'])
+  const canReviewPendingLoans = hasAnyRole(user, ['admin', 'operations_manager', 'investor'])
     && (!Array.isArray(user?.permissions) || user.permissions.includes('loan.approve'))
-  const canRejectPendingLoans = hasAnyRole(user, ['admin', 'operations_manager'])
+  const canRejectPendingLoans = hasAnyRole(user, ['admin', 'operations_manager', 'investor'])
     && (!Array.isArray(user?.permissions) || user.permissions.includes('loan.reject'))
   const isLoanOfficer = hasAnyRole(user, ['loan_officer'])
 

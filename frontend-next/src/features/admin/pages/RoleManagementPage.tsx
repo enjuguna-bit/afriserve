@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AsyncState } from '../../../components/common/AsyncState'
 import { useAuth } from '../../../hooks/useAuth'
-import { createAccessRole, getAccessRoleHistory, getAccessRoleUsers, getAccessRoles, listUsers, updateAccessRole, updateUserRoles } from '../../../services/adminService'
+import { createAccessRole, getAccessRoleHistory, getAccessRoleUsers, getAccessRoles, grantRolePermission, listUsers, revokeRolePermission, updateAccessRole, updateUserRoles } from '../../../services/adminService'
 import type { AccessRole, AdminUser } from '../../../types/admin'
 import styles from './RoleManagementPage.module.css'
 
@@ -51,6 +51,9 @@ export function RoleManagementPage() {
   const [showUsers, setShowUsers] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
   const [queryError, setQueryError] = useState('')
+  const [bulkRoleKey, setBulkRoleKey] = useState('')
+  const [bulkPermissionId, setBulkPermissionId] = useState('')
+  const [bulkMessage, setBulkMessage] = useState('')
 
   const rolesQuery = useQuery({ queryKey: ['admin', 'access-roles'], queryFn: getAccessRoles })
   const roles = rolesQuery.data?.roles || []
@@ -129,6 +132,34 @@ export function RoleManagementPage() {
     onError: (error) => setQueryError(error instanceof Error ? error.message : 'Could not update the user role.'),
   })
 
+  // One action: grant or revoke one permission for every user in a role (admins and IT).
+  const bulkMutation = useMutation({
+    mutationFn: ({ action }: { action: 'grant' | 'revoke' }) => (action === 'grant'
+      ? grantRolePermission(bulkRoleKey, bulkPermissionId)
+      : revokeRolePermission(bulkRoleKey, bulkPermissionId)),
+    onSuccess: async (result) => {
+      setQueryError('')
+      setBulkMessage(result.changed
+        ? `${result.message} (${result.affectedUserCount} user${result.affectedUserCount === 1 ? '' : 's'}; their access refreshes automatically).`
+        : result.message)
+      await queryClient.invalidateQueries({ queryKey: ['admin', 'access-roles'] })
+    },
+    onError: (error) => {
+      setBulkMessage('')
+      setQueryError(error instanceof Error ? error.message : 'Could not change the role permission.')
+    },
+  })
+
+  function runBulkChange(action: 'grant' | 'revoke') {
+    const role = roles.find((entry) => entry.key === bulkRoleKey)
+    if (!role || !bulkPermissionId) return
+    const verb = action === 'grant' ? 'Give' : 'Remove'
+    const preposition = action === 'grant' ? 'to' : 'from'
+    if (window.confirm(`${verb} "${bulkPermissionId}" ${preposition} every user with the ${role.label} role (${Number(role.assigned_users || 0)} assigned)?`)) {
+      bulkMutation.mutate({ action })
+    }
+  }
+
   function togglePermission(permissionId: string) {
     setEditingRole((draft) => {
       if (!draft) return draft
@@ -157,6 +188,42 @@ export function RoleManagementPage() {
       </header>
 
       {queryError ? <p className={styles.error} role="alert">{queryError}</p> : null}
+
+      <section className={styles.detailPanel} aria-label="Change a permission for a whole role">
+        <div className={styles.panelHeader}>
+          <div>
+            <p className={styles.eyebrow}>One step</p>
+            <h2>Give or remove a permission for everyone in a role</h2>
+          </div>
+        </div>
+        <div className={styles.bulkRow}>
+          <label>
+            <span>Role</span>
+            <select value={bulkRoleKey} onChange={(event) => { setBulkRoleKey(event.target.value); setBulkMessage('') }}>
+              <option value="">Choose a role</option>
+              {roles.filter((role) => !role.isProtected).map((role) => (
+                <option key={role.key} value={role.key}>{role.label} ({Number(role.assigned_users || 0)} assigned)</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Permission</span>
+            <select value={bulkPermissionId} onChange={(event) => { setBulkPermissionId(event.target.value); setBulkMessage('') }}>
+              <option value="">Choose a permission</option>
+              {rolesQuery.data.permissions.map((permission) => (
+                <option key={permission.permission_id} value={permission.permission_id}>
+                  {permission.permission_id}{roles.find((role) => role.key === bulkRoleKey)?.permissions.some((entry) => entry.permission_id === permission.permission_id) ? ' (has it)' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className={styles.actions}>
+            <button type="button" className={styles.primaryButton} disabled={!bulkRoleKey || !bulkPermissionId || bulkMutation.isPending} onClick={() => runBulkChange('grant')}>Give to all</button>
+            <button type="button" disabled={!bulkRoleKey || !bulkPermissionId || bulkMutation.isPending} onClick={() => runBulkChange('revoke')}>Remove from all</button>
+          </div>
+        </div>
+        {bulkMessage ? <p role="status">{bulkMessage}</p> : null}
+      </section>
 
       <section className={styles.roleGrid} aria-label="Available roles">
         {roles.map((role) => (

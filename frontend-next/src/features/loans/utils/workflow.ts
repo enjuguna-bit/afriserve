@@ -7,7 +7,8 @@ type PendingApprovalReviewer = {
   permissions?: Array<string | null | undefined> | null
 } | null | undefined
 
-const APPROVE_LOAN_ROLES = ['admin', 'operations_manager', 'finance', 'area_manager']
+// Business decision 2026-12-12: branch managers, admins and investors approve loans.
+const APPROVE_LOAN_ROLES = ['admin', 'operations_manager', 'investor']
 const REJECT_LOAN_ROLES = ['admin', 'operations_manager']
 
 function normalizeWorkflowValue(value: string | null | undefined): string {

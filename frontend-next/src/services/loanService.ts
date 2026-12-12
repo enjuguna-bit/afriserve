@@ -181,3 +181,56 @@ export async function reviewApprovalRequest(
   return data
 }
 
+
+export type RepaymentReversalRequest = {
+  id: number
+  status: string
+  repayment_id: number
+  loan_id: number
+  branch_id: number | null
+  amount: number | null
+  repayment_paid_at: string | null
+  repayment_recorded_by_user_id: number | null
+  reason: string | null
+  requested_by_user_id: number
+  requested_at: string
+  checker_user_id: number | null
+  review_note: string | null
+  reviewed_at: string | null
+  expires_at: string | null
+}
+
+/** Finance: ask for a repayment to be reversed (a second finance user approves). */
+export async function requestRepaymentReversal(repaymentId: number, reason: string) {
+  const { data } = await apiClient.post(`/repayments/${repaymentId}/reversal-requests`, { reason })
+  return data as { requestId: number; status: string; repaymentId: number; loanId: number }
+}
+
+export async function listRepaymentReversals(status = 'pending') {
+  const { data } = await apiClient.get<{ data: RepaymentReversalRequest[] }>('/repayment-reversals', { params: { status } })
+  return data.data
+}
+
+export async function reviewRepaymentReversal(requestId: number, decision: 'approve' | 'reject', note?: string) {
+  const { data } = await apiClient.post(`/repayment-reversals/${requestId}/${decision}`, { note })
+  return data
+}
+
+export type LoanApprovalLimitSettings = {
+  branchManagerMaxPrincipal: number | null
+  source: 'tenant' | 'server_config' | 'none'
+  updatedAt: string | null
+  updatedByUserId: number | null
+  unlimitedRoles: string[]
+}
+
+export async function getLoanApprovalLimits() {
+  const { data } = await apiClient.get<LoanApprovalLimitSettings>('/loan-approval-limits')
+  return data
+}
+
+/** Admins, area managers and investors: set (or clear with null) the branch manager limit. */
+export async function setBranchManagerApprovalLimit(maxPrincipal: number | null) {
+  const { data } = await apiClient.put<LoanApprovalLimitSettings>('/loan-approval-limits/branch-manager', { maxPrincipal })
+  return data
+}

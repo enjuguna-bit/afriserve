@@ -174,3 +174,28 @@ export async function updateTenant(
   )
   return data
 }
+
+export type BulkRolePermissionResult = {
+  message: string
+  role: string
+  permissionId: string
+  action: 'grant' | 'revoke'
+  changed: boolean
+  affectedUserCount: number
+}
+
+/** Grant one permission to every user in a role across the tenant (admins and IT). */
+export async function grantRolePermission(roleKey: string, permissionId: string): Promise<BulkRolePermissionResult> {
+  const { data } = await apiClient.post<BulkRolePermissionResult>(
+    `/access/roles/${encodeURIComponent(roleKey)}/permissions/${encodeURIComponent(permissionId)}`,
+  )
+  return data
+}
+
+/** Revoke one permission from every user in a role across the tenant (admins and IT). */
+export async function revokeRolePermission(roleKey: string, permissionId: string): Promise<BulkRolePermissionResult> {
+  const { data } = await apiClient.delete<BulkRolePermissionResult>(
+    `/access/roles/${encodeURIComponent(roleKey)}/permissions/${encodeURIComponent(permissionId)}`,
+  )
+  return data
+}

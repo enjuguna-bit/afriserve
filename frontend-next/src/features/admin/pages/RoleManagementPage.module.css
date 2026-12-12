@@ -46,3 +46,7 @@
   .header { align-items: flex-start; flex-direction: column; }
   .userRow { align-items: flex-start; flex-direction: column; }
 }
+.bulkRow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.bulkRow label { display: grid; gap: 5px; min-width: 220px; font-size: .9rem; }
+.bulkRow select { min-height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; background: transparent; color: var(--text); }
+.bulkRow .actions { margin-top: 0; }

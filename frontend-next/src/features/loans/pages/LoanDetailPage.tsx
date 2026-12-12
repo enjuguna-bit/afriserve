@@ -352,12 +352,12 @@ export function LoanDetailPage() {
     || user.permissions.includes('loan.disburse')
   const disburseAccessAllowed = disburseRoleAllowed && disbursePermissionAllowed
   const canDisburseAction = canDisburse && disburseAccessAllowed
-  const approveRoleAllowed = hasAnyRole(user, ['admin', 'operations_manager', 'finance', 'area_manager'])
+  const approveRoleAllowed = hasAnyRole(user, ['admin', 'operations_manager', 'investor'])
   const approvePermissionAllowed = !Array.isArray(user?.permissions)
     || user.permissions.includes('loan.approve')
   const approveAccessAllowed = approveRoleAllowed && approvePermissionAllowed
   const canApproveAction = approvalReady && approveAccessAllowed
-  const rejectRoleAllowed = hasAnyRole(user, ['admin', 'operations_manager'])
+  const rejectRoleAllowed = hasAnyRole(user, ['admin', 'operations_manager', 'investor'])
   const rejectPermissionAllowed = !Array.isArray(user?.permissions)
     || user.permissions.includes('loan.reject')
   const rejectAccessAllowed = rejectRoleAllowed && rejectPermissionAllowed
