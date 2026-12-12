@@ -2535,6 +2535,19 @@ test("rejection metadata is visible in my-pending and loans list responses", asy
     assert.equal(String(loanList.data.data[0].rejection_reason), "Missing mandatory documentation");
     assert.ok(Number(loanList.data.data[0].rejected_by_user_id || 0) > 0);
     assert.ok(String(loanList.data.data[0].rejected_at || "").length > 0);
+
+    // Reading disbursement history needs loan.view, not loan.disburse (2026-12-12);
+    // performing a disbursement still needs loan.disburse.
+    const officerDisbursementHistory = await api(baseUrl, `/api/loans/${rejectedLoanId}/disbursements`, {
+      token: officerToken,
+    });
+    assert.equal(officerDisbursementHistory.status, 200);
+    const officerDisburseAttempt = await api(baseUrl, `/api/loans/${rejectedLoanId}/disburse`, {
+      method: "POST",
+      token: officerToken,
+      body: { notes: "Officer must not disburse" },
+    });
+    assert.equal(officerDisburseAttempt.status, 403);
   } finally {
     await stop();
   }

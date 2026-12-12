@@ -379,7 +379,9 @@ function inferRequestPermissions(req: Request): string[] {
     // Declining a loan needs loan.reject (previously fell through to loan.create,
     // which blocked branch managers and investors from declining).
     if (/^\/api\/loans\/[^/]+\/reject$/.test(path)) return ["loan.reject"];
-    if (path.includes("disburse")) return ["loan.disburse"];
+    // Reading disbursement history is a view, not a disbursement. Requiring loan.disburse here
+    // returned 403 to loan officers and area managers that the route itself allows (2026-12-12).
+    if (path.includes("disburse")) return method === "GET" ? ["loan.view"] : ["loan.disburse"];
     if (method === "GET") return ["loan.view"];
     if (method === "POST") return ["loan.create"];
     return ["loan.view"];
