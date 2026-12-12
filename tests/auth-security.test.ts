@@ -1402,31 +1402,33 @@ test("client updates enforce role and scope while allowing profile corrections",
     });
     assert.equal(blockedManagerUpdate.status, 403);
 
-    const missingPiiReason = await api(baseUrl, `/api/clients/${clientId}`, {
+    // Identity fields are locked on direct edits, even for admins (decision 2026-12-12):
+    // they change only through an admin-approved identity correction request.
+    const directIdentityEdit = await api(baseUrl, `/api/clients/${clientId}`, {
       method: "PATCH",
       token: adminToken,
       body: {
         phone: null,
         nationalId: "ID-CLIENT-002",
+        piiOverrideReason: "Customer presented new identity details during audited admin correction",
       },
     });
-    assert.equal(missingPiiReason.status, 400);
+    assert.equal(directIdentityEdit.status, 409);
+    assert.equal(directIdentityEdit.data.code, "IDENTITY_CHANGE_REQUIRES_APPROVAL");
+    assert.deepEqual([...directIdentityEdit.data.fields].sort(), ["nationalId", "phone"]);
 
     const updateClient = await api(baseUrl, `/api/clients/${clientId}`, {
       method: "PATCH",
       token: adminToken,
       body: {
         fullName: "Client After Update",
-        phone: null,
-        nationalId: "ID-CLIENT-002",
+        nationalId: "ID-CLIENT-001",
         isActive: false,
-        piiOverrideReason: "Customer presented new identity details during audited admin correction",
       },
     });
     assert.equal(updateClient.status, 200);
     assert.equal(updateClient.data.client.full_name, "Client After Update");
-    assert.equal(updateClient.data.client.phone, null);
-    assert.equal(updateClient.data.client.national_id, "ID-CLIENT-002");
+    assert.equal(updateClient.data.client.national_id, "ID-CLIENT-001");
     assert.equal(Number(updateClient.data.client.is_active || 0), 0);
     assert.equal(typeof updateClient.data.client.updated_at, "string");
     assert.notEqual(updateClient.data.client.updated_at, originalUpdatedAt);
@@ -1480,8 +1482,8 @@ test("client updates enforce role and scope while allowing profile corrections",
     });
     assert.equal(readUpdatedClient.status, 200);
     assert.equal(readUpdatedClient.data.full_name, "Client After Update");
-    assert.equal(readUpdatedClient.data.phone, null);
-    assert.equal(readUpdatedClient.data.national_id, "ID-CLIENT-002");
+    assert.ok(readUpdatedClient.data.phone);
+    assert.equal(readUpdatedClient.data.national_id, "ID-CLIENT-001");
     assert.equal(Number(readUpdatedClient.data.is_active || 0), 1);
 
     const createSecondClient = await api(baseUrl, "/api/clients", {
@@ -1497,15 +1499,16 @@ test("client updates enforce role and scope while allowing profile corrections",
     assert.equal(createSecondClient.status, 201);
     const secondClientId = Number(createSecondClient.data.id);
 
-    const duplicateNationalIdOnUpdate = await api(baseUrl, `/api/clients/${secondClientId}`, {
-      method: "PATCH",
+    const duplicateNationalIdOnUpdate = await api(baseUrl, `/api/clients/${secondClientId}/identity-change-requests`, {
+      method: "POST",
       token: adminToken,
       body: {
-        nationalId: "ID-CLIENT-002",
-        piiOverrideReason: "Attempting duplicate override to verify uniqueness guard",
+        nationalId: "ID-CLIENT-001",
+        reason: "Attempting duplicate correction to verify uniqueness guard",
       },
     });
     assert.equal(duplicateNationalIdOnUpdate.status, 409);
+    assert.equal(duplicateNationalIdOnUpdate.data.duplicateClientId, clientId);
 
     const createOutOfScopeManager = await api(baseUrl, "/api/users", {
       method: "POST",

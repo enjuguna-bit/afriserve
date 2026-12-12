@@ -141,6 +141,7 @@ const roleCatalog = {
     scopeRule: "Must be assigned to exactly one active branch.",
     branchAssignment: "required_single",
     capabilities: [
+      "clients:view",
       "loans:view",
       "repayments:create",
       "collections:view",

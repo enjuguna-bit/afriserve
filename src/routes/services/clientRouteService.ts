@@ -6,12 +6,13 @@ import { PhoneNumber } from "../../domain/client/value-objects/PhoneNumber.js";
 import { normalizeKenyanPhone } from "../../utils/helpers.js";
 import { NationalId } from "../../domain/client/value-objects/NationalId.js";
 import {
-  hasDuplicateNationalId,
+  normalizeNationalId,
 } from "../../services/client/clientValidation.js";
 import { createClientOnboardingService } from "../../services/client/clientOnboardingService.js";
 import { createClientPortfolioService } from "../../services/client/clientPortfolioService.js";
 import { createClientReadService } from "../../services/client/clientReadService.js";
 import { createClientProfileRefreshService } from "../../services/clientProfileRefreshService.js";
+import { createClientIdentityChangeService } from "../../services/clientIdentityChangeService.js";
 import { getCurrentTenantId } from "../../utils/tenantStore.js";
 
 type UserLike = AuthSessionUser & Record<string, unknown>;
@@ -99,6 +100,20 @@ function createClientRouteService(deps: ClientRouteDeps) {
     resolveClientScopeClient,
   });
 
+  const identityChangeService = createClientIdentityChangeService({
+    get,
+    all: all ?? (async () => []),
+    run,
+    executeTransaction,
+    writeAuditLog,
+    hierarchyService,
+    resolveClientScopeClient,
+    invalidateReportCaches,
+    onClientIdentityChanged: async (clientId: number) => {
+      await onboardingService.syncClientOnboardingStatus(clientId);
+    },
+  });
+
   async function invalidateReportCaches() {
     if (!reportCache || !reportCache.enabled) {
       return;
@@ -116,11 +131,6 @@ function createClientRouteService(deps: ClientRouteDeps) {
 
   function isLoanOfficer(user: Record<string, unknown> | null | undefined) {
     return String(user?.role || "").toLowerCase() === "loan_officer";
-  }
-
-  function isAdmin(user: Record<string, unknown> | null | undefined) {
-    return String(user?.role || "").toLowerCase() === "admin"
-      || (Array.isArray(user?.roles) && user.roles.some((role) => String(role || "").toLowerCase() === "admin"));
   }
 
   function canAccessClientByOwnership(user: Record<string, unknown> | null | undefined, client: Record<string, unknown> | null | undefined) {
@@ -233,22 +243,33 @@ function createClientRouteService(deps: ClientRouteDeps) {
     }
 
     const changedFields: Record<string, unknown> = {};
-    const piiOverrideReason = typeof payload.piiOverrideReason === "string"
-      ? payload.piiOverrideReason.trim()
-      : "";
-    let piiFieldChanged = false;
 
-    // --- nationalId duplicate check (must run before mutation) ---
-    if (hasOwn(payload, "nationalId")) {
-      const nextNationalId = payload.nationalId || null;
-      const currentNationalId = domainClient.nationalId?.value ?? null;
-      if (nextNationalId !== currentNationalId) {
-        if (await hasDuplicateNationalId(get, nextNationalId, clientId)) {
-          return { status: 409, body: { message: "A client with this national ID already exists" } };
-        }
-        changedFields.nationalId = nextNationalId;
-        piiFieldChanged = true;
-      }
+    // Identity fields (National ID, phone, KRA PIN) are corrected only through the
+    // maker-checker request flow (decision 2026-12-12): anyone allowed may request,
+    // an admin who is not the requester approves. Sending the current value is fine.
+    const lockedIdentityFields: string[] = [];
+    if (hasOwn(payload, "nationalId")
+      && normalizeNationalId(payload.nationalId) !== normalizeNationalId(domainClient.nationalId?.value ?? null)) {
+      lockedIdentityFields.push("nationalId");
+    }
+    if (hasOwn(payload, "phone")
+      && normalizeKenyanPhone(String(payload.phone ?? "")).replace(/\D+/g, "") !== normalizeKenyanPhone(String(domainClient.phone?.value ?? "")).replace(/\D+/g, "")) {
+      lockedIdentityFields.push("phone");
+    }
+    if (hasOwn(payload, "kraPin")
+      && String(payload.kraPin ?? "").trim().toUpperCase() !== String(domainClient.kraPin ?? "").trim().toUpperCase()) {
+      lockedIdentityFields.push("kraPin");
+    }
+    if (lockedIdentityFields.length > 0) {
+      return {
+        status: 409,
+        body: {
+          message: "National ID, phone number and KRA PIN can only be changed through an identity correction request approved by an admin",
+          code: "IDENTITY_CHANGE_REQUIRES_APPROVAL",
+          fields: lockedIdentityFields,
+          requestPath: `/api/clients/${clientId}/identity-change-requests`,
+        },
+      };
     }
 
     // --- build profile-update patch ---
@@ -276,27 +297,6 @@ function createClientRouteService(deps: ClientRouteDeps) {
     if (typeof payload.fullName === "string" && payload.fullName !== domainClient.fullName) {
       profileUpdate.fullName = payload.fullName;
       changedFields.fullName = payload.fullName;
-    }
-    if (hasOwn(payload, "phone")) {
-      const nextPhone = payload.phone
-        ? (() => { try { return PhoneNumber.fromString(String(payload.phone)); } catch { return null; } })()
-        : null;
-      profileUpdate.phone = nextPhone;
-      changedFields.phone = nextPhone?.value ?? null;
-      const currentPhone = domainClient.phone?.value ?? null;
-      if ((nextPhone?.value ?? null) !== currentPhone) {
-        piiFieldChanged = true;
-      }
-    }
-    if (hasOwn(payload, "nationalId")) {
-      const nextNationalId = payload.nationalId
-        ? (() => { try { return NationalId.fromString(String(payload.nationalId)); } catch { return null; } })()
-        : null;
-      profileUpdate.nationalId = nextNationalId;
-    }
-    if (hasOwn(payload, "kraPin")) {
-      profileUpdate.kraPin = payload.kraPin || null;
-      changedFields.kraPin = payload.kraPin;
     }
     if (hasOwn(payload, "photoUrl")) {
       profileUpdate.photoUrl = payload.photoUrl || null;
@@ -382,13 +382,6 @@ function createClientRouteService(deps: ClientRouteDeps) {
       return { status: 200, body: { message: "No client changes were applied", client: resolved.client } };
     }
 
-    if (piiFieldChanged && !isAdmin(user)) {
-      return { status: 403, body: { message: "Only admins can change phone number or national ID on the active profile" } };
-    }
-    if (piiFieldChanged && !piiOverrideReason) {
-      return { status: 400, body: { message: "piiOverrideReason is required when changing phone number or national ID" } };
-    }
-
     // Apply profile patch through the aggregate
     if (profileKeys.length > 0) {
       domainClient.updateProfile(profileUpdate);
@@ -407,10 +400,7 @@ function createClientRouteService(deps: ClientRouteDeps) {
       action: "client.updated",
       targetType: "client",
       targetId: clientId,
-      details: JSON.stringify({
-        ...changedFields,
-        piiOverrideReason: piiFieldChanged ? piiOverrideReason : null,
-      }),
+      details: JSON.stringify(changedFields),
       ipAddress,
     });
     await invalidateReportCaches();
@@ -686,6 +676,11 @@ function createClientRouteService(deps: ClientRouteDeps) {
     getProfileVersion,
     syncClientOnboardingStatus,
     computeGraduatedLimitForClient,
+    createIdentityChangeRequest: identityChangeService.createRequest,
+    listIdentityChangeRequests: identityChangeService.listRequests,
+    approveIdentityChangeRequest: identityChangeService.approveRequest,
+    rejectIdentityChangeRequest: identityChangeService.rejectRequest,
+    cancelIdentityChangeRequest: identityChangeService.cancelRequest,
   };
 }
 

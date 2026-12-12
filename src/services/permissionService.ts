@@ -20,6 +20,7 @@ const PERMISSION_DEFINITIONS = [
   { permissionId: "client.profile_refresh.update", description: "Update assigned client profile refresh drafts" },
   { permissionId: "client.profile_refresh.review", description: "Review and approve client profile refresh drafts" },
   { permissionId: "client.pii.override", description: "Override locked client PII fields with an audited reason" },
+  { permissionId: "client.identity_change.request", description: "Request a correction of a client's National ID, phone or KRA PIN (an admin approves)" },
   { permissionId: "loan.create", description: "Create loan applications" },
   { permissionId: "loan.view", description: "View loan portfolio data" },
   { permissionId: "loan.approve", description: "Approve high-risk and pending loans" },
@@ -61,6 +62,7 @@ const ROLE_PERMISSION_MATRIX: Record<string, PermissionCode[]> = {
   operations_manager: [
     "client.view",
     "client.assign",
+    "client.identity_change.request",
     "client.profile_refresh.request",
     "client.profile_refresh.review",
     "loan.view",
@@ -104,6 +106,7 @@ const ROLE_PERMISSION_MATRIX: Record<string, PermissionCode[]> = {
     "client.view",
     "client.update",
     "client.kyc.update",
+    "client.identity_change.request",
     "client.profile_refresh.request",
     "client.profile_refresh.update",
     "loan.create",
@@ -127,6 +130,7 @@ const ROLE_PERMISSION_MATRIX: Record<string, PermissionCode[]> = {
   ],
   branch_manager: [
     "client.view",
+    "client.identity_change.request",
     "client.profile_refresh.request",
     "client.profile_refresh.review",
     "loan.view",

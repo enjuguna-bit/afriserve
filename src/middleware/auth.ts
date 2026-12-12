@@ -353,7 +353,15 @@ function inferRequestPermissions(req: Request): string[] {
     const format = String(params.get("format") || "json").toLowerCase();
     return format === "json" ? ["report.view"] : ["report.view", "report.export"];
   }
+  // Identity corrections (decision 2026-12-12): request = client.identity_change.request,
+  // approve/reject = client.pii.override (admin), list = client.view.
+  if (path.startsWith("/api/client-identity-change-requests")) {
+    if (method === "GET") return ["client.view"];
+    if (/\/(approve|reject)$/.test(path)) return ["client.pii.override"];
+    return ["client.identity_change.request"];
+  }
   if (path.startsWith("/api/clients")) {
+    if (path.includes("/identity-change-requests")) return ["client.identity_change.request"];
     if (path.includes("/profile-refreshes")) return ["client.profile_refresh.request"];
     if (path.includes("/kyc")) return ["client.kyc.update"];
     if (method === "GET") return ["client.view"];

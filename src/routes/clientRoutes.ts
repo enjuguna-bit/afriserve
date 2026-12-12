@@ -17,6 +17,8 @@ function registerClientRoutes(app: RouteRegistrar, deps: ClientRouteDeps) {
   const clientProfileRefreshRequestRoles = getRbacPolicy("clients.profile_refresh.request").roles;
   const clientProfileRefreshUpdateRoles = getRbacPolicy("clients.profile_refresh.update").roles;
   const clientProfileRefreshReviewRoles = getRbacPolicy("clients.profile_refresh.review").roles;
+  const clientIdentityChangeRequestRoles = getRbacPolicy("clients.identity_change.request").roles;
+  const clientIdentityChangeReviewRoles = getRbacPolicy("clients.pii.override").roles;
 
   const { authenticate, authorize } = deps;
 
@@ -37,6 +39,11 @@ function registerClientRoutes(app: RouteRegistrar, deps: ClientRouteDeps) {
   app.get("/api/clients/me",                       authenticate, authorize(...clientViewRoles),       controller.getCurrentClient);
   app.get("/api/clients/:id",                      authenticate, authorize(...clientViewRoles),       controller.getClient);
   app.post("/api/clients/:id/profile-refreshes",   authenticate, authorize(...clientProfileRefreshRequestRoles), controller.createProfileRefresh);
+  app.post("/api/clients/:id/identity-change-requests", authenticate, authorize(...clientIdentityChangeRequestRoles), controller.createIdentityChangeRequest);
+  app.get("/api/client-identity-change-requests",  authenticate, authorize(...clientViewRoles),       controller.listIdentityChangeRequests);
+  app.post("/api/client-identity-change-requests/:requestId/approve", authenticate, authorize(...clientIdentityChangeReviewRoles), controller.approveIdentityChangeRequest);
+  app.post("/api/client-identity-change-requests/:requestId/reject", authenticate, authorize(...clientIdentityChangeReviewRoles), controller.rejectIdentityChangeRequest);
+  app.post("/api/client-identity-change-requests/:requestId/cancel", authenticate, authorize(...clientIdentityChangeRequestRoles), controller.cancelIdentityChangeRequest);
   app.get("/api/clients/:id/profile-versions",     authenticate, authorize(...clientViewRoles),       controller.listProfileVersions);
   app.get("/api/clients/:id/profile-versions/:versionId", authenticate, authorize(...clientViewRoles), controller.getProfileVersion);
   app.get("/api/clients/:id/loans",                authenticate, authorize(...clientViewRoles),       controller.getClientLoans);

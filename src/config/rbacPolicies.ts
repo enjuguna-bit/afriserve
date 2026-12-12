@@ -12,7 +12,11 @@ type RbacPolicyDefinition = {
 const RBAC_POLICIES = {
   "clients.read": {
     description: "View clients and client history",
-    roles: ["admin", "ceo", "finance", "operations_manager", "it", "area_manager", "loan_officer"],
+    // Role audit 2026-12-12: cashiers open client records to take payments (they
+    // already hold client.view). IT is listed because the role catalog gives it
+    // clients:view, but IT holds no client.view permission, so it is still refused
+    // (outstanding decision, see the audit report).
+    roles: ["admin", "ceo", "finance", "operations_manager", "it", "area_manager", "loan_officer", "cashier"],
     permissions: ["client.view"],
     capabilities: ["clients:view"],
   },
@@ -59,6 +63,15 @@ const RBAC_POLICIES = {
     capabilities: ["clients:profile-refresh:review"],
     constraints: ["maker_checker"],
   },
+  // Decision 2026-12-12: loan officers, branch managers and admins request identity
+  // corrections; only an admin (clients.pii.override) who is not the requester approves.
+  "clients.identity_change.request": {
+    description: "Request a correction of a client's National ID, phone or KRA PIN",
+    roles: ["admin", "operations_manager", "loan_officer"],
+    permissions: ["client.identity_change.request"],
+    capabilities: ["clients:identity-change:request"],
+    constraints: ["maker_checker"],
+  },
   "clients.pii.override": {
     description: "Override locked client PII fields on approved admin actions",
     roles: ["admin"],
@@ -95,14 +108,15 @@ const RBAC_POLICIES = {
     permissions: ["user.permission.manage"],
     capabilities: ["users:permission:manage"],
   },
+  // Role audit 2026-12-12: IT holds audit.view and reviews logs (decision 2026-12-12).
   "audit.logs.read": {
     description: "Read audit logs",
-    roles: ["admin"],
+    roles: ["admin", "it"],
     permissions: ["audit.view"],
   },
   "audit.trail.read": {
     description: "Read system audit trail",
-    roles: ["admin", "ceo", "operations_manager"],
+    roles: ["admin", "ceo", "operations_manager", "it"],
     permissions: ["audit.view"],
   },
   // Business decision 2026-12-12: loans are approved (and declined) by branch

@@ -269,7 +269,39 @@ const portfolioReallocationSchema = z.object({
   path: ["toOfficerId"],
 });
 
+// Identity corrections (maker-checker, decision 2026-12-12). Field formats are
+// checked again in clientIdentityChangeService against the stored record.
+const createClientIdentityChangeSchema = z
+  .object({
+    nationalId: z.string().trim().min(4).max(50).optional(),
+    phone: z.string().trim().min(6).max(40).optional(),
+    kraPin: kraPinSchema.optional(),
+    reason: z.string().trim().min(10, "Give a reason of at least 10 characters").max(500),
+    evidenceUrl: z.string().trim().url().max(1000).optional(),
+  })
+  .strict()
+  .refine((payload) => Boolean(payload.nationalId || payload.phone || payload.kraPin), {
+    message: "Provide at least one of nationalId, phone or kraPin",
+  });
+
+const listClientIdentityChangesQuerySchema = z.object({
+  status: z.enum(["pending", "approved", "rejected", "cancelled", "all"]).optional(),
+  clientId: z.coerce.number().int().positive().optional(),
+});
+
+const approveClientIdentityChangeSchema = z.object({
+  note: z.string().trim().max(500).optional(),
+});
+
+const rejectClientIdentityChangeSchema = z.object({
+  note: z.string().trim().min(5, "Give a reason of at least 5 characters").max(500),
+});
+
 export {
+  approveClientIdentityChangeSchema,
+  createClientIdentityChangeSchema,
+  listClientIdentityChangesQuerySchema,
+  rejectClientIdentityChangeSchema,
   createClientCollateralSchema,
   createClientGuarantorSchema,
   createClientProfileRefreshSchema,

@@ -357,6 +357,7 @@ model clients {
   collateral_assets collateral_assets[] @relation("ClientCollateralAssets")
   profile_refreshes client_profile_refreshes[]
   profile_versions  client_profile_versions[]
+  identity_change_requests client_identity_change_requests[]
 
   @@index([branch_id])
   @@index([created_by_user_id])
@@ -563,6 +564,34 @@ model repayment_reversals {
   @@index([loan_id], map: "idx_repayment_reversals_loan_id")
   @@index([tenant_id, reversed_at], map: "idx_repayment_reversals_tenant_reversed_at")
   @@map("repayment_reversals")
+}
+
+/// Maker-checker requests to correct a client's National ID, phone (M-Pesa account no.)
+/// or KRA PIN. The old and new values are kept in changes_json (audit 2026-12-12).
+model client_identity_change_requests {
+  id                   Int       @id @default(autoincrement())
+  tenant_id            String    @default("default")
+  client_id            Int
+  branch_id            Int?
+  status               String    @default("pending")
+  changes_json         String
+  reason               String
+  evidence_url         String?
+  requested_by_user_id Int
+  reviewed_by_user_id  Int?
+  review_note          String?
+  requested_at         DateTime @db.Timestamptz(3)
+  reviewed_at          DateTime? @db.Timestamptz(3)
+  applied_at           DateTime? @db.Timestamptz(3)
+  created_at           DateTime @db.Timestamptz(3)
+  updated_at           DateTime @db.Timestamptz(3)
+
+  client clients @relation(fields: [client_id], references: [id], onDelete: Restrict)
+
+  @@index([tenant_id], map: "idx_client_identity_change_requests_tenant_id")
+  @@index([client_id], map: "idx_client_identity_change_requests_client_id")
+  @@index([tenant_id, status], map: "idx_client_identity_change_requests_tenant_status")
+  @@map("client_identity_change_requests")
 }
 
 /// Tenant-wide loan approval ceiling per approver role (audit 2026-12-12).

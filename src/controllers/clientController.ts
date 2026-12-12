@@ -2,6 +2,12 @@ import type { NextFunction, Response } from "express";
 import type { AuthenticatedRequest } from "../types/auth.js";
 import type { ClientRouteDeps } from "../types/routeDeps.js";
 import { createClientRouteService } from "../routes/services/clientRouteService.js";
+import {
+  approveClientIdentityChangeSchema,
+  createClientIdentityChangeSchema,
+  listClientIdentityChangesQuerySchema,
+  rejectClientIdentityChangeSchema,
+} from "../validators/clientSchemas.js";
 
 function createClientController(deps: ClientRouteDeps) {
   const {
@@ -68,6 +74,56 @@ function createClientController(deps: ClientRouteDeps) {
     } catch (error) {
       next(error);
     }
+  }
+
+  async function createIdentityChangeRequest(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const clientId = parseId(req.params.id ?? "");
+      if (!clientId) {
+        res.status(400).json({ message: "Invalid client id" });
+        return;
+      }
+      const payload = createClientIdentityChangeSchema.parse(req.body || {});
+      const result = await service.createIdentityChangeRequest(clientId, payload, req.user, getRequestIp(req));
+      res.status(result.status).json(result.body);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async function listIdentityChangeRequests(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const query = listClientIdentityChangesQuerySchema.parse(req.query || {});
+      const result = await service.listIdentityChangeRequests(query, req.user);
+      res.status(result.status).json(result.body);
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  function reviewIdentityChange(action: "approve" | "reject" | "cancel") {
+    return async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+      try {
+        const requestId = parseId(req.params.requestId ?? "");
+        if (!requestId) {
+          res.status(400).json({ message: "Invalid request id" });
+          return;
+        }
+        let result;
+        if (action === "approve") {
+          const payload = approveClientIdentityChangeSchema.parse(req.body || {});
+          result = await service.approveIdentityChangeRequest(requestId, payload, req.user, getRequestIp(req));
+        } else if (action === "reject") {
+          const payload = rejectClientIdentityChangeSchema.parse(req.body || {});
+          result = await service.rejectIdentityChangeRequest(requestId, payload, req.user, getRequestIp(req));
+        } else {
+          result = await service.cancelIdentityChangeRequest(requestId, req.user, getRequestIp(req));
+        }
+        res.status(result.status).json(result.body);
+      } catch (error) {
+        next(error);
+      }
+    };
   }
 
   async function createProfileRefresh(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -431,6 +487,11 @@ function createClientController(deps: ClientRouteDeps) {
     updateClientKyc,
     updateClient,
     listClients,
+    createIdentityChangeRequest,
+    listIdentityChangeRequests,
+    approveIdentityChangeRequest: reviewIdentityChange("approve"),
+    rejectIdentityChangeRequest: reviewIdentityChange("reject"),
+    cancelIdentityChangeRequest: reviewIdentityChange("cancel"),
     createProfileRefresh,
     listProfileRefreshes,
     getProfileRefresh,

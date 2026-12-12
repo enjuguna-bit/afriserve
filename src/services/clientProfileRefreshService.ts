@@ -67,6 +67,7 @@ type RefreshChange = {
 
 const PROFILE_REFRESH_REVIEWERS = new Set(["admin", "operations_manager"]);
 const LOCKED_PII_SECTIONS = new Set(["profile.identity.phone", "profile.identity.nationalId"]);
+const IDENTITY_APPROVAL_SECTIONS = new Set([...LOCKED_PII_SECTIONS, "profile.identity.kraPin"]);
 
 function createClientProfileRefreshService(deps: {
   get: DbGetLike;
@@ -1710,6 +1711,26 @@ function createClientProfileRefreshService(deps: {
           refresh: serializeRefreshRow(updatedRefresh || resolved.refreshRow, feedback, events),
         },
       };
+    }
+
+    // Identity fields (phone, National ID, KRA PIN) follow the same rule as identity
+    // correction requests (decision 2026-12-12): only an admin approves, and never the
+    // person who drafted, submitted or requested the change.
+    const identityChanges = collectSnapshotChanges(
+      parseStoredSnapshot(resolved.refreshRow.active_snapshot_json),
+      parseStoredSnapshot(resolved.refreshRow.draft_snapshot_json),
+    ).filter((change) => IDENTITY_APPROVAL_SECTIONS.has(toSectionPath(change.path)));
+    if (identityChanges.length > 0) {
+      if (!isAdmin(user)) {
+        return { status: 403, body: { message: "Only an admin can approve a profile refresh that changes phone number, national ID or KRA PIN" } };
+      }
+      const reviewerId = normalizeNullableInteger(user.sub);
+      const makerIds = [resolved.refreshRow.submitted_by_user_id, resolved.refreshRow.requested_by_user_id]
+        .map((value) => normalizeNullableInteger(value))
+        .filter((value): value is number => value != null);
+      if (reviewerId != null && makerIds.includes(reviewerId)) {
+        return { status: 403, body: { message: "Maker-checker: you cannot approve identity changes on a refresh you requested or submitted" } };
+      }
     }
 
     const approvedVersionId = await executeTransaction(async (tx) => {

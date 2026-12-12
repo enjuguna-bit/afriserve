@@ -54,6 +54,7 @@ import migration20261211_0027_tenant_roles from "../migrations/20261211_0027_ten
 import migration20261212_0028_tenant_scoped_accounting_batches from "../migrations/20261212_0028_tenant_scoped_accounting_batches.js";
 import migration20261212_0029_repayment_reversals_and_approval_roles from "../migrations/20261212_0029_repayment_reversals_and_approval_roles.js";
 import migration20261212_0030_tenant_loan_approval_limits from "../migrations/20261212_0030_tenant_loan_approval_limits.js";
+import migration20261212_0031_client_identity_change_requests from "../migrations/20261212_0031_client_identity_change_requests.js";
 import { findSqliteRootedPostgresMigrationNames } from "./prismaMigrationHistoryDialect.js";
 import { summarizeFailedPrismaMigrationRows } from "./prismaMigrationDiagnostics.js";
 import { resolveRepoRoot } from "../utils/projectPaths.js";
@@ -98,6 +99,7 @@ const runtimeMigrations = [
   migration20261212_0028_tenant_scoped_accounting_batches,
   migration20261212_0029_repayment_reversals_and_approval_roles,
   migration20261212_0030_tenant_loan_approval_limits,
+  migration20261212_0031_client_identity_change_requests,
 ];
 type RuntimeMigrationContext = {
   run: typeof run;

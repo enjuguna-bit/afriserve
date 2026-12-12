@@ -419,10 +419,11 @@ test("RLS migration 202612120002 makes accounting batches and period locks tenan
   assert.doesNotMatch(migrationSql, /\bDELETE\s+FROM\b/i, "the migration must not delete rows");
 });
 
-// ── Migrations 202612120003 / 202612120004 — repayment reversals and approval limits (audit 2026-12-12) ──
+// ── Migrations 202612120003 / 202612120004 / 202612120005 — reversals, approval limits, identity corrections (audit 2026-12-12) ──
 for (const [migrationDir, tableName] of [
   ["202612120003_repayment_reversals_and_approval_roles", "repayment_reversals"],
   ["202612120004_tenant_loan_approval_limits", "tenant_loan_approval_limits"],
+  ["202612120005_client_identity_change_requests", "client_identity_change_requests"],
 ] as const) {
   test(`RLS migration ${migrationDir.slice(0, 12)} forces tenant isolation on ${tableName}`, () => {
     const migrationSql = readMigrationSql(`${migrationDir}/migration.sql`);
