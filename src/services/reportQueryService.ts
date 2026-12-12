@@ -1,5 +1,6 @@
 import { ForbiddenScopeError } from "../domain/errors.js";
 import { PORTFOLIO_RISK_THRESHOLDS } from "../domain/portfolioRisk.js";
+import { businessDateSql, resolveBusinessDateParam, resolveBusinessDayBoundaryIso } from "../domain/businessDate.js";
 import { createSqlWhereBuilder } from "../utils/sqlBuilder.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
 
@@ -1529,7 +1530,12 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
     scope: unknown;
     overdueAsOf?: string | null;
   }) {
-    const asOf = normalizeOverdueAsOf(overdueAsOf);
+    // Days past due are measured on the Kenya business calendar (UTC+3), the same
+    // rule the portfolio and arrears reports use (src/domain/businessDate.ts).
+    const asOf = String(overdueAsOf || "").trim()
+      ? normalizeOverdueAsOf(overdueAsOf)
+      : resolveBusinessDayBoundaryIso(new Date(), "end");
+    const businessAsOfDate = resolveBusinessDateParam(asOf) ?? asOf;
 
     return resolveCachedReport({
       namespace: "reports:capital-adequacy",
@@ -1567,17 +1573,17 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
             SELECT
               l.id AS loan_id,
               COALESCE(l.balance, 0) AS balance,
-              MAX(CAST((julianday(date(?)) - julianday(date(li.due_date))) AS INTEGER)) AS max_dpd
+              MAX(CAST((julianday(date(?)) - julianday(${businessDateSql("li.due_date")})) AS INTEGER)) AS max_dpd
             FROM loan_installments li
             INNER JOIN loans l ON l.id = li.loan_id
             ${scopeCond.sql ? `WHERE (${scopeCond.sql})` : "WHERE 1=1"}
               AND l.tenant_id = ?
               AND l.status IN ('active','restructured','overdue')
               AND LOWER(COALESCE(li.status,'')) <> 'paid'
-              AND date(li.due_date) < date(?)
+              AND ${businessDateSql("li.due_date")} < date(?)
             GROUP BY l.id
           `,
-          [asOf, ...scopeCond.params, tenantId, asOf],
+          [businessAsOfDate, ...scopeCond.params, tenantId, businessAsOfDate],
         );
 
         let par1Balance = 0;

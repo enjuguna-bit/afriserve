@@ -12,10 +12,14 @@ import {
 } from "../../services/repaymentCollectionReportService.js";
 import { normalizeKenyanPhone } from "../../utils/helpers.js";
 import { PORTFOLIO_RISK_THRESHOLDS } from "../../domain/portfolioRisk.js";
+import {
+  businessDateSql,
+  formatUtcDateOnly,
+  resolveBusinessDateParam,
+  resolveBusinessDayBoundaryIso,
+} from "../../domain/businessDate.js";
 import type { RouteRegistrar } from "../../types/routeDeps.js";
 
-const BUSINESS_TIME_ZONE_OFFSET_HOURS = 3;
-const BUSINESS_DATE_SHIFT_SQL = "+3 hours";
 const AGING_1_30_MIN_DAYS = 1;
 const AGING_1_30_MAX_DAYS = 30;
 const AGING_31_60_MIN_DAYS = 31;
@@ -144,25 +148,6 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
     whereBuilder.addClause(clause.sql, clause.params);
   }
 
-  function shiftDateToBusinessTimezone(date: Date): Date {
-    return new Date(date.getTime() + (BUSINESS_TIME_ZONE_OFFSET_HOURS * 60 * 60 * 1000));
-  }
-
-  function shiftDateFromBusinessTimezone(date: Date): Date {
-    return new Date(date.getTime() - (BUSINESS_TIME_ZONE_OFFSET_HOURS * 60 * 60 * 1000));
-  }
-
-  function resolveBusinessDayBoundaryIso(date: Date, boundary: "start" | "end", dayOffset = 0): string {
-    const businessDate = shiftDateToBusinessTimezone(date);
-    businessDate.setUTCDate(businessDate.getUTCDate() + dayOffset);
-    if (boundary === "start") {
-      businessDate.setUTCHours(0, 0, 0, 0);
-    } else {
-      businessDate.setUTCHours(23, 59, 59, 999);
-    }
-    return shiftDateFromBusinessTimezone(businessDate).toISOString();
-  }
-
   function startOfTodayIso(): string {
     return resolveBusinessDayBoundaryIso(new Date(), "start");
   }
@@ -177,45 +162,6 @@ function registerPortfolioReports(app: RouteRegistrar, context: Record<string, a
     return new Date(Math.min(requestedDate.getTime(), endOfToday.getTime())).toISOString();
   }
 
-  function formatUtcDateOnly(date: Date): string {
-    return date.toISOString().slice(0, 10);
-  }
-
-  function isUtcCalendarBoundary(date: Date): boolean {
-    const isStartOfDay = date.getUTCHours() === 0
-      && date.getUTCMinutes() === 0
-      && date.getUTCSeconds() === 0
-      && date.getUTCMilliseconds() === 0;
-    const isEndOfDay = date.getUTCHours() === 23
-      && date.getUTCMinutes() === 59
-      && date.getUTCSeconds() === 59
-      && date.getUTCMilliseconds() === 999;
-    return isStartOfDay || isEndOfDay;
-  }
-
-  function resolveBusinessDateParam(value: string | null | undefined): string | null {
-    if (!value) {
-      return null;
-    }
-
-    const parsed = new Date(String(value));
-    if (Number.isNaN(parsed.getTime())) {
-      return null;
-    }
-
-    // Report filters often arrive as full UTC calendar-day bounds, while dashboard
-    // deep links use Nairobi-shifted timestamps. Preserve explicit UTC day bounds
-    // and only shift non-boundary instants into the business timezone.
-    if (isUtcCalendarBoundary(parsed)) {
-      return formatUtcDateOnly(parsed);
-    }
-
-    return formatUtcDateOnly(shiftDateToBusinessTimezone(parsed));
-  }
-
-  function businessDateSql(sqlExpression: string): string {
-    return `date(datetime(${sqlExpression}, '${BUSINESS_DATE_SHIFT_SQL}'))`;
-  }
 
   /**
    * @swagger
