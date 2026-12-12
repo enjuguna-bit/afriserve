@@ -72,7 +72,9 @@ function registerLoanPortfolioRoutes(options: LoanPortfolioRouteOptions) {
 
   // All role lists derived from the central RBAC policy map — never hardcoded inline.
   const loanCreateRoles  = getRbacPolicy("loans.create").roles;
-  const loanApproveRoles = getRbacPolicy("loan.approve.standard").roles;
+  // The queue is read-only, so it keeps its wider audience (area managers and finance
+  // monitor it) even though only admins, branch managers and investors may approve.
+  const pendingApprovalViewRoles = getRbacPolicy("loan.pending_approval.view").roles;
   const loanAssignRoles  = ["admin", "operations_manager", "area_manager"] as const;
 
   app.post("/api/loans", authenticate, authorize(...loanCreateRoles), async (req, res, next) => {
@@ -321,7 +323,7 @@ function registerLoanPortfolioRoutes(options: LoanPortfolioRouteOptions) {
     }
   });
 
-  app.get("/api/loans/pending-approval", authenticate, authorize(...loanApproveRoles), async (req, res, next) => {
+  app.get("/api/loans/pending-approval", authenticate, authorize(...pendingApprovalViewRoles), async (req, res, next) => {
     try {
       const scope = await hierarchyService.resolveHierarchyScope(req.user);
 

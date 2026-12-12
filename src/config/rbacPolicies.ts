@@ -113,6 +113,12 @@ const RBAC_POLICIES = {
     permissions: ["loan.approve"],
     constraints: ["maker_checker"],
   },
+  "loan.pending_approval.view": {
+    description: "View the pending loan approval queue (read-only; approving is loan.approve.standard)",
+    roles: ["admin", "operations_manager", "finance", "area_manager", "investor"],
+    permissions: [],
+    constraints: [],
+  },
   "loan.reject.standard": {
     description: "Reject standard pending loans",
     roles: ["admin", "operations_manager", "investor"],
