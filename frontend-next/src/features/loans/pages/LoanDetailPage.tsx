@@ -37,6 +37,7 @@ import { formatDisplayLabel, formatDisplayText, resolveDisplayText } from '../..
 import { getLoanActionState } from '../utils/workflow'
 import styles from './LoanDetailPage.module.css'
 import { RepaymentEntry } from '../components/RepaymentEntry'
+import { BorrowerSecurityQuickLink } from '../components/BorrowerSecurityQuickLink'
 import { getApiErrorMessage } from '../../../utils/apiErrors'
 
 function formatDateTime(value: string | null | undefined): string {
@@ -352,6 +353,21 @@ export function LoanDetailPage() {
   const canRequestReversal = hasAnyRole(user, ['finance'])
     && (!Array.isArray(user?.permissions) || user.permissions.includes('repayment.reverse'))
     && String(statement.loan.status || '').toLowerCase() !== 'written_off'
+  const loanStatusKey = String(statement.loan.status || '').toLowerCase()
+  const canLinkSecurity = hasAnyRole(user, ['admin', 'finance', 'operations_manager', 'loan_officer'])
+    && !['closed', 'written_off', 'rejected'].includes(loanStatusKey)
+  const securityQuickLink = workflow && Number(statement.loan.client_id) > 0 ? (
+    <BorrowerSecurityQuickLink
+      loanId={loanId}
+      clientId={Number(statement.loan.client_id)}
+      requiredGuarantors={Number(workflow.required_guarantors || 0)}
+      requiredCollaterals={Number(workflow.required_collaterals || 0)}
+      linkedGuarantorIds={linkedGuarantorIds}
+      linkedCollateralIds={linkedCollateralIds}
+      canManage={canLinkSecurity}
+    />
+  ) : null
+  const securityBlocked = approvalBlockers.some((blocker) => /guarantor|collateral/i.test(blocker))
   const topUpRoleAllowed = hasAnyRole(user, ['admin', 'finance', 'operations_manager'])
   const topUpPermissionAllowed = !Array.isArray(user?.permissions)
     || user.permissions.includes('loan.top_up')
@@ -657,6 +673,7 @@ export function LoanDetailPage() {
           <ul className={styles.blockerList}>
             {approvalBlockers.map((blocker) => <li key={blocker}>{blocker}</li>)}
           </ul>
+          {securityBlocked ? securityQuickLink : null}
         </div>
       ) : null}
 
@@ -1375,10 +1392,11 @@ export function LoanDetailPage() {
       </section>
       ) : null}
 
+      {activeWorkspace === 'security' ? securityQuickLink : null}
       {activeWorkspace === 'security' ? <h2>Guarantors</h2> : null}
       {activeWorkspace === 'security' ? (
-      <div className={styles.card}>
-        <p>Link a guarantor and set coverage.</p>
+      <details className={styles.card}>
+        <summary>Link a different guarantor (search all guarantors)</summary>
         <div className={styles.row}>
           <input
             type="text"
@@ -1505,7 +1523,7 @@ export function LoanDetailPage() {
             </table>
           ) : <p>No guarantor matches found.</p>
         ) : null}
-      </div>
+      </details>
       ) : null}
 
       {activeWorkspace === 'security' ? (guarantorRows.length > 0 ? (
@@ -1561,8 +1579,8 @@ export function LoanDetailPage() {
 
       {activeWorkspace === 'security' ? <h2>Collateral</h2> : null}
       {activeWorkspace === 'security' ? (
-      <div className={styles.card}>
-        <p>Link an asset to this loan.</p>
+      <details className={styles.card}>
+        <summary>Link a different asset (search all collateral)</summary>
         <div className={styles.row}>
           <input
             type="text"
@@ -1666,7 +1684,7 @@ export function LoanDetailPage() {
             </table>
           ) : <p>No collateral matches found.</p>
         ) : null}
-      </div>
+      </details>
       ) : null}
 
       {activeWorkspace === 'security' ? (collateralRows.length > 0 ? (

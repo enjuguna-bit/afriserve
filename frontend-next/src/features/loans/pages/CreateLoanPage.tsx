@@ -178,6 +178,14 @@ export function CreateLoanPage() {
     [hasLoanProducts, loanProductsQuery.data, watchedProductId],
   )
   const guideConfig = useMemo(() => parseGuidePricingConfig(selectedProduct), [selectedProduct])
+  // Guarantors and collateral are not needed to create the loan, but they must be
+  // linked to it before approval. Tell the officer up front.
+  const requiredGuarantors = selectedProduct ? Number(selectedProduct.minimum_guarantors ?? 0) : 0
+  const requiredCollaterals = selectedProduct ? Number(selectedProduct.minimum_collaterals ?? 0) : 0
+  const borrowerGuarantors = Number(clientOnboarding?.counts.guarantors ?? 0)
+  const borrowerCollaterals = Number(clientOnboarding?.counts.collaterals ?? 0)
+  const needsSecurity = requiredGuarantors > 0 || requiredCollaterals > 0
+  const borrowerHasSecurity = borrowerGuarantors >= requiredGuarantors && borrowerCollaterals >= requiredCollaterals
   const guidePreview = useMemo(
     () => (guideConfig ? calculateGuidePricingPreview(guideConfig, watchedPrincipal, watchedTermWeeks) : null),
     [guideConfig, watchedPrincipal, watchedTermWeeks],
@@ -302,6 +310,13 @@ export function CreateLoanPage() {
   }
 
   const submitLoan = (values: LoanDraftValues) => {
+    // Only the Review step may create the loan. Without this guard a click on
+    // "Continue" (or Enter in a field) on an earlier step could submit the form
+    // and skip the review.
+    if (currentStep < LOAN_STEPS.length - 1) {
+      return
+    }
+
     if (selectedClientId > 0 && clientOnboardingQuery.isLoading) {
       pushToast({ type: 'error', message: 'Checking borrower onboarding status. Please wait a moment.' })
       return
@@ -328,7 +343,8 @@ export function CreateLoanPage() {
           resetDraft()
           pushToast({ type: 'success', message: 'Loan created successfully.' })
           if (result?.id) {
-            navigate(`/loans/${result.id}`)
+            // Land on Operations so the approval blockers and "Link from borrower profile" are visible.
+            navigate(`/loans/${result.id}${needsSecurity ? '?workspace=operations' : ''}`)
             return
           }
           navigate('/loans')
@@ -419,6 +435,20 @@ export function CreateLoanPage() {
                 <Link className={styles.ghostLink} to={`/clients/${selectedClientId}`}>Open borrower profile</Link>
               </div>
             </div>
+            {currentStep > 0 && clientOnboarding && needsSecurity ? (
+              <div className={styles.metaCard}>
+                <strong>{borrowerHasSecurity ? 'Security on file' : 'Security needed before approval'}</strong>
+                <div>
+                  This product needs {requiredGuarantors} guarantor{requiredGuarantors === 1 ? '' : 's'} and {requiredCollaterals} collateral item{requiredCollaterals === 1 ? '' : 's'} linked to the loan before it can be approved.
+                  {' '}The borrower has {borrowerGuarantors} guarantor{borrowerGuarantors === 1 ? '' : 's'} and {borrowerCollaterals} collateral item{borrowerCollaterals === 1 ? '' : 's'} on file.
+                </div>
+                <div className={styles.fieldHint}>
+                  {borrowerHasSecurity
+                    ? 'After you create the loan, click "Link from borrower profile" on the loan page.'
+                    : 'You can create the loan now, but add the missing items on the borrower profile and link them before sending it for approval.'}
+                </div>
+              </div>
+            ) : null}
             <div className={styles.metaCard}>
               <strong>Borrowing history</strong>
               {clientHistoryQuery.isLoading ? (
@@ -749,6 +779,7 @@ export function CreateLoanPage() {
             <div className={styles.actionGroup}>
               {currentStep < LOAN_STEPS.length - 1 ? (
                 <button
+                  key="wizard-continue"
                   type="button"
                   className={styles.primaryButton}
                   onClick={() => void goToNextStep()}
@@ -758,6 +789,7 @@ export function CreateLoanPage() {
                 </button>
               ) : (
                 <button
+                  key="wizard-submit"
                   type="submit"
                   className={styles.primaryButton}
                   disabled={createMutation.isPending || (selectedClientId > 0 && (clientOnboardingQuery.isLoading || clientOnboardingBlocked))}

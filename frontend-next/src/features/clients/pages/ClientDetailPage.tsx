@@ -77,7 +77,7 @@ type LocationDraftState = {
 }
 
 type ActivePanel = 'basic-info' | 'statement' | 'attachments' | 'notes' | 'more-info' | 'business-details' | 'guarantor-details' | 'collateral-details' | 'actions'
-type ActionStep = 'profile' | 'kyc' | 'guarantor' | 'collateral' | 'fee'
+type ActionStep = 'photo' | 'location' | 'kyc' | 'fee' | 'guarantor' | 'collateral' | 'none'
 type CameraCaptureState = 'idle' | 'requesting' | 'ready' | 'capturing'
 type CameraCaptureConfig = {
   uploadTarget: 'photo' | 'customer-id' | 'guarantor'
@@ -312,8 +312,8 @@ export function ClientDetailPage() {
   const justCreated = Boolean((location.state as Record<string, unknown> | null)?.justCreated)
   const pushToast = useToastStore((state) => state.pushToast)
 
-  const [activePanel, setActivePanel]   = useState<ActivePanel>(justCreated ? 'actions' : 'basic-info')
-  const [actionStep, setActionStep]     = useState<ActionStep>('profile')
+  const [activePanel, setActivePanel]   = useState<ActivePanel>('basic-info')
+  const [actionStep, setActionStep]     = useState<ActionStep>('none')
   const [bannerDismissed, setBannerDismissed] = useState(false)
   const [guarantorForm, setGuarantorForm] = useState<GuarantorFormState>(EMPTY_GUARANTOR)
   const [collateralForm, setCollateralForm] = useState<CollateralFormState>(EMPTY_COLLATERAL)
@@ -402,7 +402,6 @@ export function ClientDetailPage() {
     || onboarding?.location?.captured
     || hasCoordinates(currentClient?.latitude, currentClient?.longitude),
   )
-  const profileDone = profilePhotoDone && locationDone
   const kycDone = String(onboarding?.kycStatus || '').toLowerCase() === 'verified'
   const guarantorDocsDone = Boolean(onboarding?.checklist?.guarantorDocumentsComplete)
   const collateralDocsDone = Boolean(onboarding?.checklist?.collateralDocumentsComplete)
@@ -410,22 +409,30 @@ export function ClientDetailPage() {
   const collateralDone = Number(onboarding?.counts?.collaterals || 0) > 0 && collateralDocsDone
   const feeDone = String(onboarding?.feePaymentStatus || '').toLowerCase() === 'paid'
 
+  // First required item that is still open; 'none' when all four are done.
+  function firstOpenItem(overrides: { kyc?: boolean; fee?: boolean } = {}): ActionStep {
+    if (!profilePhotoDone) return 'photo'
+    if (!locationDone) return 'location'
+    if (!(overrides.kyc ?? kycDone)) return 'kyc'
+    if (!(overrides.fee ?? feeDone)) return 'fee'
+    return 'none'
+  }
+
+  // Open the next required checklist item once, when onboarding data first arrives.
+  const checklistInitRef = useRef(false)
   useEffect(() => {
-    if (actionStep === 'profile') {
+    if (checklistInitRef.current || !onboarding) return
+    checklistInitRef.current = true
+    // ?add=guarantor|collateral (used by the loan page's "Add them on the borrower profile" link)
+    const requestedAdd = new URLSearchParams(location.search).get('add')
+    if (requestedAdd === 'guarantor' || requestedAdd === 'collateral') {
+      setActionStep(requestedAdd)
+      if (onboarding.readyForLoanApplication) setActivePanel('actions')
       return
     }
-    if (actionStep === 'kyc' && !profileDone) {
-      setActionStep('profile')
-      return
-    }
-    if ((actionStep === 'guarantor' || actionStep === 'collateral') && (!profileDone || !kycDone)) {
-      setActionStep(profileDone ? 'kyc' : 'profile')
-      return
-    }
-    if (actionStep === 'fee' && (!profileDone || !kycDone)) {
-      setActionStep(!profileDone ? 'profile' : 'kyc')
-    }
-  }, [actionStep, profileDone, kycDone])
+    if (!onboarding.readyForLoanApplication) setActionStep(firstOpenItem())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onboarding])
 
   useEffect(() => {
     if (!isCameraModalOpen) {
@@ -490,12 +497,6 @@ export function ClientDetailPage() {
   const mapLatitude = Number(locationDraft.latitude || client.latitude || 0)
   const mapLongitude = Number(locationDraft.longitude || client.longitude || 0)
   const hasDraftCoordinates = hasCoordinates(locationDraft.latitude, locationDraft.longitude)
-
-  function canSelectStep(step: ActionStep) {
-    if (step === 'profile') return true
-    if (step === 'kyc') return profileDone
-    return profileDone && kycDone
-  }
 
   function switchPanel(panel: ActivePanel) {
     setActivePanel(panel)
@@ -641,12 +642,19 @@ export function ClientDetailPage() {
   }
 
   // Auto-advance to the next incomplete action step when entering the Actions panel
-  function openActions() {
-    if (!profileDone)    setActionStep('profile')
-    else if (!kycDone)        setActionStep('kyc')
-    else if (!feeDone)   setActionStep('fee')
-    else                 setActionStep('profile')
+  // The checklist sits at the top of the page until the client is loan-ready; after
+  // that it lives in the Actions panel (for adding guarantors or collateral).
+  function openChecklistItem(step: ActionStep) {
+    setActionStep(step)
+    if (canManageClient && onboarding && !clientReady) {
+      document.getElementById('onboarding-checklist')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      return
+    }
     switchPanel('actions')
+  }
+
+  function openActions() {
+    openChecklistItem(clientReady ? 'none' : firstOpenItem())
   }
 
   // ── Mutations ──────────────────────────────────────────────────────────────
@@ -854,19 +862,6 @@ export function ClientDetailPage() {
     })
   }
 
-  function submitKycUpdate() {
-    updateKycMutation.mutate({ status: kycForm.status, note: kycForm.note.trim() || undefined }, {
-      onSuccess: () => {
-        pushToast({ type: 'success', message: 'KYC updated.' })
-        setKycForm((p) => ({ ...p, note: '' }))
-        if (String(kycForm.status).toLowerCase() === 'verified') {
-          setActionStep('guarantor')
-        }
-      },
-      onError: (e) => { pushToast({ type: 'error', message: getApiErrorMessage(e, 'Failed to update KYC.') }) },
-    })
-  }
-
   function submitGuarantor() {
     const fullName = guarantorForm.fullName.trim()
     if (fullName.length < 2) { pushToast({ type: 'error', message: 'Guarantor full name is required.' }); return }
@@ -886,7 +881,7 @@ export function ClientDetailPage() {
         pushToast({ type: 'success', message: 'Guarantor added.' })
         setGuarantorForm(EMPTY_GUARANTOR)
         setGuarantorDocument(null)
-        setActionStep('collateral')
+        setActionStep('none')
       },
       onError: (e) => { pushToast({ type: 'error', message: getApiErrorMessage(e, 'Failed to add guarantor.') }) },
     })
@@ -910,7 +905,7 @@ export function ClientDetailPage() {
         pushToast({ type: 'success', message: 'Collateral added.' })
         setCollateralForm(EMPTY_COLLATERAL)
         setCollateralDocument(null)
-        setActionStep('fee')
+        setActionStep('none')
       },
       onError: (e) => { pushToast({ type: 'error', message: getApiErrorMessage(e, 'Failed to add collateral.') }) },
     })
@@ -923,7 +918,7 @@ export function ClientDetailPage() {
       paymentReference: feeForm.paymentReference.trim()||undefined,
       paidAt: toIsoDateOrUndefined(feeForm.paidAt), note: feeForm.note.trim()||undefined,
     }, {
-      onSuccess: () => { pushToast({ type: 'success', message: 'Fee payment recorded.' }); setFeeForm(EMPTY_FEE) },
+      onSuccess: () => { pushToast({ type: 'success', message: 'Fee payment recorded.' }); setFeeForm(EMPTY_FEE); setActionStep(firstOpenItem({ fee: true })) },
       onError: (e) => { pushToast({ type: 'error', message: getApiErrorMessage(e, 'Failed to record fee.') }) },
     })
   }
@@ -950,6 +945,254 @@ export function ClientDetailPage() {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   const kycStatus = String(onboarding?.kycStatus || 'pending').toLowerCase()
+
+  // ── Onboarding checklist (UX upgrade 2026-12-12) ─────────────────────────
+  // The API needs four things before a loan: photo, GPS pin, verified KYC and the
+  // registration fee. Items can be done in any order, except that KYC can only be
+  // marked verified once the photo, the location and the ID document are on file.
+  const securityCounts = { guarantors: Number(onboarding?.counts?.guarantors || 0), collaterals: Number(onboarding?.counts?.collaterals || 0) }
+  const canVerifyKyc = profilePhotoDone && locationDone && customerIdDocumentDone
+  const kycBlockedReason = !profilePhotoDone || !locationDone
+    ? 'Add the customer photo and location first.'
+    : !customerIdDocumentDone ? 'Capture or upload the customer ID first.' : ''
+
+  function saveKyc(status: ClientKycStatus) {
+    updateKycMutation.mutate({ status, note: kycForm.note.trim() || undefined }, {
+      onSuccess: () => {
+        pushToast({ type: 'success', message: status === 'verified' ? 'KYC marked as verified.' : `KYC set to ${toLabel(status)}.` })
+        setKycForm((p) => ({ ...p, note: '' }))
+        if (status === 'verified') setActionStep(firstOpenItem({ kyc: true }))
+      },
+      onError: (e) => { pushToast({ type: 'error', message: getApiErrorMessage(e, 'Failed to update KYC.') }) },
+    })
+  }
+
+  function renderOnboardingChecklist() {
+    const items: Array<{ key: ActionStep; title: string; done: boolean; required: boolean; summary: string }> = [
+      { key: 'photo', title: 'Customer photo', done: profilePhotoDone, required: true, summary: profilePhotoDone ? 'Photo on file' : 'A clear photo of the borrower\'s face' },
+      { key: 'location', title: 'Home or business location', done: locationDone, required: true, summary: locationDone ? (toText(client.residential_address, 'Location pinned')) : 'Pin where the borrower can be found' },
+      { key: 'kyc', title: 'ID check (KYC)', done: kycDone, required: true, summary: kycDone ? 'Verified' : `Status: ${toLabel(onboarding?.kycStatus, 'Pending')}` },
+      { key: 'fee', title: 'Registration fee', done: feeDone, required: true, summary: feeDone ? 'Paid' : 'Not yet recorded' },
+      { key: 'guarantor', title: 'Guarantors', done: guarantorDone, required: false, summary: `${securityCounts.guarantors} on file · needed if the loan product asks for them` },
+      { key: 'collateral', title: 'Collateral', done: collateralDone, required: false, summary: `${securityCounts.collaterals} on file · needed if the loan product asks for it` },
+    ]
+    const requiredLeft = items.filter((item) => item.required && !item.done).length
+
+    return (
+      <section className={styles.checklistCard} id="onboarding-checklist" aria-labelledby="onboarding-checklist-title">
+        <div className={styles.checklistHeader}>
+          <div>
+            <h2 id="onboarding-checklist-title">{clientReady ? 'Ready for a loan' : 'Finish onboarding'}</h2>
+            <p className={styles.muted}>
+              {clientReady
+                ? 'All required items are done. Add guarantors or collateral if the loan product needs them.'
+                : `${requiredLeft} of 4 required ${requiredLeft === 1 ? 'item' : 'items'} left. Do them in any order.`}
+            </p>
+          </div>
+          {canStartLoan ? <Link className={styles.primaryLink} to={createLoanHref}>{createLoanCtaLabel} →</Link> : null}
+        </div>
+
+        <ol className={styles.checklist}>
+          {items.map((item) => {
+            const open = actionStep === item.key
+            return (
+              <li key={item.key} className={`${styles.checklistItem} ${item.done ? styles.checklistItemDone : ''}`}>
+                <button
+                  type="button"
+                  className={styles.checklistToggle}
+                  aria-expanded={open}
+                  aria-controls={`checklist-${item.key}`}
+                  onClick={() => setActionStep(open ? 'none' : item.key)}
+                >
+                  <span className={styles.checklistMark} aria-hidden="true">{item.done ? '✓' : item.required ? '•' : '+'}</span>
+                  <span className={styles.checklistText}>
+                    <strong>{item.title}{item.required ? '' : ' (optional)'}</strong>
+                    <span>{item.summary}</span>
+                  </span>
+                  <span className={styles.checklistAction}>{open ? 'Close' : item.done ? (item.required ? 'Redo' : 'Add more') : 'Start'}</span>
+                </button>
+
+                {open ? (
+                  <div className={styles.checklistBody} id={`checklist-${item.key}`}>
+                    {item.key === 'photo' ? (
+                      <div className={styles.checklistActions}>
+                        <button type="button" className={styles.primaryButton} onClick={() => { void openCameraCapture(CAMERA_CAPTURE_CONFIGS.photo) }} disabled={uploadTarget === 'photo'}>
+                          {uploadTarget === 'photo' ? 'Uploading…' : 'Take photo'}
+                        </button>
+                        <button type="button" className={styles.secondaryButton} onClick={() => filePhotoInputRef.current?.click()} disabled={uploadTarget === 'photo'}>
+                          Upload a picture
+                        </button>
+                      </div>
+                    ) : null}
+
+                    {item.key === 'location' ? (
+                      <>
+                        <p className={styles.muted}>Stand at the borrower's home or business and tap the button. The address fills in automatically.</p>
+                        <div className={styles.checklistActions}>
+                          <button type="button" className={styles.primaryButton} onClick={() => { void captureLocationFromGps() }} disabled={locationDraft.status === 'locating' || locationDraft.status === 'saving' || updateClientMutation.isPending}>
+                            {locationDraft.status === 'locating' ? 'Finding you…' : locationDraft.status === 'saving' ? 'Saving…' : 'Use my current location'}
+                          </button>
+                        </div>
+                        {locationDraft.displayName ? <p className={styles.okText}>Saved: {locationDraft.displayName}</p> : null}
+                        {locationError ? <p className={styles.errorText} role="alert">{locationError}</p> : null}
+                        <details className={styles.moreDetails}>
+                          <summary>Not on site? Enter the location manually</summary>
+                          <div className={styles.inlineForm}>
+                            <label><span>Latitude</span><input value={locationDraft.latitude} onChange={(e) => setLocationDraft((previous) => ({ ...previous, latitude: e.target.value, source: 'manual' }))} placeholder="-1.286389" inputMode="decimal" /></label>
+                            <label><span>Longitude</span><input value={locationDraft.longitude} onChange={(e) => setLocationDraft((previous) => ({ ...previous, longitude: e.target.value, source: 'manual' }))} placeholder="36.817223" inputMode="decimal" /></label>
+                          </div>
+                          {hasDraftCoordinates ? (
+                            <>
+                              <iframe title="Pinned location preview" src={buildMapEmbedUrl(mapLatitude, mapLongitude)} className={styles.mapPreview} loading="lazy" />
+                              <div className={styles.checklistActions} aria-label="Move the pin">
+                                <button type="button" className={styles.secondaryButton} onClick={() => nudgeManualPin(MAP_NUDGE_DELTA, 0)}>Move north</button>
+                                <button type="button" className={styles.secondaryButton} onClick={() => nudgeManualPin(-MAP_NUDGE_DELTA, 0)}>Move south</button>
+                                <button type="button" className={styles.secondaryButton} onClick={() => nudgeManualPin(0, -MAP_NUDGE_DELTA)}>Move west</button>
+                                <button type="button" className={styles.secondaryButton} onClick={() => nudgeManualPin(0, MAP_NUDGE_DELTA)}>Move east</button>
+                              </div>
+                            </>
+                          ) : null}
+                          <div className={styles.checklistActions}>
+                            <button type="button" className={styles.secondaryButton} onClick={() => { void saveManualLocationPin() }} disabled={!hasDraftCoordinates || locationDraft.status === 'saving' || updateClientMutation.isPending}>
+                              Save this location
+                            </button>
+                          </div>
+                        </details>
+                      </>
+                    ) : null}
+
+                    {item.key === 'kyc' ? (
+                      <>
+                        <p className={styles.muted}>
+                          Check the original ID against the borrower and the photo, then capture the ID.
+                          {customerIdDocumentDone ? ' ID on file.' : ''}
+                          {customerIdDocumentUrl ? <> <a href={customerIdDocumentUrl} target="_blank" rel="noreferrer">View ID</a></> : null}
+                        </p>
+                        <div className={styles.checklistActions}>
+                          <button type="button" className={customerIdDocumentDone ? styles.secondaryButton : styles.primaryButton} onClick={() => { void openCameraCapture(CAMERA_CAPTURE_CONFIGS['customer-id']) }} disabled={uploadTarget === 'customer-id'}>
+                            {uploadTarget === 'customer-id' ? 'Uploading…' : customerIdDocumentDone ? 'Retake ID' : 'Capture ID'}
+                          </button>
+                          <button type="button" className={styles.secondaryButton} onClick={() => customerIdDocInputRef.current?.click()} disabled={uploadTarget === 'customer-id'}>
+                            Upload ID file
+                          </button>
+                        </div>
+                        <label className={styles.checklistField}>
+                          <span>Note (optional)</span>
+                          <input value={kycForm.note} onChange={(e) => setKycForm((p) => ({ ...p, note: e.target.value }))} placeholder="e.g. ID matches, photo matches" />
+                        </label>
+                        <div className={styles.checklistActions}>
+                          <button type="button" className={styles.primaryButton} onClick={() => saveKyc('verified')} disabled={!canVerifyKyc || kycDone || updateKycMutation.isPending}>
+                            {updateKycMutation.isPending ? 'Saving…' : kycDone ? 'Verified' : 'Mark KYC verified'}
+                          </button>
+                          {!canVerifyKyc ? <span className={styles.muted}>{kycBlockedReason}</span> : null}
+                        </div>
+                        <details className={styles.moreDetails}>
+                          <summary>Something wrong with the ID?</summary>
+                          <div className={styles.checklistActions}>
+                            <button type="button" className={styles.secondaryButton} onClick={() => saveKyc('in_review')} disabled={updateKycMutation.isPending}>Send for review</button>
+                            <button type="button" className={styles.secondaryButton} onClick={() => saveKyc('rejected')} disabled={updateKycMutation.isPending}>Reject KYC</button>
+                            <button type="button" className={styles.secondaryButton} onClick={() => saveKyc('suspended')} disabled={updateKycMutation.isPending}>Put on hold</button>
+                          </div>
+                          <p className={styles.muted}>Add a note above saying what is wrong.</p>
+                        </details>
+                      </>
+                    ) : null}
+
+                    {item.key === 'fee' ? (
+                      <>
+                        <div className={styles.inlineForm}>
+                          <label><span>Amount (Ksh)</span><input type="number" min={0} step="0.01" inputMode="decimal" value={feeForm.amount} onChange={(e) => setFeeForm((p) => ({ ...p, amount: e.target.value }))} placeholder="0.00" /></label>
+                          <label><span>M-Pesa code or receipt no.</span><input value={feeForm.paymentReference} onChange={(e) => setFeeForm((p) => ({ ...p, paymentReference: e.target.value }))} placeholder="e.g. QKX12ABC34" /></label>
+                        </div>
+                        <details className={styles.moreDetails}>
+                          <summary>Paid on another day, or add a note</summary>
+                          <div className={styles.inlineForm}>
+                            <label><span>Paid on</span><input type="date" value={feeForm.paidAt} onChange={(e) => setFeeForm((p) => ({ ...p, paidAt: e.target.value }))} /></label>
+                            <label className={styles.fullWidthField}><span>Note</span><input value={feeForm.note} onChange={(e) => setFeeForm((p) => ({ ...p, note: e.target.value }))} /></label>
+                          </div>
+                        </details>
+                        <div className={styles.checklistActions}>
+                          <button type="button" className={styles.primaryButton} onClick={submitFeePayment} disabled={recordFeeMutation.isPending || feeDone}>
+                            {recordFeeMutation.isPending ? 'Recording…' : feeDone ? 'Fee recorded' : 'Record fee'}
+                          </button>
+                        </div>
+                      </>
+                    ) : null}
+
+                    {item.key === 'guarantor' ? (
+                      <>
+                        <div className={styles.inlineForm}>
+                          <label><span>Full name *</span><input value={guarantorForm.fullName} onChange={(e) => setGuarantorForm((p) => ({ ...p, fullName: e.target.value }))} /></label>
+                          <label><span>Phone</span><input value={guarantorForm.phone} onChange={(e) => setGuarantorForm((p) => ({ ...p, phone: e.target.value }))} inputMode="tel" placeholder="07XX XXX XXX" /></label>
+                          <label><span>National ID</span><input value={guarantorForm.nationalId} onChange={(e) => setGuarantorForm((p) => ({ ...p, nationalId: e.target.value }))} /></label>
+                          <label><span>Amount guaranteed (Ksh) *</span><input type="number" min={0.01} step="0.01" inputMode="decimal" value={guarantorForm.guaranteeAmount} onChange={(e) => setGuarantorForm((p) => ({ ...p, guaranteeAmount: e.target.value }))} /></label>
+                        </div>
+                        <div className={styles.checklistActions}>
+                          <button type="button" className={guarantorDocument ? styles.secondaryButton : styles.primaryButton} onClick={() => { void openCameraCapture(CAMERA_CAPTURE_CONFIGS.guarantor) }} disabled={uploadTarget === 'guarantor'}>
+                            {uploadTarget === 'guarantor' ? 'Uploading…' : guarantorDocument ? 'Retake guarantor ID' : 'Capture guarantor ID *'}
+                          </button>
+                          <button type="button" className={styles.secondaryButton} onClick={() => guarantorDocInputRef.current?.click()} disabled={uploadTarget === 'guarantor'}>Upload ID file</button>
+                          {guarantorDocument ? <span className={styles.okText}>ID ready: {guarantorDocument.name}</span> : null}
+                        </div>
+                        <details className={styles.moreDetails}>
+                          <summary>More details (optional)</summary>
+                          <div className={styles.inlineForm}>
+                            <label><span>Physical address</span><input value={guarantorForm.physicalAddress} onChange={(e) => setGuarantorForm((p) => ({ ...p, physicalAddress: e.target.value }))} /></label>
+                            <label><span>Occupation</span><input value={guarantorForm.occupation} onChange={(e) => setGuarantorForm((p) => ({ ...p, occupation: e.target.value }))} /></label>
+                            <label><span>Employer</span><input value={guarantorForm.employerName} onChange={(e) => setGuarantorForm((p) => ({ ...p, employerName: e.target.value }))} /></label>
+                            <label><span>Monthly income (Ksh)</span><input type="number" min={0} step="0.01" inputMode="decimal" value={guarantorForm.monthlyIncome} onChange={(e) => setGuarantorForm((p) => ({ ...p, monthlyIncome: e.target.value }))} /></label>
+                          </div>
+                        </details>
+                        <div className={styles.checklistActions}>
+                          <button type="button" className={styles.primaryButton} onClick={submitGuarantor} disabled={createGuarantorMutation.isPending}>
+                            {createGuarantorMutation.isPending ? 'Saving…' : 'Save guarantor'}
+                          </button>
+                        </div>
+                      </>
+                    ) : null}
+
+                    {item.key === 'collateral' ? (
+                      <>
+                        <div className={styles.inlineForm}>
+                          <label><span>Type</span><select value={collateralForm.assetType} onChange={(e) => setCollateralForm((p) => ({ ...p, assetType: e.target.value as ClientCollateralAssetType }))}>{CLIENT_COLLATERAL_ASSET_TYPES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+                          <label><span>What is it? *</span><input value={collateralForm.description} onChange={(e) => setCollateralForm((p) => ({ ...p, description: e.target.value }))} placeholder="e.g. 32-inch TV, Samsung" /></label>
+                          <label><span>Estimated value (Ksh) *</span><input type="number" min={1} step="0.01" inputMode="decimal" value={collateralForm.estimatedValue} onChange={(e) => setCollateralForm((p) => ({ ...p, estimatedValue: e.target.value }))} /></label>
+                        </div>
+                        <div className={styles.checklistActions}>
+                          <button type="button" className={collateralDocument ? styles.secondaryButton : styles.primaryButton} onClick={() => collateralDocInputRef.current?.click()} disabled={uploadTarget === 'collateral'}>
+                            {uploadTarget === 'collateral' ? 'Uploading…' : collateralDocument ? 'Replace photo or document' : 'Add photo or document *'}
+                          </button>
+                          {collateralDocument ? <span className={styles.okText}>Ready: {collateralDocument.name}</span> : null}
+                        </div>
+                        <details className={styles.moreDetails}>
+                          <summary>Ownership, registration and valuation (optional)</summary>
+                          <div className={styles.inlineForm}>
+                            <label><span>Owned by</span><select value={collateralForm.ownershipType} onChange={(e) => setCollateralForm((p) => ({ ...p, ownershipType: e.target.value as ClientCollateralOwnershipType }))}>{CLIENT_COLLATERAL_OWNERSHIP_TYPES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+                            <label><span>Owner name</span><input value={collateralForm.ownerName} onChange={(e) => setCollateralForm((p) => ({ ...p, ownerName: e.target.value }))} /></label>
+                            <label><span>Registration no.</span><input value={collateralForm.registrationNumber} onChange={(e) => setCollateralForm((p) => ({ ...p, registrationNumber: e.target.value }))} /></label>
+                            <label><span>Logbook no.</span><input value={collateralForm.logbookNumber} onChange={(e) => setCollateralForm((p) => ({ ...p, logbookNumber: e.target.value }))} /></label>
+                            <label><span>Title no.</span><input value={collateralForm.titleNumber} onChange={(e) => setCollateralForm((p) => ({ ...p, titleNumber: e.target.value }))} /></label>
+                            <label><span>Where is it kept?</span><input value={collateralForm.locationDetails} onChange={(e) => setCollateralForm((p) => ({ ...p, locationDetails: e.target.value }))} /></label>
+                            <label><span>Valued on</span><input type="date" value={collateralForm.valuationDate} onChange={(e) => setCollateralForm((p) => ({ ...p, valuationDate: e.target.value }))} /></label>
+                          </div>
+                        </details>
+                        <div className={styles.checklistActions}>
+                          <button type="button" className={styles.primaryButton} onClick={submitCollateral} disabled={createCollateralMutation.isPending}>
+                            {createCollateralMutation.isPending ? 'Saving…' : 'Save collateral'}
+                          </button>
+                        </div>
+                      </>
+                    ) : null}
+                  </div>
+                ) : null}
+              </li>
+            )
+          })}
+        </ol>
+      </section>
+    )
+  }
+
 
   return (
     <div className={styles.page}>
@@ -1065,7 +1308,7 @@ export function ClientDetailPage() {
             <span className={styles.justCreatedBannerIcon} aria-hidden="true">✓</span>
             <div>
               <strong>Client created successfully.</strong>
-              <p>Finish onboarding before the first application.</p>
+              <p>Finish the checklist below to make them ready for a loan.</p>
             </div>
           </div>
           <button type="button" className={styles.justCreatedBannerClose} aria-label="Dismiss" onClick={() => setBannerDismissed(true)}>×</button>
@@ -1082,9 +1325,6 @@ export function ClientDetailPage() {
           <Link to="/clients">← Borrowers</Link>
           {canManageClient ? <Link to={`/clients/${client.id}/edit`}>Edit</Link> : null}
           {canStartLoan ? <Link className={styles.primaryLink} to={createLoanHref}>{createLoanCtaLabel}</Link> : null}
-          {canCreateLoan && onboarding && !clientReady ? (
-            <button type="button" className={styles.secondaryButton} onClick={openActions}>Continue onboarding</button>
-          ) : null}
         </div>
       </div>
 
@@ -1157,8 +1397,24 @@ export function ClientDetailPage() {
         {/* ── RIGHT: Dashboard pane ──────────────────────────────── */}
         <div className={styles.dashboardPane}>
 
-          {/* Next step banner */}
-          {!isEligibleForRepeat && onboarding?.nextStep ? (
+          {/* Onboarding checklist: at the top until the client is ready for a loan */}
+          {canManageClient && onboarding && !clientReady ? renderOnboardingChecklist() : null}
+
+          {/* Just finished onboarding: one clear next step */}
+          {canStartLoan && totalLoans === 0 ? (
+            <section className={styles.checklistCard} aria-labelledby="loan-ready-title">
+              <div className={styles.checklistHeader}>
+                <div>
+                  <h2 id="loan-ready-title">✓ Ready for a loan</h2>
+                  <p className={styles.muted}>Onboarding is complete. Guarantors or collateral are only needed if the loan product asks for them.</p>
+                </div>
+                <Link className={styles.primaryLink} to={createLoanHref}>Start loan application →</Link>
+              </div>
+            </section>
+          ) : null}
+
+          {/* Next step banner (read-only roles) */}
+          {!canManageClient && !isEligibleForRepeat && onboarding?.nextStep ? (
             <div className={styles.nextStepBanner}>
               <div className={styles.nextStepBannerIcon} aria-hidden="true">→</div>
               <div className={styles.nextStepBannerContent}>
@@ -1191,7 +1447,7 @@ export function ClientDetailPage() {
               <strong className={`${styles.metricValue} ${clientReady ? styles.metricValueGreen : styles.metricValueAmber}`}>
                 {clientReady ? 'YES' : 'NO'}
               </strong>
-              <p className={styles.metricMeta}>{isEligibleForRepeat ? 'Previous loan closed — next cycle ready' : toLabel(onboarding?.nextStep, 'Review onboarding')}</p>
+              <p className={styles.metricMeta}>{isEligibleForRepeat ? 'Previous loan closed — next cycle ready' : clientReady ? 'Onboarding complete' : toLabel(onboarding?.nextStep, 'Review onboarding')}</p>
             </div>
             <div className={styles.metricCard}>
               <span className={styles.metricLabel}>Total Loans</span>
@@ -1242,9 +1498,6 @@ export function ClientDetailPage() {
               <div className={styles.emptyState}>
                 <p>No loans yet for this client.</p>
                 {canStartLoan ? <Link className={styles.primaryLink} to={createLoanHref}>{createLoanCtaLabel}</Link> : null}
-                {canCreateLoan && onboarding && !clientReady ? (
-                  <button type="button" className={styles.secondaryButton} onClick={openActions}>Complete onboarding first</button>
-                ) : null}
               </div>
             )}
           </section>
@@ -1563,7 +1816,7 @@ export function ClientDetailPage() {
                 </tbody>
               </table>
             </div>
-          ) : <div className={styles.emptyState}><p>No guarantors linked yet.</p><button type="button" className={styles.secondaryButton} onClick={() => { setActionStep('guarantor'); switchPanel('actions') }}>Add guarantor</button></div>}
+          ) : <div className={styles.emptyState}><p>No guarantors linked yet.</p><button type="button" className={styles.secondaryButton} onClick={() => openChecklistItem('guarantor')}>Add guarantor</button></div>}
         </section>
       ) : null}
 
@@ -1597,332 +1850,12 @@ export function ClientDetailPage() {
                 </tbody>
               </table>
             </div>
-          ) : <div className={styles.emptyState}><p>No collateral linked yet.</p><button type="button" className={styles.secondaryButton} onClick={() => { setActionStep('collateral'); switchPanel('actions') }}>Add collateral</button></div>}
+          ) : <div className={styles.emptyState}><p>No collateral linked yet.</p><button type="button" className={styles.secondaryButton} onClick={() => openChecklistItem('collateral')}>Add collateral</button></div>}
         </section>
       ) : null}
 
-      {/* ═══════════════════════════════════════════════════════════════
-          PANEL: Actions / Onboarding
-      ═══════════════════════════════════════════════════════════════ */}
-      {activePanel === 'actions' && canManageClient ? (
-        <section className={styles.sectionCard}>
-          {/* Onboarding status chips */}
-          {onboarding ? (
-            <div className={styles.onboardingCompact}>
-              <span className={styles.onboardingCompactChip}>{toLabel(onboarding.onboardingStatus, 'Onboarding')}</span>
-              <span className={profileDone ? styles.onboardingCompactChipReady : styles.onboardingCompactChipPending}>
-                Profile: {profileDone ? 'Complete' : 'Incomplete'}
-              </span>
-              <span className={kycDone ? styles.onboardingCompactChipReady : styles.onboardingCompactChipPending}>KYC: {toLabel(onboarding.kycStatus)}</span>
-              <span className={feeDone ? styles.onboardingCompactChipReady : styles.onboardingCompactChipPending}>Fee: {toLabel(onboarding.feePaymentStatus)}</span>
-              <span className={styles.onboardingCompactChip}>Guarantors on file: {onboarding.counts?.guarantors || 0}</span>
-              <span className={styles.onboardingCompactChip}>Collateral on file: {onboarding.counts?.collaterals || 0}</span>
-              <span className={clientReady ? styles.onboardingCompactChipReady : styles.onboardingCompactChipPending}>
-                {clientReady ? '✓ Ready for loan' : '⏳ Not yet ready'}
-              </span>
-            </div>
-          ) : null}
-
-          {/* Onboarding complete CTA */}
-          {onboarding && clientReady && !isEligibleForRepeat && canCreateLoan ? (
-            <div style={{ background: 'rgba(0,220,150,0.07)', border: '1px solid rgba(0,220,150,0.22)', borderRadius: 16, padding: '16px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-              <div>
-                <strong style={{ color: 'var(--success-text)', fontSize: '0.95rem' }}>✓ Onboarding complete</strong>
-                <p style={{ color: 'var(--text-muted)', margin: '4px 0 0', fontSize: '0.84rem' }}>Basic onboarding is complete. Security requirements depend on the selected loan product.</p>
-              </div>
-              <Link className={styles.primaryButton} to={createLoanHref} style={{ whiteSpace: 'nowrap' }}>Create Loan →</Link>
-            </div>
-          ) : null}
-
-          <div className={styles.sectionTitleRow}>
-            <h2>{clientReady ? 'Next Actions' : 'Complete Onboarding'}</h2>
-            {canStartLoan ? <Link className={styles.primaryLink} to={createLoanHref}>{isEligibleForRepeat ? 'Start next cycle' : 'Start loan application'}</Link> : null}
-          </div>
-
-          {/* Step progress indicator */}
-          {onboarding ? (
-            <div style={{ display: 'flex', gap: '0.25rem', alignItems: 'center', flexWrap: 'wrap' }}>
-              {[
-                { key: 'profile' as ActionStep, label: 'Profile', done: profileDone, description: profileDone ? 'Complete' : 'Incomplete' },
-                { key: 'kyc' as ActionStep, label: 'KYC', done: kycDone, description: kycDone ? 'Complete' : 'Incomplete' },
-                { key: 'fee' as ActionStep, label: 'Fee', done: feeDone, description: feeDone ? 'Complete' : 'Incomplete' },
-                { key: 'guarantor' as ActionStep, label: 'Guarantor security', done: guarantorDone, description: guarantorDone ? 'On file' : 'Product-dependent' },
-                { key: 'collateral' as ActionStep, label: 'Collateral security', done: collateralDone, description: collateralDone ? 'On file' : 'Product-dependent' },
-              ].map((step, i, arr) => {
-                const isCurrent = actionStep === step.key
-                const isSelectable = canSelectStep(step.key)
-                return (
-                  <div key={step.key} style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                    <button
-                      type="button"
-                      onClick={() => setActionStep(step.key)}
-                      disabled={!isSelectable}
-                      style={{
-                        display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px',
-                        borderRadius: 10, border: '1px solid', cursor: isSelectable ? 'pointer' : 'not-allowed', fontSize: 13, fontWeight: 700,
-                        background: step.done ? 'rgba(0,220,150,0.1)' : isCurrent ? 'rgba(75,156,245,0.12)' : 'rgba(255,255,255,0.04)',
-                        borderColor: step.done ? 'rgba(0,220,150,0.3)' : isCurrent ? 'rgba(75,156,245,0.35)' : 'rgba(255,255,255,0.1)',
-                        color: step.done ? 'var(--success-text)' : isCurrent ? 'var(--accent-blue)' : 'var(--text-muted)',
-                        opacity: isSelectable ? 1 : 0.45,
-                      }}
-                    >
-                      <span style={{ width: 20, height: 20, borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, background: step.done ? 'var(--success-text)' : isCurrent ? 'var(--accent-blue)' : 'rgba(255,255,255,0.1)', color: step.done||isCurrent ? '#fff' : 'var(--text-muted)' }}>
-                        {step.done ? '✓' : i + 1}
-                      </span>
-                      <span>{step.label}</span>
-                      <span style={{ fontSize: 11, color: step.done ? 'var(--success-text)' : 'var(--text-muted)' }}>{step.description}</span>
-                    </button>
-                    {i < arr.length - 1 ? <span style={{ color: 'var(--text-dim)', fontSize: 12 }}>→</span> : null}
-                  </div>
-                )
-              })}
-            </div>
-          ) : null}
-
-          {/* ── KYC step ───────────────────────────────────────── */}
-          {actionStep === 'profile' ? (
-            <div className={styles.stepFormCard}>
-              <h3>Profile Capture</h3>
-              <p>The borrower cannot move forward until the profile picture and pinned GPS location are complete.</p>
-              <div className={styles.grid}>
-                <div className={styles.card}>
-                  <div className={styles.label}>Customer picture</div>
-                  <div className={styles.value}>{profilePhotoDone ? 'Complete' : 'Incomplete'}</div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-                    <button
-                      type="button"
-                      className={styles.primaryButton}
-                      onClick={() => { void openCameraCapture(CAMERA_CAPTURE_CONFIGS.photo) }}
-                      disabled={uploadTarget === 'photo'}
-                    >
-                      {uploadTarget === 'photo' ? 'Uploading...' : 'Capture with camera'}
-                    </button>
-                    <button type="button" className={styles.secondaryButton} onClick={() => filePhotoInputRef.current?.click()} disabled={uploadTarget === 'photo'}>
-                      Upload file
-                    </button>
-                  </div>
-                  <p className={styles.muted} style={{ marginTop: 12 }}>
-                    Smart Shrink now reduces file size while preserving natural face detail and original proportions.
-                  </p>
-                </div>
-
-                <div className={styles.card}>
-                  <div className={styles.label}>Pinned location</div>
-                  <div className={styles.value}>{locationDone ? 'Complete' : 'Incomplete'}</div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-                    <button type="button" className={styles.primaryButton} onClick={() => { void captureLocationFromGps() }} disabled={locationDraft.status === 'locating' || locationDraft.status === 'saving' || updateClientMutation.isPending}>
-                      {locationDraft.status === 'locating' ? 'Fetching GPS...' : locationDraft.status === 'saving' ? 'Saving pin...' : 'Use current GPS'}
-                    </button>
-                    <button type="button" className={styles.secondaryButton} onClick={() => { void saveManualLocationPin() }} disabled={!hasDraftCoordinates || locationDraft.status === 'saving' || updateClientMutation.isPending}>
-                      Save manual pin
-                    </button>
-                  </div>
-                  <div className={styles.inlineForm} style={{ marginTop: 12 }}>
-                    <label>
-                      <span>Latitude *</span>
-                      <input value={locationDraft.latitude} onChange={(e) => setLocationDraft((previous) => ({ ...previous, latitude: e.target.value, source: 'manual' }))} placeholder="-1.286389" />
-                    </label>
-                    <label>
-                      <span>Longitude *</span>
-                      <input value={locationDraft.longitude} onChange={(e) => setLocationDraft((previous) => ({ ...previous, longitude: e.target.value, source: 'manual' }))} placeholder="36.817223" />
-                    </label>
-                    <label>
-                      <span>Accuracy (m)</span>
-                      <input value={locationDraft.accuracyMeters} onChange={(e) => setLocationDraft((previous) => ({ ...previous, accuracyMeters: e.target.value }))} placeholder="15" />
-                    </label>
-                    <label className={styles.fullWidthField}>
-                      <span>Resolved address</span>
-                      <input value={locationDraft.displayName} readOnly placeholder="Address will auto-fill after reverse geocoding" />
-                    </label>
-                  </div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-                    <button type="button" className={styles.secondaryButton} onClick={() => nudgeManualPin(MAP_NUDGE_DELTA, 0)}>North</button>
-                    <button type="button" className={styles.secondaryButton} onClick={() => nudgeManualPin(-MAP_NUDGE_DELTA, 0)}>South</button>
-                    <button type="button" className={styles.secondaryButton} onClick={() => nudgeManualPin(0, -MAP_NUDGE_DELTA)}>West</button>
-                    <button type="button" className={styles.secondaryButton} onClick={() => nudgeManualPin(0, MAP_NUDGE_DELTA)}>East</button>
-                  </div>
-                  {hasDraftCoordinates ? (
-                    <div style={{ marginTop: 12 }}>
-                      <iframe
-                        title="Pinned location preview"
-                        src={buildMapEmbedUrl(mapLatitude, mapLongitude)}
-                        style={{ width: '100%', height: 220, border: '1px solid rgba(255,255,255,0.1)', borderRadius: 16 }}
-                        loading="lazy"
-                      />
-                    </div>
-                  ) : null}
-                  {locationError ? <p className={styles.muted} style={{ marginTop: 12, color: 'var(--danger-text)' }}>{locationError}</p> : null}
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button type="button" className={styles.primaryButton} onClick={() => setActionStep('kyc')} disabled={!profileDone}>
-                  Next: KYC →
-                </button>
-                {!profileDone ? <span className={styles.muted}>Status: Incomplete. Photo and GPS pin are both required.</span> : null}
-              </div>
-            </div>
-          ) : null}
-
-          {actionStep === 'kyc' ? (
-            <div className={styles.stepFormCard}>
-              <h3>KYC Verification</h3>
-              <p>Set the KYC status and add a review note for this borrower.</p>
-              <div className={styles.card} style={{ marginBottom: 16 }}>
-                <div className={styles.label}>Customer ID document</div>
-                <div className={styles.value}>{customerIdDocumentDone ? (customerIdDocument?.name || 'Complete') : 'Incomplete'}</div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-                  <button
-                    type="button"
-                    className={styles.primaryButton}
-                    onClick={() => { void openCameraCapture(CAMERA_CAPTURE_CONFIGS['customer-id']) }}
-                    disabled={uploadTarget === 'customer-id'}
-                  >
-                    {uploadTarget === 'customer-id' ? 'Uploading...' : 'Capture ID with camera'}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.secondaryButton}
-                    onClick={() => customerIdDocInputRef.current?.click()}
-                    disabled={uploadTarget === 'customer-id'}
-                  >
-                    Upload ID file
-                  </button>
-                  {customerIdDocumentUrl ? <a href={customerIdDocumentUrl} target="_blank" rel="noreferrer">Preview â†—</a> : null}
-                </div>
-                <p className={styles.muted} style={{ marginTop: 12 }}>
-                  Document images are compressed gently so names and ID numbers remain readable after upload.
-                </p>
-              </div>
-              <div className={styles.inlineForm}>
-                <label>
-                  <span>Status</span>
-                  <select value={kycForm.status} onChange={(e) => setKycForm((p) => ({ ...p, status: e.target.value as ClientKycStatus }))}>
-                    <option value="pending">Pending</option>
-                    <option value="in_review">In review</option>
-                    <option value="verified">Verified</option>
-                    <option value="rejected">Rejected</option>
-                    <option value="suspended">Suspended</option>
-                  </select>
-                </label>
-                <label className={styles.fullWidthField}>
-                  <span>Note</span>
-                  <input value={kycForm.note} onChange={(e) => setKycForm((p) => ({ ...p, note: e.target.value }))} placeholder="Optional review note" />
-                </label>
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button type="button" className={styles.primaryButton} onClick={submitKycUpdate} disabled={updateKycMutation.isPending}>
-                  {updateKycMutation.isPending ? 'Saving...' : 'Update KYC'}
-                </button>
-                {!feeDone && <button type="button" className={styles.secondaryButton} onClick={() => setActionStep('fee')}>Next: Fee →</button>}
-              </div>
-            </div>
-          ) : null}
-
-          {/* ── Guarantor step ─────────────────────────────────── */}
-          {actionStep === 'guarantor' ? (
-            <div className={styles.stepFormCard}>
-              <h3>Guarantor Security</h3>
-              <p>Product-dependent. Link the guarantor to the loan before approval when required.</p>
-              <div className={styles.card} style={{ marginBottom: 16 }}>
-                <div className={styles.label}>Guarantor ID *</div>
-                <div className={styles.value}>{guarantorDocument?.name || 'Incomplete'}</div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-                  <button
-                    type="button"
-                    className={styles.primaryButton}
-                    onClick={() => { void openCameraCapture(CAMERA_CAPTURE_CONFIGS.guarantor) }}
-                    disabled={uploadTarget === 'guarantor'}
-                  >
-                    {uploadTarget === 'guarantor' ? 'Uploading...' : 'Capture ID with camera'}
-                  </button>
-                  <button type="button" className={styles.secondaryButton} onClick={() => guarantorDocInputRef.current?.click()} disabled={uploadTarget === 'guarantor'}>
-                    {uploadTarget === 'guarantor' ? 'Uploading...' : 'Upload guarantor ID'}
-                  </button>
-                  {guarantorDocument?.url ? <a href={guarantorDocument.url} target="_blank" rel="noreferrer">Preview ↗</a> : null}
-                </div>
-                <p className={styles.muted} style={{ marginTop: 12 }}>
-                  Accepted formats: PDF, JPG, PNG, WebP. Image compression keeps text readable while trimming file size.
-                </p>
-              </div>
-              <div className={styles.inlineForm}>
-                <label><span>Full name *</span><input value={guarantorForm.fullName} onChange={(e) => setGuarantorForm((p) => ({ ...p, fullName: e.target.value }))} placeholder="Guarantor full name" /></label>
-                <label><span>Phone</span><input value={guarantorForm.phone} onChange={(e) => setGuarantorForm((p) => ({ ...p, phone: e.target.value }))} placeholder="+254 7XX..." /></label>
-                <label><span>National ID</span><input value={guarantorForm.nationalId} onChange={(e) => setGuarantorForm((p) => ({ ...p, nationalId: e.target.value }))} /></label>
-                <label><span>Physical address</span><input value={guarantorForm.physicalAddress} onChange={(e) => setGuarantorForm((p) => ({ ...p, physicalAddress: e.target.value }))} /></label>
-                <label><span>Occupation</span><input value={guarantorForm.occupation} onChange={(e) => setGuarantorForm((p) => ({ ...p, occupation: e.target.value }))} /></label>
-                <label><span>Employer name</span><input value={guarantorForm.employerName} onChange={(e) => setGuarantorForm((p) => ({ ...p, employerName: e.target.value }))} /></label>
-                <label><span>Monthly income</span><input type="number" min={0} step="0.01" value={guarantorForm.monthlyIncome} onChange={(e) => setGuarantorForm((p) => ({ ...p, monthlyIncome: e.target.value }))} /></label>
-                <label><span>Guarantee amount *</span><input type="number" min={0.01} step="0.01" value={guarantorForm.guaranteeAmount} onChange={(e) => setGuarantorForm((p) => ({ ...p, guaranteeAmount: e.target.value }))} /></label>
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button type="button" className={styles.primaryButton} onClick={submitGuarantor} disabled={createGuarantorMutation.isPending}>
-                  {createGuarantorMutation.isPending ? 'Saving...' : 'Add guarantor'}
-                </button>
-                <button type="button" className={styles.secondaryButton} onClick={() => setActionStep('collateral')}>Next: Collateral →</button>
-              </div>
-            </div>
-          ) : null}
-
-          {/* ── Collateral step ────────────────────────────────── */}
-          {actionStep === 'collateral' ? (
-            <div className={styles.stepFormCard}>
-              <h3>Collateral Security</h3>
-              <p>Product-dependent. Link each required asset to the loan before approval.</p>
-              <div className={styles.card} style={{ marginBottom: 16 }}>
-                <div className={styles.label}>Collateral Documentation *</div>
-                <div className={styles.value}>{collateralDocument?.name || 'Incomplete'}</div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-                  <button type="button" className={styles.secondaryButton} onClick={() => collateralDocInputRef.current?.click()} disabled={uploadTarget === 'collateral'}>
-                    {uploadTarget === 'collateral' ? 'Uploading...' : 'Upload collateral proof'}
-                  </button>
-                  {collateralDocument?.url ? <a href={collateralDocument.url} target="_blank" rel="noreferrer">Preview ↗</a> : null}
-                </div>
-                <p className={styles.muted} style={{ marginTop: 12 }}>Accepted formats: PDF, JPG, PNG, WebP.</p>
-              </div>
-              <div className={styles.inlineForm}>
-                <label><span>Asset type</span><select value={collateralForm.assetType} onChange={(e) => setCollateralForm((p) => ({ ...p, assetType: e.target.value as ClientCollateralAssetType }))}>{CLIENT_COLLATERAL_ASSET_TYPES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
-                <label><span>Description *</span><input value={collateralForm.description} onChange={(e) => setCollateralForm((p) => ({ ...p, description: e.target.value }))} placeholder="Describe the asset" /></label>
-                <label><span>Estimated value *</span><input type="number" min={1} step="0.01" value={collateralForm.estimatedValue} onChange={(e) => setCollateralForm((p) => ({ ...p, estimatedValue: e.target.value }))} /></label>
-                <label><span>Ownership type</span><select value={collateralForm.ownershipType} onChange={(e) => setCollateralForm((p) => ({ ...p, ownershipType: e.target.value as ClientCollateralOwnershipType }))}>{CLIENT_COLLATERAL_OWNERSHIP_TYPES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
-                <label><span>Owner name</span><input value={collateralForm.ownerName} onChange={(e) => setCollateralForm((p) => ({ ...p, ownerName: e.target.value }))} /></label>
-                <label><span>Registration no.</span><input value={collateralForm.registrationNumber} onChange={(e) => setCollateralForm((p) => ({ ...p, registrationNumber: e.target.value }))} /></label>
-                <label><span>Title number</span><input value={collateralForm.titleNumber} onChange={(e) => setCollateralForm((p) => ({ ...p, titleNumber: e.target.value }))} /></label>
-                <label><span>Logbook number</span><input value={collateralForm.logbookNumber} onChange={(e) => setCollateralForm((p) => ({ ...p, logbookNumber: e.target.value }))} /></label>
-                <label><span>Location</span><input value={collateralForm.locationDetails} onChange={(e) => setCollateralForm((p) => ({ ...p, locationDetails: e.target.value }))} /></label>
-                <label><span>Valuation date</span><input type="date" value={collateralForm.valuationDate} onChange={(e) => setCollateralForm((p) => ({ ...p, valuationDate: e.target.value }))} /></label>
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button type="button" className={styles.primaryButton} onClick={submitCollateral} disabled={createCollateralMutation.isPending}>
-                  {createCollateralMutation.isPending ? 'Saving...' : 'Add collateral'}
-                </button>
-                <button type="button" className={styles.secondaryButton} onClick={() => setActionStep('guarantor')}>Back: Guarantor →</button>
-              </div>
-            </div>
-          ) : null}
-
-          {/* ── Fee step ──────────────────────────────────────── */}
-          {actionStep === 'fee' ? (
-            <div className={styles.stepFormCard}>
-              <h3>Record Fee Payment</h3>
-              <p>Log the client registration or onboarding fee. Current status: <strong>{toLabel(onboarding?.feePaymentStatus, 'Unpaid')}</strong>.</p>
-              <div className={styles.inlineForm}>
-                <label><span>Amount</span><input type="number" min={0} step="0.01" value={feeForm.amount} onChange={(e) => setFeeForm((p) => ({ ...p, amount: e.target.value }))} placeholder="0.00" /></label>
-                <label><span>Payment reference</span><input value={feeForm.paymentReference} onChange={(e) => setFeeForm((p) => ({ ...p, paymentReference: e.target.value }))} placeholder="M-Pesa ref, receipt no..." /></label>
-                <label><span>Paid at</span><input type="date" value={feeForm.paidAt} onChange={(e) => setFeeForm((p) => ({ ...p, paidAt: e.target.value }))} /></label>
-                <label className={styles.fullWidthField}><span>Note</span><input value={feeForm.note} onChange={(e) => setFeeForm((p) => ({ ...p, note: e.target.value }))} placeholder="Optional note" /></label>
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button type="button" className={styles.primaryButton} onClick={submitFeePayment} disabled={recordFeeMutation.isPending}>
-                  {recordFeeMutation.isPending ? 'Recording...' : 'Record fee payment'}
-                </button>
-                {canStartLoan && (
-                  <Link className={styles.primaryLink} to={createLoanHref}>Onboarding done — Create loan →</Link>
-                )}
-              </div>
-            </div>
-          ) : null}
-        </section>
-      ) : null}
+      {/* Actions panel: the same checklist once the client is loan-ready */}
+      {activePanel === 'actions' && canManageClient && clientReady ? renderOnboardingChecklist() : null}
     </div>
   )
 }

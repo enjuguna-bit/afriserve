@@ -113,12 +113,9 @@ async function getLoanCollateralFromPath(loanId: number, path: string) {
   return data
 }
 
+// The backend route is /api/loans/:id/collaterals (the old /collateral first try always 404ed).
 export async function getLoanCollateral(loanId: number) {
-  try {
-    return await getLoanCollateralFromPath(loanId, '/loans/:id/collateral')
-  } catch {
-    return getLoanCollateralFromPath(loanId, '/loans/:id/collaterals')
-  }
+  return getLoanCollateralFromPath(loanId, '/loans/:id/collaterals')
 }
 
 async function getLoanGuarantorsFromPath(loanId: number, path: string) {
@@ -163,14 +160,11 @@ export async function releaseLoanCollateral(loanId: number, loanCollateralId: nu
   return data
 }
 
+// The backend serves lifecycle approval requests at /api/approval-requests only.
+// (/api/loans/approval-requests matches /api/loans/:id and always returned 400.)
 export async function listApprovalRequests(params: Record<string, unknown> = {}) {
-  try {
-    const { data } = await apiClient.get('/loans/approval-requests', { params })
-    return data
-  } catch {
-    const { data } = await apiClient.get('/approval-requests', { params })
-    return data
-  }
+  const { data } = await apiClient.get('/approval-requests', { params })
+  return data
 }
 
 export async function reviewApprovalRequest(
