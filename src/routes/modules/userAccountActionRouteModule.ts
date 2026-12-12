@@ -1142,7 +1142,7 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
           ORDER BY a.created_at DESC, a.id DESC
           LIMIT 100
         `,
-        [getCurrentTenantId(), `%\"roleKey\":\"${roleKey}\"%`],
+        [getCurrentTenantId(), `%"roleKey":"${roleKey}"%`],
       );
       res.status(200).json({ role: roleKey, entries });
     } catch (error) { next(error); }

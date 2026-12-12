@@ -490,6 +490,8 @@ function registerAuthRoutes(app: RouteRegistrar, deps: AuthRouteDeps) {
           primaryRegionId: user.primary_region_id || null,
         },
         assigned_branch_ids: assignedBranchIds,
+        // The tenant this session is bound to (verified by authenticate against the token).
+        tenantId: String(req.user?.tenantId || "").trim() || lookupResult.lookupTenantId,
       });
     } catch (error) {
       next(error);
