@@ -389,3 +389,19 @@ test("SQLite migration 20260404000001 adds tenant_id columns to transactions, in
     );
   });
 });
+
+// ── Migration 202612120001 — guarantor / collateral PII tables (audit 2026-12-12) ──
+test("RLS migration 202612120001 forces tenant isolation on guarantor and collateral tables", () => {
+  const migrationSql = readMigrationSql("202612120001_rls_guarantor_collateral/migration.sql");
+  for (const tableName of ["guarantors", "loan_guarantors", "collateral_assets", "loan_collaterals"]) {
+    assert.match(migrationSql, new RegExp(`'${tableName}'`), `202612120001 should include ${tableName}`);
+  }
+  assert.match(migrationSql, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(migrationSql, /FORCE ROW LEVEL SECURITY/);
+  assert.match(migrationSql, /CREATE POLICY tenant_isolation/);
+  assert.match(migrationSql, /WITH CHECK \(tenant_id = current_setting\(''app\.tenant_id'', true\)\)/);
+  assert.ok(
+    fs.existsSync(path.join(repoRoot, "prisma", "postgres", "migrations", "202612120001_rls_guarantor_collateral", "rollback.sql")),
+    "202612120001 must ship a rollback.sql",
+  );
+});
