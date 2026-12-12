@@ -198,7 +198,13 @@ export function LoansPage() {
   const showingTo = totalRecords === 0 ? 0 : Math.min(offset + loans.length, totalRecords)
   const hasActiveFilters = Boolean(appliedSearch || status || branchIdFilter || officerIdFilter || statusGroupFilter || workflowStageFilter)
 
-  useEffect(() => {
+  // Re-sync filters when the URL query changes (deep links, back/forward). Done during
+  // render keyed on the query string instead of in an effect, which caused an extra
+  // cascading render (react-hooks/set-state-in-effect). Initial values come from the
+  // useState initialisers above, so the first render needs no sync.
+  const [syncedSearchQueryKey, setSyncedSearchQueryKey] = useState(searchQueryKey)
+  if (syncedSearchQueryKey !== searchQueryKey) {
+    setSyncedSearchQueryKey(searchQueryKey)
     const nextSearch = String(searchParams.get('search') || '').trim()
     setSearchInput(nextSearch)
     setAppliedSearch(nextSearch)
@@ -208,7 +214,7 @@ export function LoansPage() {
     setStatusGroupFilter(String(searchParams.get('statusGroup') || '').trim())
     setWorkflowStageFilter(String(searchParams.get('workflowStage') || '').trim())
     setOffset(0)
-  }, [searchParams, searchQueryKey])
+  }
 
   useEffect(() => {
     if (!loansQuery.data) {

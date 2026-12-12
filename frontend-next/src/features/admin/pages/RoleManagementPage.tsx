@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AsyncState } from '../../../components/common/AsyncState'
 import { useAuth } from '../../../hooks/useAuth'
@@ -55,10 +55,9 @@ export function RoleManagementPage() {
   const rolesQuery = useQuery({ queryKey: ['admin', 'access-roles'], queryFn: getAccessRoles })
   const roles = rolesQuery.data?.roles || []
   const selectedRole = roles.find((role) => role.key === selectedRoleKey) || null
-  const selectedPermissions = useMemo(
-    () => selectedRole?.permissions.map((permission) => permission.permission_id) || [],
-    [selectedRole],
-  )
+  // Only compared by value (JSON) in the save handler, so no memoisation is needed;
+  // the React Compiler could not preserve the previous manual useMemo.
+  const selectedPermissions = selectedRole?.permissions.map((permission) => permission.permission_id) || []
   const roleUsersQuery = useQuery({
     queryKey: ['admin', 'access-role-users', selectedRoleKey],
     queryFn: () => getAccessRoleUsers(selectedRoleKey),

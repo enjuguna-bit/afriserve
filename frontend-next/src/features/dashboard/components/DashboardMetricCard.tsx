@@ -40,7 +40,7 @@ function normalizeDashboardFilterValue(value: DashboardFilterValue): string | nu
   return serialized.length > 0 ? serialized : null
 }
 
-export function buildDashboardDestinationHref(
+function buildDashboardDestinationHref(
   destinationRoute: string,
   filterParams: DashboardFilterParams = {},
 ) {

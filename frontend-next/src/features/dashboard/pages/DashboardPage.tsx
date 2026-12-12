@@ -249,7 +249,14 @@ export function DashboardPage() {
 
     return String(preferredOffice?.id ?? offices[0].id ?? '')
   }, [isBranchManager, isPortfolioViewer, offices, scopedBranchId])
-  useEffect(() => {
+  // Re-derive the selected office/officer from the URL whenever the URL, the available
+  // offices or the fallback actually change. Done during render keyed on those values
+  // (instead of an effect) to avoid a cascading render; a refetch that returns the same
+  // offices no longer resets the user's selection.
+  const officeSelectionSyncKey = `${fallbackOfficeId}|${offices.map((entry) => String(entry.id)).join(',')}|${searchParams.toString()}`
+  const [syncedOfficeSelectionKey, setSyncedOfficeSelectionKey] = useState<string | null>(null)
+  if (syncedOfficeSelectionKey !== officeSelectionSyncKey) {
+    setSyncedOfficeSelectionKey(officeSelectionSyncKey)
     const requestedBranchId = String(searchParams.get('branchId') || '')
     const requestedScope = String(searchParams.get('dashboardScope') || '')
     if (requestedBranchId && offices.some((entry) => String(entry.id) === requestedBranchId)) {
@@ -260,7 +267,7 @@ export function DashboardPage() {
       setSelectedOfficeId(fallbackOfficeId)
     }
     setSelectedOfficerId(String(searchParams.get('officerId') || ''))
-  }, [fallbackOfficeId, offices, searchParams])
+  }
   const effectiveSelectedOfficeId = selectedOfficeId && offices.some((entry) => String(entry.id) === String(selectedOfficeId))
     ? selectedOfficeId
     : (searchParams.get('dashboardScope') === 'all' && offices.some((entry) => String(entry.id) === 'all-assigned')

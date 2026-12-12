@@ -435,7 +435,7 @@ export function ReportsPage() {
   const [searchParams] = useSearchParams()
   const deepLinkQueryKey = searchParams.toString()
   const autoloadRequested = searchParams.get('autoload') === '1'
-  const deepLinkPassThroughParams = useMemo(() => extractReportPassThroughParams(searchParams), [deepLinkQueryKey, searchParams])
+  const deepLinkPassThroughParams = useMemo(() => extractReportPassThroughParams(searchParams), [searchParams])
   const deepLinkDateFrom = String(searchParams.get('dateFrom') || '').trim()
   const deepLinkDateTo = String(searchParams.get('dateTo') || '').trim()
   const initialDatePreset = parseReportDatePreset(searchParams.get('datePreset'))
@@ -448,7 +448,7 @@ export function ReportsPage() {
   const [customDateFrom, setCustomDateFrom] = useState(() => toDateInputValue(searchParams.get('customDateFrom') || searchParams.get('dateFrom')))
   const [customDateTo, setCustomDateTo] = useState(() => toDateInputValue(searchParams.get('customDateTo') || searchParams.get('dateTo')))
   const [generatedRequest, setGeneratedRequest] = useState<GeneratedRequest | null>(null)
-  const autoloadedQueryRef = useRef<string | null>(null)
+  const [autoloadedQueryKey, setAutoloadedQueryKey] = useState<string | null>(null)
   const pushToast = useToastStore((state) => state.pushToast)
 
   const filterOptionsQuery = useQuery({
@@ -578,14 +578,9 @@ export function ReportsPage() {
     ...queryPolicies.report,
   })
 
-  useEffect(() => {
-    if (!autoloadRequested || filterOptionsQuery.isLoading) {
-      return
-    }
-    if (autoloadedQueryRef.current === deepLinkQueryKey) {
-      return
-    }
-
+  // Deep-link autoload: derive the request during render (once per query key)
+  // instead of setting state inside an effect.
+  if (autoloadRequested && !filterOptionsQuery.isLoading && autoloadedQueryKey !== deepLinkQueryKey) {
     const { request } = buildGeneratedReportRequest({
       selectedReport,
       availableAgents,
@@ -598,28 +593,11 @@ export function ReportsPage() {
       exactDateFrom: deepLinkDateFrom || null,
       exactDateTo: deepLinkDateTo || null,
     })
-
-    if (!request) {
-      return
+    if (request) {
+      setAutoloadedQueryKey(deepLinkQueryKey)
+      setGeneratedRequest(request)
     }
-
-    setGeneratedRequest(request)
-    autoloadedQueryRef.current = deepLinkQueryKey
-  }, [
-    autoloadRequested,
-    availableAgents,
-    customDateFrom,
-    customDateTo,
-    deepLinkDateFrom,
-    deepLinkDateTo,
-    deepLinkPassThroughParams,
-    deepLinkQueryKey,
-    effectiveSelectedAgentIds,
-    filterOptionsQuery.isLoading,
-    reportDatePreset,
-    selectedOffice,
-    selectedReport,
-  ])
+  }
 
   function handleGenerate() {
     const { request, error } = buildGeneratedReportRequest({
@@ -773,7 +751,7 @@ export function ReportsPage() {
             onClick={handleGenerate}
             disabled={generatedReportQuery.isFetching}
           >
-            {generatedReportQuery.isFetching ? 'Generating…' : 'Generate View'}
+            {generatedReportQuery.isFetching ? 'Generatingï¿½' : 'Generate View'}
           </button>
         </div>
       </section>

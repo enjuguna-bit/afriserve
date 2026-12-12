@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AsyncState } from '../../../components/common/AsyncState'
 import { useToastStore } from '../../../store/toastStore'
@@ -95,13 +95,16 @@ export function CollectionsPage() {
     })
   }
 
-  // Pre-expand top 2 officers by default when data loads
-  useEffect(() => {
-    if (groupedOverdue.length === 0) return
-    setExpandedOfficers((current) => current.size > 0
-      ? current
-      : new Set(groupedOverdue.slice(0, 2).map((group) => group.officer)))
-  }, [groupedOverdue])
+  // Pre-expand top 2 officers by default when data loads. Adjusted during render when
+  // the grouped data changes (same trigger as the previous effect) to avoid a cascading
+  // render (react-hooks/set-state-in-effect).
+  const [autoExpandSource, setAutoExpandSource] = useState<typeof groupedOverdue | null>(null)
+  if (autoExpandSource !== groupedOverdue) {
+    setAutoExpandSource(groupedOverdue)
+    if (groupedOverdue.length > 0 && expandedOfficers.size === 0) {
+      setExpandedOfficers(new Set(groupedOverdue.slice(0, 2).map((group) => group.officer)))
+    }
+  }
 
   return (
     <div className={styles.page}>

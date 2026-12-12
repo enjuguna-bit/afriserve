@@ -180,7 +180,13 @@ export function ClientsPage() {
   const hasActiveFilters = Boolean(appliedSearch || feePaymentStatus || kycStatus || onboardingStatus || branchIdFilter || officerIdFilter || minLoansFilter || typeof isActiveFilter === 'boolean')
   const columns = buildClientColumns(canManageClients)
 
-  useEffect(() => {
+  // Re-sync filters when the URL query changes (deep links, back/forward). Done during
+  // render keyed on the query string instead of in an effect, which caused an extra
+  // cascading render (react-hooks/set-state-in-effect). Initial values come from the
+  // useState initialisers above, so the first render needs no sync.
+  const [syncedSearchQueryKey, setSyncedSearchQueryKey] = useState(searchQueryKey)
+  if (syncedSearchQueryKey !== searchQueryKey) {
+    setSyncedSearchQueryKey(searchQueryKey)
     const nextSearch = String(searchParams.get('search') || '').trim()
     setSearchInput(nextSearch)
     setAppliedSearch(nextSearch)
@@ -192,7 +198,7 @@ export function ClientsPage() {
     setMinLoansFilter(parsePositiveIntSearchParam(searchParams.get('minLoans')))
     setIsActiveFilter(parseBooleanSearchParam(searchParams.get('isActive')))
     setOffset(0)
-  }, [searchParams, searchQueryKey])
+  }
 
   useEffect(() => {
     if (!clientsQuery.data) {
