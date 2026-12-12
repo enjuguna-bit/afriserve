@@ -113,7 +113,7 @@ function createAuthMiddleware({
 
     for (const secret of validSecrets) {
       try {
-        const decoded = jwt.verify(token, secret);
+        const decoded = jwt.verify(token, secret, { algorithms: ["HS256"] });
         if (decoded && typeof decoded === "object") {
           return decoded as JwtLikePayload;
         }
@@ -155,7 +155,7 @@ function createAuthMiddleware({
         },
       },
       activeSecret as jwt.Secret,
-      { expiresIn },
+      { expiresIn, algorithm: "HS256" },
     );
   }
 

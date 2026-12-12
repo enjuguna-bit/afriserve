@@ -10,6 +10,7 @@ import {
 import { getLoanWorkflowSnapshot } from "../../loanWorkflowSnapshotService.js";
 import { nowIso, normalizeRole } from "../shared/helpers.js";
 import type { LoanLifecycleDeps } from "../shared/types.js";
+import { isAdminMakerCheckerOverrideAllowed, resolveLoanApprovalLimit } from "../../../utils/env.js";
 
 export async function approveLoan(
   deps: Pick<LoanLifecycleDeps,
@@ -18,7 +19,7 @@ export async function approveLoan(
   args: {
     loanId: number;
     payload: { notes?: string };
-    user: { sub: number; role?: string };
+    user: { sub: number; role?: string; roles?: string[] };
     ipAddress: string | null | undefined;
   },
 ): Promise<Record<string, any> | null> {
@@ -36,8 +37,9 @@ export async function approveLoan(
     });
   }
 
-  // Maker-checker: admins are exempt; all others cannot approve their own loan
-  const isAdminApprover = normalizeRole(user.role) === "admin";
+  // Maker-checker: admins are exempt only while MAKER_CHECKER_ADMIN_OVERRIDE is enabled (default);
+  // all others cannot approve their own loan.
+  const isAdminApprover = normalizeRole(user.role) === "admin" && isAdminMakerCheckerOverrideAllowed();
   if (!isAdminApprover) {
     if (Number(loan.created_by_user_id || 0) === Number(user.sub || 0)) {
       throw new ForbiddenActionError("Maker-Checker violation: You cannot approve a loan you created");
@@ -45,6 +47,15 @@ export async function approveLoan(
     if (Number(loan.officer_id || 0) > 0 && Number(loan.officer_id || 0) === Number(user.sub || 0)) {
       throw new ForbiddenActionError("Maker-Checker violation: You cannot approve a loan you are assigned to as officer");
     }
+  }
+
+  // Optional per-role approval ceilings (LOAN_APPROVAL_LIMITS_JSON). No-op when unconfigured.
+  const approverRoles = Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : [user.role];
+  const approvalLimit = resolveLoanApprovalLimit(approverRoles);
+  if (approvalLimit !== null && Number(loan.principal || 0) > approvalLimit) {
+    throw new ForbiddenActionError(
+      `Approval limit exceeded: your role may approve loans up to ${approvalLimit}; this loan principal is ${Number(loan.principal || 0)}`,
+    );
   }
 
   const workflow = await getLoanWorkflowSnapshot({ get: deps.get, loanId });
@@ -76,8 +87,9 @@ export async function approveLoan(
     }
   }
 
-  await prisma.loans.update({
-    where: { id: loanId },
+  // Conditional on the status validated above: a concurrent approve/reject must not be overwritten.
+  const approvalUpdate = await prisma.loans.updateMany({
+    where: { id: loanId, status: "pending_approval" },
     data: {
       status: "approved",
       approved_by_user_id: user.sub,
@@ -87,6 +99,11 @@ export async function approveLoan(
       rejection_reason: null,
     },
   });
+  if (Number(approvalUpdate.count || 0) !== 1) {
+    throw new LoanStateConflictError("Loan state changed while approving. Refresh and retry.", {
+      currentStatus: loan.status, action: "approve",
+    });
+  }
 
   try {
     await publishDomainEvent({

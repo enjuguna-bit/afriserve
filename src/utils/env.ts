@@ -127,9 +127,72 @@ function getDefaultTenantId(): string {
   return /^[a-zA-Z0-9_-]{1,64}$/.test(raw) ? raw : "default";
 }
 
+/**
+ * MAKER_CHECKER_ADMIN_OVERRIDE (default: true — preserves historical behaviour)
+ *
+ * When true, users holding the `admin` role may approve loans they created and
+ * approve/reject approval requests (write-off, restructure, top-up, ...) they
+ * raised themselves. Set to "false" to enforce strict four-eyes control for
+ * admins too. This is a governance decision for the institution; see
+ * docs/audit/2026-12-12-audit-report.md.
+ */
+function isAdminMakerCheckerOverrideAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
+  return parseBooleanEnv(env.MAKER_CHECKER_ADMIN_OVERRIDE, true);
+}
+
+/**
+ * LOAN_APPROVAL_LIMITS_JSON (default: unset — no amount limits, historical behaviour)
+ *
+ * Optional per-role ceiling on the principal a user may approve, e.g.
+ *   {"branch_manager": 100000, "area_manager": 500000, "operations_manager": 2000000}
+ * Roles not listed are not amount-limited. A user with several roles may approve
+ * up to the highest limit among their listed roles, and is unlimited if any of
+ * their roles is unlisted. Invalid JSON or non-positive values are ignored
+ * (logged once at startup by env validation) so a typo cannot block lending.
+ */
+function getLoanApprovalLimits(env: NodeJS.ProcessEnv = process.env): Map<string, number> {
+  const limits = new Map<string, number>();
+  const raw = String(env.LOAN_APPROVAL_LIMITS_JSON || "").trim();
+  if (!raw) return limits;
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return limits;
+    for (const [role, value] of Object.entries(parsed as Record<string, unknown>)) {
+      const amount = Number(value);
+      const normalizedRole = String(role || "").trim().toLowerCase();
+      if (normalizedRole && Number.isFinite(amount) && amount > 0) {
+        limits.set(normalizedRole, amount);
+      }
+    }
+  } catch {
+    return new Map();
+  }
+  return limits;
+}
+
+/**
+ * Returns the maximum principal the given roles may approve, or null when the
+ * user is not amount-limited.
+ */
+function resolveLoanApprovalLimit(roles: unknown[], limits: Map<string, number> = getLoanApprovalLimits()): number | null {
+  if (limits.size === 0) return null;
+  const normalized = roles.map((role) => String(role || "").trim().toLowerCase()).filter(Boolean);
+  if (normalized.length === 0) return null;
+  let highest = 0;
+  for (const role of normalized) {
+    const limit = limits.get(role);
+    if (limit === undefined) return null;
+    highest = Math.max(highest, limit);
+  }
+  return highest;
+}
+
 export {
   parseBooleanEnv,
   getDefaultDbClient,
   getConfiguredDbClient,
   getDefaultTenantId,
+  isAdminMakerCheckerOverrideAllowed,
+  getLoanApprovalLimits,
+  resolveLoanApprovalLimit,
 };

@@ -5,6 +5,7 @@ import {
 } from "../domain/errors.js";
 import { Prisma, prisma, type PrismaTransactionClient } from "../db/prismaClient.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
+import { isAdminMakerCheckerOverrideAllowed } from "../utils/env.js";
 
 type ApprovalRequestStatus = "pending" | "approved" | "rejected" | "cancelled" | "expired";
 
@@ -241,7 +242,7 @@ function createApprovalWorkflowService(deps: ApprovalWorkflowServiceDeps) {
     if (String(request.status || "") !== "pending") {
       throw new DomainConflictError("Approval request is not pending");
     }
-    const isAdminOverride = normalizeRole(payload.checkerRole) === "admin";
+    const isAdminOverride = normalizeRole(payload.checkerRole) === "admin" && isAdminMakerCheckerOverrideAllowed();
     if (!isAdminOverride && Number(request.requested_by_user_id || 0) === Number(payload.checkerUserId || 0)) {
       throw new ForbiddenActionError("Maker-Checker violation: You cannot approve your own request");
     }
@@ -301,7 +302,7 @@ function createApprovalWorkflowService(deps: ApprovalWorkflowServiceDeps) {
     if (String(request.status || "") !== "pending") {
       throw new DomainConflictError("Approval request is not pending");
     }
-    const isAdminOverride = normalizeRole(payload.checkerRole) === "admin";
+    const isAdminOverride = normalizeRole(payload.checkerRole) === "admin" && isAdminMakerCheckerOverrideAllowed();
     if (!isAdminOverride && Number(request.requested_by_user_id || 0) === Number(payload.checkerUserId || 0)) {
       throw new ForbiddenActionError("Maker-Checker violation: You cannot reject your own request");
     }

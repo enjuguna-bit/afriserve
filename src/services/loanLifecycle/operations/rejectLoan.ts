@@ -4,8 +4,10 @@ import {
   ForbiddenScopeError,
   InvalidLoanStatusError,
   LoanNotFoundError,
+  LoanStateConflictError,
 } from "../../../domain/errors.js";
 import { normalizeRole, nowIso } from "../shared/helpers.js";
+import { isAdminMakerCheckerOverrideAllowed } from "../../../utils/env.js";
 import type { LoanLifecycleDeps } from "../shared/types.js";
 
 export async function rejectLoan(
@@ -31,7 +33,8 @@ export async function rejectLoan(
     });
   }
 
-  const isAdminRejector = normalizeRole((args.user as { role?: string }).role) === "admin";
+  const isAdminRejector = normalizeRole((args.user as { role?: string }).role) === "admin"
+    && isAdminMakerCheckerOverrideAllowed();
   if (!isAdminRejector) {
     if (Number(loan.created_by_user_id || 0) === Number(user.sub || 0)) {
       throw new ForbiddenActionError("Maker-Checker violation: You cannot reject a loan you created");
@@ -41,8 +44,9 @@ export async function rejectLoan(
     }
   }
 
-  await prisma.loans.update({
-    where: { id: loanId },
+  // Conditional on the status validated above: a concurrent approval must not be overwritten.
+  const rejectionUpdate = await prisma.loans.updateMany({
+    where: { id: loanId, status: "pending_approval" },
     data: {
       status: "rejected",
       rejected_by_user_id: user.sub,
@@ -50,6 +54,11 @@ export async function rejectLoan(
       rejection_reason: payload.reason,
     },
   });
+  if (Number(rejectionUpdate.count || 0) !== 1) {
+    throw new LoanStateConflictError("Loan state changed while rejecting. Refresh and retry.", {
+      currentStatus: loan.status, action: "reject",
+    });
+  }
 
   try {
     await publishDomainEvent({

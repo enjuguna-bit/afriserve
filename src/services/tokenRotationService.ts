@@ -109,7 +109,7 @@ async function createTokenRotationService({
 
     for (const secret of validSecrets) {
       try {
-        const decoded = jwt.verify(refreshToken, secret);
+        const decoded = jwt.verify(refreshToken, secret, { algorithms: ["HS256"] });
         if (decoded && typeof decoded === "object") {
           return decoded as jwt.JwtPayload;
         }
@@ -139,6 +139,7 @@ async function createTokenRotationService({
 
     const refreshToken = jwt.sign(payload, activeSecret, {
       expiresIn: refreshTokenExpirySeconds,
+      algorithm: "HS256",
     });
 
     await adapter.setex(buildRefreshKey(userId, jti, tenantId), refreshTokenExpirySeconds, "1");
