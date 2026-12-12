@@ -128,16 +128,17 @@ function getDefaultTenantId(): string {
 }
 
 /**
- * MAKER_CHECKER_ADMIN_OVERRIDE (default: true — preserves historical behaviour)
+ * MAKER_CHECKER_ADMIN_OVERRIDE (default: false — strict four-eyes for everyone)
  *
- * When true, users holding the `admin` role may approve loans they created and
- * approve/reject approval requests (write-off, restructure, top-up, ...) they
- * raised themselves. Set to "false" to enforce strict four-eyes control for
- * admins too. This is a governance decision for the institution; see
- * docs/audit/2026-12-12-audit-report.md.
+ * Business decision (2026-12-12): nobody approves their own entry, admins
+ * included. Only an explicit MAKER_CHECKER_ADMIN_OVERRIDE=true lets admins approve
+ * loans they created and review approval requests (write-off, restructure,
+ * top-up, ...) they raised themselves. That is against the institution's policy
+ * and is kept only as an emergency switch. Repayment reversals never honour it.
+ * See docs/audit/2026-12-12-audit-report.md.
  */
 function isAdminMakerCheckerOverrideAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
-  return parseBooleanEnv(env.MAKER_CHECKER_ADMIN_OVERRIDE, true);
+  return parseBooleanEnv(env.MAKER_CHECKER_ADMIN_OVERRIDE, false);
 }
 
 /**

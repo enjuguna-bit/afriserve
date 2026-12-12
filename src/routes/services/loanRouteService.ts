@@ -7,6 +7,8 @@ import { registerLoanPortfolioRoutes } from "./loanPortfolioRouteService.js";
 import { registerLoanStatementRoutes } from "./loanStatementRouteService.js";
 import { registerLoanExecutionRoutes } from "./loanExecutionRouteService.js";
 import { registerLoanApprovalRequestRoutes } from "./loanApprovalRequestRouteService.js";
+import { registerRepaymentReversalRoutes } from "./repaymentReversalRouteService.js";
+import { registerLoanApprovalLimitRoutes } from "./loanApprovalLimitRouteService.js";
 import { resolveJsonResponseFormat } from "../../utils/responseFormat.js";
 import { getDomainErrorHttpStatus } from "../../domain/errors.js";
 import type { AuthSessionUser } from "../../types/auth.js";
@@ -200,6 +202,7 @@ function registerLoanServiceRoutes(app: RouteRegistrar, deps: LoanRouteDeps) {
     loanUnderwritingService,
     loanService,
     repaymentService,
+    repaymentReversalService,
     loanLifecycleService,
     mobileMoneyService,
   } = loanServices;
@@ -336,6 +339,23 @@ function registerLoanServiceRoutes(app: RouteRegistrar, deps: LoanRouteDeps) {
     hierarchyService,
     all,
     loanLifecycleService,
+    mapDomainErrorToHttpError,
+  });
+
+  registerRepaymentReversalRoutes({
+    app,
+    authenticate,
+    authorize,
+    parseId,
+    repaymentReversalService,
+    mapDomainErrorToHttpError,
+  });
+
+  registerLoanApprovalLimitRoutes({
+    app,
+    authenticate,
+    authorize,
+    writeAuditLog,
     mapDomainErrorToHttpError,
   });
 

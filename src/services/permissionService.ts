@@ -23,6 +23,7 @@ const PERMISSION_DEFINITIONS = [
   { permissionId: "loan.create", description: "Create loan applications" },
   { permissionId: "loan.view", description: "View loan portfolio data" },
   { permissionId: "loan.approve", description: "Approve high-risk and pending loans" },
+  { permissionId: "loan.approval_limit.manage", description: "Set the tenant-wide maximum loan amount branch managers may approve" },
   { permissionId: "loan.limit.allocate", description: "Allocate or override repeat loan limits" },
   { permissionId: "loan.write_off", description: "Write off delinquent or unrecoverable loans" },
   { permissionId: "loan.restructure", description: "Restructure active loans and reprice schedules" },
@@ -32,6 +33,7 @@ const PERMISSION_DEFINITIONS = [
   { permissionId: "loan.disburse", description: "Disburse approved loans" },
   { permissionId: "loan.reject", description: "Reject pending loan applications" },
   { permissionId: "collection.record", description: "Record collections, repayments, and operational recovery actions" },
+  { permissionId: "repayment.reverse", description: "Request and approve repayment reversals (finance maker-checker)" },
   { permissionId: "mobile_money.manage", description: "Operate mobile money disbursement and STK workflows" },
   { permissionId: "mobile_money.reconcile", description: "Review and reconcile mobile money collections" },
   { permissionId: "report.view", description: "View management and portfolio reports" },
@@ -53,7 +55,8 @@ const logger = createLogger().child("permissionService");
 const ROLE_PERMISSION_MATRIX: Record<string, PermissionCode[]> = {
   admin: [...SUPPORTED_PERMISSION_CODES],
   ceo: ["user.view", "client.view", "loan.view", "report.view", "report.export", "audit.view"],
-  investor: ["report.view"],
+  // Investors approve loans (business decision 2026-12-12) and need to see them to do so.
+  investor: ["loan.view", "loan.approve", "loan.reject", "loan.approval_limit.manage", "report.view"],
   partner: ["report.view"],
   operations_manager: [
     "client.view",
@@ -88,13 +91,14 @@ const ROLE_PERMISSION_MATRIX: Record<string, PermissionCode[]> = {
     "loan.disburse",
     "loan.reject",
     "collection.record",
+    "repayment.reverse",
     "mobile_money.manage",
     "mobile_money.reconcile",
     "report.view",
     "report.export",
   ],
   cashier: ["client.view", "loan.view", "loan.disburse", "collection.record", "report.view"],
-  area_manager: ["client.view", "client.assign", "loan.view", "loan.approve", "loan.limit.allocate", "report.view"],
+  area_manager: ["client.view", "client.assign", "loan.view", "loan.approve", "loan.approval_limit.manage", "loan.limit.allocate", "report.view"],
   loan_officer: [
     "client.create",
     "client.view",

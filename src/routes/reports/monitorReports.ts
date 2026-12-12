@@ -1,4 +1,5 @@
 import { createSqlWhereBuilder } from "../../utils/sqlBuilder.js";
+import { notReversedRepaymentSql } from "../../domain/repaymentReversal.js";
 import { getCurrentTenantId } from "../../utils/tenantStore.js";
 import type { RouteRegistrar } from "../../types/routeDeps.js";
 import type { ClientHierarchyServiceLike } from "../../types/routeDeps.js";
@@ -571,6 +572,7 @@ export function registerMonitorReports(app: RouteRegistrar, context: MonitorCont
 
       const collectedWhereBuilder = createSqlWhereBuilder();
       collectedWhereBuilder.addDateRange("r.paid_at", window.dateFrom, window.dateTo);
+      collectedWhereBuilder.addClause(notReversedRepaymentSql("r"));
       if (!addCommonLoanFilters(context, collectedWhereBuilder, scope, branchFilter, officerIds, res)) {
         return;
       }
@@ -704,6 +706,7 @@ export function registerMonitorReports(app: RouteRegistrar, context: MonitorCont
 
       const repaymentWhereBuilder = createSqlWhereBuilder();
       repaymentWhereBuilder.addDateRange("r.paid_at", window.dateFrom, window.dateTo);
+      repaymentWhereBuilder.addClause(notReversedRepaymentSql("r"));
       if (!addCommonLoanFilters(context, repaymentWhereBuilder, scope, branchFilter, officerIds, res)) {
         return;
       }

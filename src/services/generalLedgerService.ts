@@ -685,10 +685,19 @@ function createGeneralLedgerService() {
     return journalId;
   }
 
+  /** Active EOD/EOM/EOY lock covering a posting date (YYYY-MM-DD) for the current tenant. */
+  async function findActivePeriodLock(
+    db: { $queryRaw: <T>(query: TemplateStringsArray, ...values: unknown[]) => Promise<T> },
+    postingDateOnly: string,
+  ): Promise<{ id: number; lock_type: string } | null> {
+    return findActivePeriodLockTx(db, postingDateOnly, getCurrentTenantId());
+  }
+
   return {
     ACCOUNT_CODES,
     postJournal,
     reverseJournal,
+    findActivePeriodLock,
   };
 }
 

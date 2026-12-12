@@ -58,6 +58,10 @@ export async function reviewHighRiskApprovalRequest(
   const request = await approvalWorkflowService.getApprovalRequestById(parsedRequestId);
   if (!request) throw new DomainValidationError("Approval request not found");
   if (String(request.status || "") !== "pending") throw new DomainConflictError("Approval request is not pending");
+  // Repayment reversals are reviewed only by finance through /api/repayment-reversals.
+  if (String(request.request_type || "") === "repayment_reversal") {
+    throw new ForbiddenActionError("Repayment reversals are reviewed by finance through /api/repayment-reversals");
+  }
 
   const scope = await hierarchyService.resolveHierarchyScope(user);
   if (!hierarchyService.isBranchInScope(scope, request.branch_id)) {

@@ -105,15 +105,17 @@ const RBAC_POLICIES = {
     roles: ["admin", "ceo", "operations_manager"],
     permissions: ["audit.view"],
   },
+  // Business decision 2026-12-12: loans are approved (and declined) by branch
+  // managers, admins and investors. Maker-checker: nobody approves their own loan.
   "loan.approve.standard": {
     description: "Approve standard pending loans",
-    roles: ["admin", "operations_manager", "finance", "area_manager"],
+    roles: ["admin", "operations_manager", "investor"],
     permissions: ["loan.approve"],
     constraints: ["maker_checker"],
   },
   "loan.reject.standard": {
     description: "Reject standard pending loans",
-    roles: ["admin", "operations_manager"],
+    roles: ["admin", "operations_manager", "investor"],
     permissions: ["loan.reject"],
     constraints: ["maker_checker"],
   },
@@ -152,6 +154,33 @@ const RBAC_POLICIES = {
     roles: ["admin", "finance", "operations_manager"],
     permissions: ["loan.term_extension"],
     constraints: ["high_impact_action", "branch_scope"],
+  },
+  // Business decision 2026-12-12: admins, area managers and investors set the
+  // tenant-wide maximum loan amount branch managers may approve.
+  "loan.approval_limit.manage": {
+    description: "Set the branch manager loan approval limit",
+    roles: ["admin", "area_manager", "investor"],
+    permissions: ["loan.approval_limit.manage"],
+    constraints: ["high_impact_action"],
+  },
+  "loan.approval_limit.read": {
+    description: "Read loan approval limits",
+    roles: ["admin", "area_manager", "investor", "operations_manager"],
+    permissions: [],
+  },
+  // Business decision 2026-12-12: repayment reversals are requested and approved
+  // by finance users (two different people; neither may have recorded the repayment).
+  "repayment.reversal.request": {
+    description: "Request reversal of a repayment",
+    roles: ["finance"],
+    permissions: ["repayment.reverse"],
+    constraints: ["maker_checker", "high_impact_action"],
+  },
+  "repayment.reversal.review": {
+    description: "Approve or reject a pending repayment reversal",
+    roles: ["finance"],
+    permissions: ["repayment.reverse"],
+    constraints: ["maker_checker", "high_impact_action"],
   },
   "reports.gl.legacy_redirect": {
     description: "Access deprecated GL redirect endpoints that point to reports module",

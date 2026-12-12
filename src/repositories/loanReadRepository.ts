@@ -1,3 +1,4 @@
+import { notReversedRepaymentSql, reversalColumnsSql } from "../domain/repaymentReversal.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
 import { createSqlWhereBuilder } from "../utils/sqlBuilder.js";
 
@@ -491,7 +492,8 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
           r.external_reference,
           r.payer_phone,
           r.recorded_by_user_id,
-          u.full_name AS recorded_by_name
+          u.full_name AS recorded_by_name,
+          ${reversalColumnsSql("r")}
         FROM repayments r
         LEFT JOIN users u ON u.id = r.recorded_by_user_id AND u.tenant_id = r.tenant_id
         WHERE r.loan_id = ? AND r.tenant_id = ?
@@ -544,6 +546,7 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
           MAX(paid_at) AS last_repayment_at
         FROM repayments
         WHERE loan_id = ? AND tenant_id = ?
+          AND ${notReversedRepaymentSql("repayments")}
       `,
       [loanId, getCurrentTenantId()],
     );

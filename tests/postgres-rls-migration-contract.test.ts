@@ -418,3 +418,21 @@ test("RLS migration 202612120002 makes accounting batches and period locks tenan
   assert.match(migrationSql, /WITH CHECK \(tenant_id = current_setting\(''app\.tenant_id'', true\)\)/);
   assert.doesNotMatch(migrationSql, /\bDELETE\s+FROM\b/i, "the migration must not delete rows");
 });
+
+// ── Migrations 202612120003 / 202612120004 — repayment reversals and approval limits (audit 2026-12-12) ──
+for (const [migrationDir, tableName] of [
+  ["202612120003_repayment_reversals_and_approval_roles", "repayment_reversals"],
+  ["202612120004_tenant_loan_approval_limits", "tenant_loan_approval_limits"],
+] as const) {
+  test(`RLS migration ${migrationDir.slice(0, 12)} forces tenant isolation on ${tableName}`, () => {
+    const migrationSql = readMigrationSql(`${migrationDir}/migration.sql`);
+    assert.match(migrationSql, new RegExp(`ALTER TABLE "${tableName}" ENABLE ROW LEVEL SECURITY`));
+    assert.match(migrationSql, new RegExp(`ALTER TABLE "${tableName}" FORCE ROW LEVEL SECURITY`));
+    assert.match(migrationSql, new RegExp(`CREATE POLICY tenant_isolation ON "${tableName}"`));
+    assert.match(migrationSql, /WITH CHECK \(tenant_id = current_setting\('app\.tenant_id', true\)\)/);
+    assert.doesNotMatch(migrationSql, /\bDELETE\s+FROM\b/i, "the migration must not delete rows");
+    const rollbackPath = path.join(repoRoot, "prisma", "postgres", "migrations", migrationDir, "rollback.sql");
+    assert.ok(fs.existsSync(rollbackPath), `${migrationDir} must ship a rollback.sql`);
+    assert.match(fs.readFileSync(rollbackPath, "utf8"), /RAISE EXCEPTION/, "rollback must refuse to drop a table holding rows");
+  });
+}

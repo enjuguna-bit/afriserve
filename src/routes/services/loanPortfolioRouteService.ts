@@ -1,4 +1,5 @@
-﻿import { getCurrentTenantId } from "../../utils/tenantStore.js";
+﻿import { reversalColumnsSql } from "../../domain/repaymentReversal.js";
+import { getCurrentTenantId } from "../../utils/tenantStore.js";
 import { parsePaginationQuery, parseSortQuery, createPagedResponse } from "../../utils/http.js";
 import type { ClientHierarchyServiceLike, RouteRegistrar } from "../../types/routeDeps.js";
 import { createLoanReadRepository } from "../../repositories/loanReadRepository.js";
@@ -586,7 +587,7 @@ function registerLoanPortfolioRoutes(options: LoanPortfolioRouteOptions) {
 
       const repayments = await all(
         `
-          SELECT id, amount, paid_at, note
+          SELECT id, amount, paid_at, note, ${reversalColumnsSql("repayments")}
           FROM repayments
           WHERE loan_id = ? AND tenant_id = ?
           ORDER BY id DESC

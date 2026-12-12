@@ -1,3 +1,4 @@
+import { notReversedRepaymentSql, reversalColumnsSql } from "../../domain/repaymentReversal.js";
 import type { AuthSessionUser } from "../../types/auth.js";
 import type { HierarchyServiceLike } from "../../types/serviceContracts.js";
 import { getCurrentTenantId } from "../../utils/tenantStore.js";
@@ -67,7 +68,7 @@ export function createClientPortfolioService(deps: {
           MIN(r.paid_at)              AS first_paid_at,
           MAX(r.paid_at)              AS last_paid_at
         FROM loans l
-        LEFT JOIN repayments r ON r.loan_id = l.id AND r.tenant_id = l.tenant_id
+        LEFT JOIN repayments r ON r.loan_id = l.id AND r.tenant_id = l.tenant_id AND ${notReversedRepaymentSql("r")}
         WHERE l.client_id = ?
           AND l.tenant_id = ?
           AND l.status = 'closed'
@@ -381,7 +382,8 @@ export function createClientPortfolioService(deps: {
             r.note,
             r.recorded_by_user_id,
             recorder.full_name AS recorded_by_name,
-            l.status AS loan_status
+            l.status AS loan_status,
+            ${reversalColumnsSql("r")}
           FROM repayments r
           INNER JOIN loans l ON l.id = r.loan_id
           LEFT JOIN users recorder ON recorder.id = r.recorded_by_user_id AND recorder.tenant_id = l.tenant_id

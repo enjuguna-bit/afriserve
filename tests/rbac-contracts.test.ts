@@ -164,9 +164,16 @@ test("rbac contract matrix enforces sensitive route policies", async () => {
     const financeApprove = await api(baseUrl, `/api/loans/${loanOneId}/approve`, {
       method: "POST",
       token: finance.token,
-      body: { notes: "Finance approval per policy" },
+      body: { notes: "Finance must not approve loans (2026-12-12 policy)" },
     });
-    assert.equal(financeApprove.status, 200);
+    assert.equal(financeApprove.status, 403);
+
+    const branchManagerApprove = await api(baseUrl, `/api/loans/${loanOneId}/approve`, {
+      method: "POST",
+      token: operationsManager.token,
+      body: { notes: "Branch manager approval per policy" },
+    });
+    assert.equal(branchManagerApprove.status, 200);
 
     const createLoanTwo = await api(baseUrl, "/api/loans", {
       method: "POST",
@@ -183,9 +190,9 @@ test("rbac contract matrix enforces sensitive route policies", async () => {
     const areaApprove = await api(baseUrl, `/api/loans/${loanTwoId}/approve`, {
       method: "POST",
       token: areaManager.token,
-      body: { notes: "Area manager approval per policy" },
+      body: { notes: "Area managers do not approve loans (2026-12-12 policy)" },
     });
-    assert.equal(areaApprove.status, 200);
+    assert.equal(areaApprove.status, 403);
 
     const opsWriteOff = await api(baseUrl, `/api/loans/${loanTwoId}/write-off`, {
       method: "POST",

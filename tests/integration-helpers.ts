@@ -150,6 +150,11 @@ export async function startServer({ envOverrides = {} as any } = {}) {
     DATABASE_URL: databaseUrl,
     CORS_ORIGINS: `http://localhost:${port},http://127.0.0.1:${port}`,
     PASSWORD_RESET_WEBHOOK_URL: resetWebhookUrl,
+    // Production default is strict maker-checker (false). Most legacy suites use one
+    // admin as both maker and checker, so the harness opts in explicitly here. Tests
+    // of approval governance pass MAKER_CHECKER_ADMIN_OVERRIDE: "false" to run with
+    // the production default (see tests/approval-roles-and-reversals.test.ts).
+    MAKER_CHECKER_ADMIN_OVERRIDE: "true",
     ...envOverrides,
   };
 
@@ -537,7 +542,10 @@ export async function loginAsAdmin(baseUrl: string) {
 }
 
 export async function createHighRiskReviewerToken(baseUrl: string, adminToken: string, options: any = {}) {
-  const role = String(options.role || "finance").trim() || "finance";
+  // Default checker is a second admin: since the 2026-12-12 approval-role decision, loans are
+  // approved by admins, branch managers and investors (not finance), and admins are also
+  // high-risk checkers. Pass { role: "finance" } explicitly for finance-only checks.
+  const role = String(options.role || "admin").trim() || "admin";
   const password = String(options.password || "Password@123");
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
   const email = String(options.email || `highrisk.${role}.${suffix}@example.com`);

@@ -15,8 +15,8 @@ type ApprovalWorkflowServiceDeps = {
 };
 
 type CreateApprovalRequestPayload = {
-  requestType: "loan_restructure" | "loan_write_off" | "loan_top_up" | "loan_refinance" | "loan_term_extension";
-  targetType: "loan";
+  requestType: "loan_restructure" | "loan_write_off" | "loan_top_up" | "loan_refinance" | "loan_term_extension" | "repayment_reversal";
+  targetType: "loan" | "repayment";
   targetId: number;
   loanId: number;
   branchId: number | null | undefined;

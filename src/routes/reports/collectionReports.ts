@@ -1,4 +1,5 @@
 import { createSqlWhereBuilder } from "../../utils/sqlBuilder.js";
+import { notReversedRepaymentSql } from "../../domain/repaymentReversal.js";
 import { normalizeKenyanPhone } from "../../utils/helpers.js";
 import {
   buildDailyCollectionBreakdownRows,
@@ -190,6 +191,7 @@ function registerCollectionReports(app: RouteRegistrar, context: Record<string, 
 
         const repaymentWhereBuilder = createSqlWhereBuilder();
         repaymentWhereBuilder.addDateRange("r.paid_at", dateFrom, dateTo);
+        repaymentWhereBuilder.addClause(notReversedRepaymentSql("r"));
 
         if (isMpesaReport) {
           const mpesaFilterClauses: string[] = [];
@@ -542,6 +544,7 @@ function registerCollectionReports(app: RouteRegistrar, context: Record<string, 
 
         const whereBuilder = createSqlWhereBuilder();
         whereBuilder.addDateRange("r.paid_at", dateFrom, dateTo);
+        whereBuilder.addClause(notReversedRepaymentSql("r"));
         applyOfficerFilter(whereBuilder, "l.officer_id", officerIdsFilter);
         if (!applyScopeAndBranchFilter({
           whereBuilder,

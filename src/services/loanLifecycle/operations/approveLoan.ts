@@ -10,7 +10,8 @@ import {
 import { getLoanWorkflowSnapshot } from "../../loanWorkflowSnapshotService.js";
 import { nowIso, normalizeRole } from "../shared/helpers.js";
 import type { LoanLifecycleDeps } from "../shared/types.js";
-import { isAdminMakerCheckerOverrideAllowed, resolveLoanApprovalLimit } from "../../../utils/env.js";
+import { isAdminMakerCheckerOverrideAllowed } from "../../../utils/env.js";
+import { getEffectiveLoanApprovalLimit } from "../../loanApprovalLimitService.js";
 
 export async function approveLoan(
   deps: Pick<LoanLifecycleDeps,
@@ -37,8 +38,9 @@ export async function approveLoan(
     });
   }
 
-  // Maker-checker: admins are exempt only while MAKER_CHECKER_ADMIN_OVERRIDE is enabled (default);
-  // all others cannot approve their own loan.
+  // Maker-checker (business decision 2026-12-12): nobody approves a loan they created or
+  // are the officer on. Admins are exempt only if MAKER_CHECKER_ADMIN_OVERRIDE=true is set
+  // explicitly (default false).
   const isAdminApprover = normalizeRole(user.role) === "admin" && isAdminMakerCheckerOverrideAllowed();
   if (!isAdminApprover) {
     if (Number(loan.created_by_user_id || 0) === Number(user.sub || 0)) {
@@ -51,7 +53,8 @@ export async function approveLoan(
 
   // Optional per-role approval ceilings (LOAN_APPROVAL_LIMITS_JSON). No-op when unconfigured.
   const approverRoles = Array.isArray(user.roles) && user.roles.length > 0 ? user.roles : [user.role];
-  const approvalLimit = resolveLoanApprovalLimit(approverRoles);
+  // Admins and investors are never limited; branch managers use the tenant limit (else server config).
+  const approvalLimit = await getEffectiveLoanApprovalLimit(approverRoles);
   if (approvalLimit !== null && Number(loan.principal || 0) > approvalLimit) {
     throw new ForbiddenActionError(
       `Approval limit exceeded: your role may approve loans up to ${approvalLimit}; this loan principal is ${Number(loan.principal || 0)}`,

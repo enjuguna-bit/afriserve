@@ -1,3 +1,4 @@
+import { notReversedRepaymentSql } from "../domain/repaymentReversal.js";
 type DbAll = (sql: string, params?: unknown[]) => Promise<Array<Record<string, any>>>;
 
 interface TargetRepaymentRow {
@@ -199,6 +200,7 @@ export async function loadRepaymentCollectionEvents({
       FROM repayments r
       WHERE r.loan_id IN (${idPlaceholders})
         AND r.paid_at <= ?
+        AND ${notReversedRepaymentSql("r")}
       ORDER BY r.loan_id ASC, r.paid_at ASC, r.id ASC
     `,
     [...loanIds, replayCutoff],

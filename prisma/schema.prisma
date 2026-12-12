@@ -456,6 +456,7 @@ model loans {
   approved_by_user        users?                           @relation("LoanApprovedByUser", fields: [approved_by_user_id], references: [id], onDelete: SetNull)
   rejected_by_user        users?                           @relation("LoanRejectedByUser", fields: [rejected_by_user_id], references: [id], onDelete: SetNull)
   repayments              repayments[]
+  repayment_reversals     repayment_reversals[]
   c2b_events              mobile_money_c2b_events[]
   b2c_disbursements       mobile_money_b2c_disbursements[]
   installments            loan_installments[]
@@ -516,6 +517,7 @@ model repayments {
   c2b_events          mobile_money_c2b_events[]
   idempotency_keys    repayment_idempotency_keys[]
   overpayment_credits loan_overpayment_credits[]
+  reversal            repayment_reversals?
 
   @@index([loan_id])
   @@index([recorded_by_user_id], map: "idx_repayments_recorded_by_user_id")
@@ -527,6 +529,53 @@ model repayments {
   @@index([tenant_id, paid_at], map: "idx_repayments_tenant_paid_at")
   @@index([tenant_id, loan_id, paid_at], map: "idx_repayments_tenant_loan_paid_at")
   @@map("repayments")
+}
+
+/// Compensating record for a reversed repayment (audit 2026-12-12). The original
+/// repayment row is never changed or deleted; reports exclude repayments that
+/// have a row here. Created only through finance maker-checker approval.
+model repayment_reversals {
+  id                   Int      @id @default(autoincrement())
+  tenant_id            String   @default("default")
+  repayment_id         Int      @unique
+  loan_id              Int
+  approval_request_id  Int?
+  amount               Decimal
+  applied_amount       Decimal  @default(0)
+  penalty_amount       Decimal  @default(0)
+  interest_amount      Decimal  @default(0)
+  principal_amount     Decimal  @default(0)
+  overpayment_amount   Decimal  @default(0)
+  reason               String
+  requested_by_user_id Int
+  approved_by_user_id  Int
+  journal_id           Int?
+  loan_status_before   String
+  loan_status_after    String
+  reversed_at          DateTime
+  created_at           DateTime
+
+  repayment repayments @relation(fields: [repayment_id], references: [id], onDelete: Restrict)
+  loan      loans      @relation(fields: [loan_id], references: [id], onDelete: Restrict)
+
+  @@index([tenant_id], map: "idx_repayment_reversals_tenant_id")
+  @@index([loan_id], map: "idx_repayment_reversals_loan_id")
+  @@index([tenant_id, reversed_at], map: "idx_repayment_reversals_tenant_reversed_at")
+  @@map("repayment_reversals")
+}
+
+/// Tenant-wide loan approval ceiling per approver role (audit 2026-12-12).
+/// Set by admins, area managers and investors; admins and investors are never
+/// limited. Today only the branch manager role (operations_manager) is used.
+model tenant_loan_approval_limits {
+  tenant_id          String
+  role               String
+  max_principal      Decimal
+  updated_by_user_id Int?
+  updated_at         DateTime
+
+  @@id([tenant_id, role])
+  @@map("tenant_loan_approval_limits")
 }
 
 model mobile_money_c2b_events {

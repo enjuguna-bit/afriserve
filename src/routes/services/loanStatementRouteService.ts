@@ -1,4 +1,5 @@
-﻿import type { RouteRegistrar } from "../../types/routeDeps.js";
+﻿import { notReversedRepaymentSql, reversalColumnsSql } from "../../domain/repaymentReversal.js";
+import type { RouteRegistrar } from "../../types/routeDeps.js";
 import { getCurrentTenantId } from "../../utils/tenantStore.js";
 import { createLoanReadRepository } from "../../repositories/loanReadRepository.js";
 import { getLoanWorkflowSnapshot } from "../../services/loanWorkflowSnapshotService.js";
@@ -215,7 +216,8 @@ function registerLoanStatementRoutes(options: LoanStatementRouteOptions) {
             c.phone AS client_phone,
             b.name AS branch_name,
             b.code AS branch_code,
-            o.full_name AS officer_name
+            o.full_name AS officer_name,
+            ${reversalColumnsSql("r")}
           FROM repayments r
           INNER JOIN loans l ON l.id = r.loan_id AND l.tenant_id = r.tenant_id
           INNER JOIN clients c ON c.id = l.client_id AND c.tenant_id = l.tenant_id
@@ -243,6 +245,7 @@ function registerLoanStatementRoutes(options: LoanStatementRouteOptions) {
             COALESCE(SUM(COALESCE(applied_amount, amount)), 0) AS repaid_through_receipt
           FROM repayments
           WHERE loan_id = ? AND tenant_id = ?
+            AND ${notReversedRepaymentSql("repayments")}
             AND (
               datetime(paid_at) < datetime(?)
               OR (datetime(paid_at) = datetime(?) AND id <= ?)
@@ -334,7 +337,8 @@ function registerLoanStatementRoutes(options: LoanStatementRouteOptions) {
             external_receipt,
             external_reference,
             payer_phone,
-            recorded_by_user_id
+            recorded_by_user_id,
+            ${reversalColumnsSql("repayments")}
           FROM repayments
           WHERE loan_id = ? AND tenant_id = ?
           ORDER BY id DESC
@@ -442,7 +446,8 @@ function registerLoanStatementRoutes(options: LoanStatementRouteOptions) {
               amount,
               paid_at,
               note,
-              payment_channel
+              payment_channel,
+              ${reversalColumnsSql("repayments")}
             FROM repayments
             WHERE loan_id = ? AND tenant_id = ?
             ORDER BY id ASC

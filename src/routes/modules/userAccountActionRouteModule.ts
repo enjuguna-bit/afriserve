@@ -6,7 +6,7 @@ import { getPermissionCatalog, getRolePermissionMatrix, SUPPORTED_PERMISSION_COD
 import { invalidateCachedAuthSessionUser } from "../../services/authSessionCache.js";
 import { applyRbacPolicy } from "../../middleware/rbacPolicy.js";
 import { replaceUserRoles, resolveAssignedRoles, resolvePrimaryRole } from "../../services/userRoleService.js";
-import { getBranchAssignmentRule, getRoleCatalog } from "../../config/roles.js";
+import { getBranchAssignmentRule, getRoleCatalog, normalizeRoleInput } from "../../config/roles.js";
 import { ensureTenantRoleCatalog, getTenantRoleDefinition, listTenantRoleDefinitions } from "../../services/tenantRoleService.js";
 
 function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
@@ -1223,6 +1223,85 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
       res.status(200).json({ message: "Role updated", role: { key: roleKey, label: nextLabel, description: nextDescription, isActive: nextActive === 1 } });
     } catch (error) { next(error); }
   });
+
+  // Bulk role permissions (business decision 2026-12-12): grant or revoke ONE permission
+  // for every user in a role across the tenant in a single action (e.g. all branch
+  // managers). Admins and IT only; audited; affected users' sessions are refreshed so
+  // the change applies immediately. Protected roles (admin, it) cannot be changed.
+  for (const action of ["grant", "revoke"] as const) {
+    const method = action === "grant" ? "post" : "delete";
+    app[method]("/api/access/roles/:roleKey/permissions/:permissionId", authenticate, ...manageUserPermissionsPolicy, async (req, res, next) => {
+      try {
+        const roleKey = String(normalizeRoleInput(String(req.params.roleKey || "")) || "").trim().toLowerCase();
+        const permissionId = String(req.params.permissionId || "").trim();
+        if (!SUPPORTED_PERMISSION_CODES.includes(permissionId as any)) {
+          res.status(400).json({ message: "Choose a permission from the permission catalog." });
+          return;
+        }
+        const role = await getTenantRoleDefinition(roleKey);
+        if (!role) { res.status(404).json({ message: "Role not found" }); return; }
+        if (Number(role.is_protected) === 1) {
+          res.status(403).json({ message: "This protected system role cannot be modified." });
+          return;
+        }
+        const tenantId = getCurrentTenantId();
+        const now = new Date().toISOString();
+        const existing = await get(
+          "SELECT 1 AS present FROM tenant_role_permissions WHERE tenant_id = ? AND role = ? AND permission_id = ? LIMIT 1",
+          [tenantId, roleKey, permissionId],
+        );
+        const changed = action === "grant" ? !existing : Boolean(existing);
+        const affectedUsers = await all(
+          `
+            SELECT COUNT(DISTINCT u.id) AS total
+            FROM users u
+            LEFT JOIN user_roles ur ON ur.user_id = u.id AND ur.role = ?
+            WHERE u.tenant_id = ? AND (LOWER(TRIM(u.role)) = ? OR ur.user_id IS NOT NULL)
+          `,
+          [roleKey, tenantId, roleKey],
+        );
+        const affectedUserCount = Number(affectedUsers[0]?.total || 0);
+        if (changed) {
+          await executeTransaction(async () => {
+            if (action === "grant") {
+              await run(
+                `INSERT INTO tenant_role_permissions (tenant_id, role, permission_id, created_at, updated_by_user_id)
+                 VALUES (?, ?, ?, ?, ?) ON CONFLICT (tenant_id, role, permission_id) DO NOTHING`,
+                [tenantId, roleKey, permissionId, now, req.user.sub],
+              );
+            } else {
+              await run(
+                "DELETE FROM tenant_role_permissions WHERE tenant_id = ? AND role = ? AND permission_id = ?",
+                [tenantId, roleKey, permissionId],
+              );
+            }
+            await run(
+              "UPDATE tenant_roles SET updated_by_user_id = ?, updated_at = ? WHERE tenant_id = ? AND role = ?",
+              [req.user.sub, now, tenantId, roleKey],
+            );
+            await writeAuditLog({
+              userId: req.user.sub,
+              action: action === "grant" ? "role.permission.granted" : "role.permission.revoked",
+              targetType: "role",
+              details: JSON.stringify({ roleKey, permissionId, affectedUserCount }),
+              ipAddress: req.ip,
+            });
+          });
+          await invalidateRoleUserSessions(roleKey);
+        }
+        res.status(200).json({
+          message: changed
+            ? `Permission ${permissionId} ${action === "grant" ? "granted to" : "revoked from"} every ${role.label || roleKey} user`
+            : `No change: the role ${action === "grant" ? "already has" : "does not have"} ${permissionId}`,
+          role: roleKey,
+          permissionId,
+          action,
+          changed,
+          affectedUserCount,
+        });
+      } catch (error) { next(error); }
+    });
+  }
 
   app.get("/api/permissions/catalog", authenticate, ...manageUserPermissionsPolicy, async (_req, res, next) => {
     try {

@@ -1,4 +1,5 @@
 ﻿import { createSqlWhereBuilder } from "../../utils/sqlBuilder.js";
+import { notReversedRepaymentSql } from "../../domain/repaymentReversal.js";
 import type { RouteRegistrar } from "../../types/routeDeps.js";
 
 function registerOfficerReports(app: RouteRegistrar, context: Record<string, any>) {
@@ -110,6 +111,7 @@ function registerOfficerReports(app: RouteRegistrar, context: Record<string, any
 
         const colFilterBuilder = createSqlWhereBuilder();
         colFilterBuilder.addDateRange("r.paid_at", dateFrom, dateTo);
+        colFilterBuilder.addClause(notReversedRepaymentSql("r"));
         if (!applyScopeAndBranchFilter({
           whereBuilder: colFilterBuilder,
           scope,

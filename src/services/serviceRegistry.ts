@@ -10,6 +10,7 @@ import { createLoanUnderwritingService } from "./loanUnderwritingService.js";
 import { createMobileMoneyService } from "./mobileMoneyService.js";
 import { createReportQueryService } from "./reportQueryService.js";
 import { createRepaymentService } from "./repaymentService.js";
+import { createRepaymentReversalService } from "./repaymentReversalService.js";
 import { createSuspenseAccountingService } from "./suspenseAccountingService.js";
 import { createIncomeTrackingService } from "./incomeTrackingService.js";
 import { SqliteLoanRepository } from "../infrastructure/repositories/SqliteLoanRepository.js";
@@ -101,6 +102,7 @@ type AppServiceRegistry = {
     loanUnderwritingService: ReturnType<typeof createLoanUnderwritingService>;
     loanService: ReturnType<typeof createLoanService>;
     repaymentService: ReturnType<typeof createRepaymentService>;
+    repaymentReversalService: ReturnType<typeof createRepaymentReversalService>;
     loanLifecycleService: ReturnType<typeof createLoanLifecycleService>;
     mobileMoneyService: ReturnType<typeof createMobileMoneyService> | null;
     loanRepository: ILoanRepository;
@@ -264,6 +266,13 @@ function createAppServiceRegistry(options: CreateAppServiceRegistryOptions): App
     generalLedgerService,
     logger,
   });
+  const repaymentReversalService = createRepaymentReversalService({
+    hierarchyService,
+    writeAuditLog,
+    invalidateReportCaches,
+    generalLedgerService,
+    logger,
+  });
   const loanLifecycleService = createLoanLifecycleService({
     get,
     all,
@@ -401,6 +410,7 @@ function createAppServiceRegistry(options: CreateAppServiceRegistryOptions): App
       loanUnderwritingService,
       loanService,
       repaymentService,
+      repaymentReversalService,
       loanLifecycleService,
       mobileMoneyService,
       loanRepository,

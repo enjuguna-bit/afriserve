@@ -17,6 +17,12 @@ class LoanNotFoundError extends DomainError {
   }
 }
 
+class ResourceNotFoundError extends DomainError {
+  constructor(message = "Resource not found") {
+    super("RESOURCE_NOT_FOUND", message);
+  }
+}
+
 class ClientNotFoundError extends DomainError {
   constructor() {
     super("CLIENT_NOT_FOUND", "Client not found");
@@ -85,6 +91,7 @@ function getDomainErrorHttpStatus(error: unknown): number | null {
   switch (error.code) {
     case "LOAN_NOT_FOUND":
     case "CLIENT_NOT_FOUND":
+    case "RESOURCE_NOT_FOUND":
       return 404;
     case "FORBIDDEN_SCOPE":
     case "FORBIDDEN_ACTION":
@@ -110,6 +117,7 @@ export {
   DomainError,
   LoanNotFoundError,
   ClientNotFoundError,
+  ResourceNotFoundError,
   ForbiddenScopeError,
   ForbiddenActionError,
   InvalidLoanStatusError,

@@ -1,5 +1,6 @@
 import { ForbiddenScopeError } from "../domain/errors.js";
 import { PORTFOLIO_RISK_THRESHOLDS } from "../domain/portfolioRisk.js";
+import { notReversedRepaymentSql } from "../domain/repaymentReversal.js";
 import { businessDateSql, resolveBusinessDateParam, resolveBusinessDayBoundaryIso } from "../domain/businessDate.js";
 import { createSqlWhereBuilder } from "../utils/sqlBuilder.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
@@ -196,6 +197,7 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
             SELECT SUM(r.applied_amount)
             FROM repayments r
             WHERE r.loan_id = l.id
+              AND ${notReversedRepaymentSql("r")}
           ), 0) AS repaid_total,
           COALESCE(l.balance, 0) AS balance
         FROM loans l
@@ -1060,6 +1062,7 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
               ROUND(COALESCE(SUM(
                 (SELECT COALESCE(SUM(COALESCE(r.applied_amount, r.amount, 0)),0) FROM repayments r
                  WHERE r.loan_id = l.id
+                   AND ${notReversedRepaymentSql("r")}
                    AND (? IS NULL OR datetime(r.paid_at) >= datetime(?))
                    AND (? IS NULL OR datetime(r.paid_at) <= datetime(?)))
               ), 0), 2)                               AS collected_in_period,
@@ -1240,6 +1243,7 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
               COALESCE(l.balance, 0)             AS balance,
               COALESCE((
                 SELECT SUM(r.applied_amount) FROM repayments r WHERE r.loan_id = l.id
+                  AND ${notReversedRepaymentSql("r")}
                   AND (? IS NULL OR datetime(r.paid_at) >= datetime(?))
                   AND (? IS NULL OR datetime(r.paid_at) <= datetime(?))
               ), 0)                              AS collected_in_period

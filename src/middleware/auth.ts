@@ -368,6 +368,9 @@ function inferRequestPermissions(req: Request): string[] {
     if (path.includes("/refinance")) return ["loan.refinance"];
     if (path.includes("/extend-term") || path.includes("/extend_term")) return ["loan.term_extension"];
     if (path.includes("approve")) return ["loan.approve"];
+    // Declining a loan needs loan.reject (previously fell through to loan.create,
+    // which blocked branch managers and investors from declining).
+    if (/^\/api\/loans\/[^/]+\/reject$/.test(path)) return ["loan.reject"];
     if (path.includes("disburse")) return ["loan.disburse"];
     if (method === "GET") return ["loan.view"];
     if (method === "POST") return ["loan.create"];

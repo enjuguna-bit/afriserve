@@ -259,6 +259,7 @@ export interface AppServiceRegistryLike {
     };
     loanService: Record<string, any>;
     repaymentService: RepaymentRouteServiceLike;
+    repaymentReversalService: ReturnType<typeof import("../services/repaymentReversalService.js").createRepaymentReversalService>;
     loanLifecycleService: LoanLifecycleRouteServiceLike;
     mobileMoneyService: MobileMoneyRouteServiceLike | null;
     /**
