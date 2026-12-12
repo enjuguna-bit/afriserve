@@ -24,6 +24,7 @@ import { useToastStore } from '../../../store/toastStore'
 import { downloadBlob } from '../../../utils/fileDownload'
 import { formatDisplayDate, formatDisplayDateTime } from '../../../utils/dateFormatting'
 import styles from './StatementIntelligencePage.module.css'
+import { getApiErrorMessage } from '../../../utils/apiErrors'
 
 type ExportFormat = 'pdf' | 'xlsx'
 
@@ -170,16 +171,6 @@ function getExportFilename(analysis: StatementIntelligenceAnalysis, format: Expo
   return `${base}.${format}`
 }
 
-function getApiErrorMessage(error: unknown, fallback: string): string {
-  const apiError = error as { response?: { data?: { message?: string } } } | null
-  if (apiError?.response?.data?.message) {
-    return apiError.response.data.message
-  }
-  if (error instanceof Error && error.message) {
-    return error.message
-  }
-  return fallback
-}
 
 function resolveTransactionTotals(transactions: StatementIntelligenceTransaction[]) {
   const outgoing = transactions.reduce((sum, transaction) => (

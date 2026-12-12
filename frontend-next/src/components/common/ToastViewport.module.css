@@ -1,6 +1,7 @@
 .viewport {
   position: fixed;
-  top: 14px;
+  /* Bottom-right so messages never cover the header (profile, notifications, logout). */
+  bottom: 14px;
   right: 14px;
   z-index: var(--z-toast);
   display: grid;
@@ -42,4 +43,16 @@
   background: transparent;
   cursor: pointer;
   color: inherit;
+}
+
+.toast span {
+  overflow-wrap: anywhere;
+}
+
+.close {
+  font-size: 1.1rem;
+  line-height: 1;
+  align-self: flex-start;
+  min-width: 24px;
+  min-height: 24px;
 }

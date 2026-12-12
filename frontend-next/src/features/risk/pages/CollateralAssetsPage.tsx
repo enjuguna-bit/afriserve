@@ -1,6 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import axios from 'axios'
 import { AsyncState } from '../../../components/common/AsyncState'
 import { listBranches } from '../../../services/branchService'
 import { queryPolicies } from '../../../services/queryPolicies'
@@ -9,6 +8,7 @@ import { useToastStore } from '../../../store/toastStore'
 import type { CollateralAssetType, CollateralOwnershipType } from '../../../types/risk'
 import { formatDisplayText } from '../../../utils/displayFormatting'
 import styles from '../../shared/styles/EntityPage.module.css'
+import { getApiErrorMessage } from '../../../utils/apiErrors'
 
 const COLLATERAL_ASSET_TYPES: Array<{ value: CollateralAssetType; label: string }> = [
   { value: 'chattel', label: 'Chattel' },
@@ -64,46 +64,6 @@ function formatMoney(value: number) {
   })
 }
 
-function getApiErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof axios.AxiosError) {
-    const payload = error.response?.data as {
-      message?: unknown
-      requestId?: unknown
-      issues?: Array<{ path?: unknown[]; message?: unknown }>
-      debugDetails?: { cause?: unknown; errorCode?: unknown; errorName?: unknown }
-    } | undefined
-    const message = String(payload?.message || '').trim()
-    const validationDetails = Array.isArray(payload?.issues)
-      ? payload.issues
-        .map((issue) => {
-          const path = Array.isArray(issue?.path) ? issue.path.join('.') : ''
-          const issueMessage = String(issue?.message || '').trim()
-          return path ? `${path}: ${issueMessage}` : issueMessage
-        })
-        .filter(Boolean)
-        .join('; ')
-      : ''
-    const cause = String(payload?.debugDetails?.cause || '').trim()
-    const requestId = String(payload?.requestId || '').trim()
-    const parts = [message || fallback]
-
-    if (validationDetails) {
-      parts.push(validationDetails)
-    }
-    if (cause) {
-      parts.push(`Cause: ${cause}`)
-    }
-    if (requestId) {
-      parts.push(`Request ID: ${requestId}`)
-    }
-
-    const combined = parts.filter(Boolean).join(' | ').trim()
-    if (combined) {
-      return combined
-    }
-  }
-  return fallback
-}
 
 function toIsoDateTimeOrUndefined(value: string) {
   const normalized = String(value || '').trim()

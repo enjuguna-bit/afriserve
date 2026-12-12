@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AxiosError } from 'axios'
 import { AsyncState } from '../../../components/common/AsyncState'
 import { useAuth } from '../../../hooks/useAuth'
 import { hasAnyRole } from '../../../app/roleAccess'
@@ -11,6 +10,7 @@ import { downloadBlob } from '../../../utils/fileDownload'
 import { formatDisplayText, resolveDisplayText } from '../../../utils/displayFormatting'
 import type { ClientRecord } from '../../../types/client'
 import styles from './ClientsPage.module.css'
+import { getApiErrorMessage } from '../../../utils/apiErrors'
 
 function formatBorrowerRef(client: ClientRecord) {
   return `BRW-${String(client.id).padStart(6, '0')}`
@@ -25,15 +25,6 @@ function toNumber(value: unknown) {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
-function getApiErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof AxiosError) {
-    const message = error.response?.data?.message
-    if (typeof message === 'string' && message.trim()) {
-      return message
-    }
-  }
-  return fallback
-}
 
 export function DormantClientsPage() {
   const navigate = useNavigate()

@@ -3,6 +3,7 @@ import { Navigate, createBrowserRouter } from 'react-router-dom'
 import { RouteLoadingShell } from '../components/common/RouteLoadingShell'
 import { PageShell } from '../components/layout/PageShell'
 import { RequireAuth } from '../features/auth/components/RequireAuth'
+import { APPROVAL_DESK_ROLES } from './navigation'
 import { RequireRole } from '../features/auth/components/RequireRole'
 import { RequirePermission } from '../features/auth/components/RequirePermission'
 import { PublicOnlyRoute } from '../features/auth/components/PublicOnlyRoute'
@@ -93,7 +94,13 @@ export const appRouter = createBrowserRouter([
           // â”€â”€ Loans â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
           { path: 'loans',             element: withSuspense(<LoansPage />) },
           { path: 'loans/:id',         element: withSuspense(<LoanDetailPage />) },
-          { path: 'loans/:id/repay',   element: withSuspense(<RepaymentPage />) },
+          {
+            // Same roles as POST /api/loans/:id/repayments.
+            element: <RequireRole allowedRoles={['admin', 'cashier', 'finance', 'loan_officer']} />,
+            children: [
+              { path: 'loans/:id/repay', element: withSuspense(<RepaymentPage />) },
+            ],
+          },
           {
             element: <RequireRole allowedRoles={['admin']} />,
             children: [
@@ -101,7 +108,7 @@ export const appRouter = createBrowserRouter([
             ],
           },
           {
-            element: <RequireRole allowedRoles={['admin', 'finance', 'operations_manager', 'area_manager']} />,
+            element: <RequireRole allowedRoles={APPROVAL_DESK_ROLES} />,
             children: [
               { path: 'approvals', element: withSuspense(<LoanApprovalPage />) },
             ],

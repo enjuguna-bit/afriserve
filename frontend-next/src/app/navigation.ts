@@ -1,5 +1,9 @@
 import { hasAnyRole } from './roleAccess'
 
+// Approvals desk: loan approvers (admin, branch manager, investor), finance (repayment
+// reversals and high-risk reviews) and area managers (approval limits, read-only queue).
+export const APPROVAL_DESK_ROLES = ['admin', 'operations_manager', 'investor', 'finance', 'area_manager']
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type SidebarSection = 'operate' | 'measure' | 'configure'
@@ -26,7 +30,12 @@ export type SectionMeta = {
   defaultCollapsed: boolean
 }
 
-const MENU_PERMISSION_REQUIREMENTS: Array<{ path: string; permissions: string[] }> = [
+// `roles`, when present, must ALSO match: these pages call API routes that check both the
+// role and the permission, so a permission granted to another role would only lead to a
+// page full of "not allowed" errors.
+const MENU_PERMISSION_REQUIREMENTS: Array<{ path: string; permissions: string[]; roles?: string[]; match?: RegExp }> = [
+  // Same roles and permission as POST /api/loans/:id/repayments.
+  { path: '/loans/:id/repay', match: /^\/loans\/\d+\/repay$/, permissions: ['collection.record'], roles: ['admin', 'cashier', 'finance', 'loan_officer'] },
   { path: '/admin/roles', permissions: ['user.permission.manage'] },
   { path: '/admin/users', permissions: ['user.view'] },
   { path: '/admin/branches', permissions: ['branch.manage'] },
@@ -34,12 +43,12 @@ const MENU_PERMISSION_REQUIREMENTS: Array<{ path: string; permissions: string[] 
   { path: '/admin/audit-logs', permissions: ['audit.view'] },
   { path: '/admin', permissions: ['system.config'] },
   { path: '/loans/products', permissions: ['system.config'] },
-  { path: '/clients/new', permissions: ['client.create'] },
+  { path: '/clients/new', permissions: ['client.create'], roles: ['admin', 'loan_officer'] },
   { path: '/clients/reallocation', permissions: ['client.assign'] },
   { path: '/clients', permissions: ['client.view'] },
-  { path: '/loans/new', permissions: ['loan.create'] },
+  { path: '/loans/new', permissions: ['loan.create'], roles: ['admin', 'loan_officer'] },
   { path: '/loans', permissions: ['loan.view'] },
-  { path: '/approvals', permissions: ['loan.approve'] },
+  { path: '/approvals', permissions: ['loan.approve', 'repayment.reverse', 'loan.approval_limit.manage'], roles: APPROVAL_DESK_ROLES },
   { path: '/collections', permissions: ['collection.record'] },
   { path: '/reports', permissions: ['report.view'] },
   { path: '/accounting', permissions: ['report.view'] },
@@ -51,22 +60,32 @@ const MENU_PERMISSION_REQUIREMENTS: Array<{ path: string; permissions: string[] 
   { path: '/dashboard', permissions: ['report.view'] },
 ]
 
-export function getMenuPermissionRequirements(path: string): string[] | null {
+function findMenuRequirement(path: string) {
   const pathname = String(path || '').split('?')[0].replace(/\/$/, '') || '/'
-  const match = MENU_PERMISSION_REQUIREMENTS
-    .filter((entry) => pathname === entry.path || pathname.startsWith(`${entry.path}/`))
-    .sort((left, right) => right.path.length - left.path.length)[0]
-  return match?.permissions || null
+  const patternMatch = MENU_PERMISSION_REQUIREMENTS.find((entry) => entry.match?.test(pathname))
+  if (patternMatch) return patternMatch
+  return MENU_PERMISSION_REQUIREMENTS
+    .filter((entry) => !entry.match && (pathname === entry.path || pathname.startsWith(`${entry.path}/`)))
+    .sort((left, right) => right.path.length - left.path.length)[0] || null
 }
 
-function hasRequiredMenuPermission(userOrRole: unknown, path: string): boolean | null {
-  const required = getMenuPermissionRequirements(path)
-  if (!required) return null
+export function getMenuPermissionRequirements(path: string): string[] | null {
+  return findMenuRequirement(path)?.permissions || null
+}
+
+/**
+ * Shared by the sidebar and the route guard so a link is shown exactly when its page opens.
+ * Returns null when the path has no permission rule (callers fall back to role lists).
+ */
+export function hasRequiredMenuPermission(userOrRole: unknown, path: string): boolean | null {
+  const requirement = findMenuRequirement(path)
+  if (!requirement) return null
+  if (requirement.roles && !hasAnyRole(userOrRole, requirement.roles)) return false
   if (!userOrRole || typeof userOrRole !== 'object') return null
   const permissions = (userOrRole as { permissions?: unknown }).permissions
   if (!Array.isArray(permissions)) return null
   const permissionSet = new Set(permissions.map((permission) => String(permission || '').trim()))
-  return required.some((permission) => permissionSet.has(permission))
+  return requirement.permissions.some((permission) => permissionSet.has(permission))
 }
 
 // ─── Section metadata ─────────────────────────────────────────────────────────
@@ -95,7 +114,7 @@ export const quickActions: QuickAction[] = [
   {
     to: '/approvals',
     label: 'Approvals',
-    roles: ['admin', 'finance', 'operations_manager', 'area_manager'],
+    roles: APPROVAL_DESK_ROLES,
     variant: 'danger',
     badge: 'approvals',
   },

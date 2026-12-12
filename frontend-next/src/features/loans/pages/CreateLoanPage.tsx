@@ -1,5 +1,4 @@
 ﻿import { useEffect, useMemo, useState } from 'react'
-import axios from 'axios'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useQuery } from '@tanstack/react-query'
@@ -9,6 +8,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AsyncState } from '../../../components/common/AsyncState'
 import { queryPolicies } from '../../../services/queryPolicies'
 import { listLoanProducts } from '../../../services/riskService'
+import { listClients } from '../../../services/clientService'
 import { useToastStore } from '../../../store/toastStore'
 import { useLoanDraftStore, type LoanDraftValues } from '../../../store/loanDraftStore'
 import type { LoanProductRecord } from '../../../types/risk'
@@ -17,22 +17,19 @@ import { calculateGuidePricingPreview, parseGuidePricingConfig } from '../utils/
 import { useCreateLoan } from '../hooks/useLoans'
 import { useClientHistory, useClientOnboardingStatus } from '../../clients/hooks/useClients'
 import styles from '../../shared/styles/WizardPage.module.css'
+import { getApiErrorMessage } from '../../../utils/apiErrors'
 
+// Uses the authenticated API client (token + tenant header). The previous raw fetch sent
+// no credentials, so the API refused it and the officer saw an empty list with no message.
 async function searchClients(query: string) {
   const trimmed = query.trim()
   if (trimmed.length < 2) return []
-  try {
-    const res = await fetch(`/api/clients?search=${encodeURIComponent(trimmed)}&limit=8&sortBy=id&sortOrder=desc`)
-    if (!res.ok) return []
-    const payload = await res.json()
-    return Array.isArray(payload?.data) ? payload.data.map((c: Record<string, unknown>) => ({
-      id: Number(c.id),
-      name: String(c.full_name || ''),
-      phone: String(c.phone || ''),
-    })) : []
-  } catch {
-    return []
-  }
+  const payload = await listClients({ search: trimmed, limit: 8, sortBy: 'id', sortOrder: 'desc' })
+  return (Array.isArray(payload?.data) ? payload.data : []).map((client) => ({
+    id: Number(client.id),
+    name: String(client.full_name || ''),
+    phone: String(client.phone || ''),
+  }))
 }
 
 const loanWizardSchema = z.object({
@@ -81,42 +78,6 @@ function formatSavedAt(value: string | null) {
   return Number.isNaN(parsed.getTime()) ? 'Draft recently updated' : `Draft saved ${parsed.toLocaleString()}`
 }
 
-function getApiErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof axios.AxiosError) {
-    const payload = error.response?.data as {
-      message?: unknown
-      requestId?: unknown
-      issues?: Array<{ path?: unknown[]; message?: unknown }>
-    } | undefined
-    const message = String(payload?.message || '').trim()
-    const validationDetails = Array.isArray(payload?.issues)
-      ? payload.issues
-        .map((issue) => {
-          const path = Array.isArray(issue?.path) ? issue.path.join('.') : ''
-          const issueMessage = String(issue?.message || '').trim()
-          return path ? `${path}: ${issueMessage}` : issueMessage
-        })
-        .filter(Boolean)
-        .join('; ')
-      : ''
-    const requestId = String(payload?.requestId || '').trim()
-    const parts = [message || fallback]
-
-    if (validationDetails) {
-      parts.push(validationDetails)
-    }
-    if (requestId) {
-      parts.push(`Request ID: ${requestId}`)
-    }
-
-    const combined = parts.filter(Boolean).join(' | ').trim()
-    if (combined) {
-      return combined
-    }
-  }
-
-  return fallback
-}
 
 function toLabel(value: unknown, fallback = '-') {
   const normalized = String(value ?? '').trim()
@@ -559,6 +520,20 @@ export function CreateLoanPage() {
                             </button>
                           ))}
                         </div>
+                      ) : null}
+                      {showClientResults && clientSearchQuery.trim().length >= 2 ? (
+                        clientSearchResults.isFetching && !clientSearchResults.data ? (
+                          <p className={styles.fieldHint} role="status">Searching…</p>
+                        ) : clientSearchResults.isError ? (
+                          <p className={styles.fieldHint} role="alert" style={{ color: 'var(--danger-text)' }}>
+                            {getApiErrorMessage(clientSearchResults.error, 'Borrower search failed.')}
+                          </p>
+                        ) : clientSearchResults.data && clientSearchResults.data.length === 0 && clientSearchQuery !== selectedClientName ? (
+                          <p className={styles.fieldHint} role="status">
+                            No borrower matches “{clientSearchQuery.trim()}”. Check the spelling or phone number, or{' '}
+                            <Link to="/clients/new">register a new borrower</Link>.
+                          </p>
+                        ) : null
                       ) : null}
                       {selectedClientId > 0 ? (
                         <p className={styles.fieldHint} style={{ color: 'var(--success-text)' }}>

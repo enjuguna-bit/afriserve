@@ -1,7 +1,7 @@
-﻿import axios from 'axios'
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { useForm } from 'react-hook-form'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { listRepaymentReversals, requestRepaymentReversal } from '../../../services/loanService'
+import { queryKeys } from '../../../services/queryKeys'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { hasAnyRole } from '../../../app/roleAccess'
 import { useAuth } from '../../../hooks/useAuth'
@@ -9,7 +9,6 @@ import {
   useAddLoanGuarantor,
   useAddLoanCollateral,
   useApproveLoan,
-  useCreateRepayment,
   useDisburseLoan,
   useExtendLoanTerm,
   useLoanContracts,
@@ -37,11 +36,8 @@ import { formatDisplayDate, formatDisplayDateTime } from '../../../utils/dateFor
 import { formatDisplayLabel, formatDisplayText, resolveDisplayText } from '../../../utils/displayFormatting'
 import { getLoanActionState } from '../utils/workflow'
 import styles from './LoanDetailPage.module.css'
-
-type RepaymentForm = {
-  amount: number
-  note?: string
-}
+import { RepaymentEntry } from '../components/RepaymentEntry'
+import { getApiErrorMessage } from '../../../utils/apiErrors'
 
 function formatDateTime(value: string | null | undefined): string {
   return formatDisplayDateTime(value)
@@ -68,47 +64,6 @@ function formatStageLabel(value: string | null | undefined): string {
   return formatDisplayLabel(value)
 }
 
-function getApiErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof axios.AxiosError) {
-    const payload = error.response?.data as {
-      message?: unknown
-      requestId?: unknown
-      issues?: Array<{ path?: unknown[]; message?: unknown }>
-      debugDetails?: { cause?: unknown; errorCode?: unknown; errorName?: unknown }
-    } | undefined
-    const message = String(payload?.message || '').trim()
-    const validationDetails = Array.isArray(payload?.issues)
-      ? payload.issues
-        .map((issue) => {
-          const path = Array.isArray(issue?.path) ? issue.path.join('.') : ''
-          const issueMessage = String(issue?.message || '').trim()
-          return path ? `${path}: ${issueMessage}` : issueMessage
-        })
-        .filter(Boolean)
-        .join('; ')
-      : ''
-    const cause = String(payload?.debugDetails?.cause || '').trim()
-    const requestId = String(payload?.requestId || '').trim()
-    const parts = [message || fallback]
-
-    if (validationDetails) {
-      parts.push(validationDetails)
-    }
-    if (cause) {
-      parts.push(`Cause: ${cause}`)
-    }
-    if (requestId) {
-      parts.push(`Request ID: ${requestId}`)
-    }
-
-    const combined = parts.filter(Boolean).join(' | ').trim()
-    if (combined) {
-      return combined
-    }
-  }
-
-  return fallback
-}
 
 function installmentStatusClass(status: string): string {
   const normalized = String(status || '').trim().toLowerCase()
@@ -149,7 +104,6 @@ export function LoanDetailPage() {
   const disbursementHistoryQuery = useLoanDisbursements(loanId)
   const contractHistoryQuery = useLoanContracts(loanId)
   const lifecycleEventsQuery = useLoanLifecycleEvents(loanId)
-  const repaymentMutation = useCreateRepayment(loanId)
   const approveMutation = useApproveLoan(loanId)
   const disburseMutation = useDisburseLoan(loanId)
   const rejectMutation = useRejectLoan(loanId)
@@ -165,7 +119,6 @@ export function LoanDetailPage() {
   const releaseCollateralMutation = useReleaseLoanCollateral(loanId)
   const { user } = useAuth()
   const pushToast = useToastStore((state) => state.pushToast)
-  const { register, handleSubmit, reset } = useForm<RepaymentForm>()
   const [approveNote, setApproveNote] = useState('')
   const [disbursementNote, setDisbursementNote] = useState('')
   const [disbursementAmount, setDisbursementAmount] = useState('')
@@ -176,6 +129,30 @@ export function LoanDetailPage() {
 
   const [rejectReason, setRejectReason] = useState('')
   const [writeOffNote, setWriteOffNote] = useState('')
+  const [reversalTargetId, setReversalTargetId] = useState<number | null>(null)
+  const [reversalReason, setReversalReason] = useState('')
+  const [reversalError, setReversalError] = useState('')
+  const queryClient = useQueryClient()
+  const isFinanceUser = hasAnyRole(user, ['finance'])
+  // Pending reversal requests, so a payment already sent for reversal shows as pending.
+  const pendingReversalsQuery = useQuery({
+    queryKey: ['repayment-reversals', 'pending'],
+    queryFn: () => listRepaymentReversals('pending'),
+    enabled: isFinanceUser,
+  })
+  const pendingReversalRepaymentIds = new Set((pendingReversalsQuery.data || []).map((row) => Number(row.repayment_id)))
+  const reversalRequestMutation = useMutation({
+    mutationFn: (input: { repaymentId: number; reason: string }) => requestRepaymentReversal(input.repaymentId, input.reason),
+    onSuccess: () => {
+      setReversalTargetId(null)
+      setReversalReason('')
+      setReversalError('')
+      pushToast({ type: 'success', message: 'Reversal requested. Another finance user must approve it on the Approvals page.' })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.loans.all })
+      void queryClient.invalidateQueries({ queryKey: ['repayment-reversals'] })
+    },
+    onError: (error) => setReversalError(getApiErrorMessage(error, 'The reversal request was not sent.')),
+  })
   const [newTermWeeks, setNewTermWeeks] = useState('')
   const [restructureNote, setRestructureNote] = useState('')
   const [waiveInterest, setWaiveInterest] = useState(false)
@@ -311,7 +288,14 @@ export function LoanDetailPage() {
     paid_at: repayment.paid_at ? String(repayment.paid_at) : null,
     channel: resolveDisplayText([repayment.channel, repayment.payment_channel, repayment.source]),
     recorded_by: resolveDisplayText([repayment.recorded_by_name, repayment.recorded_by]),
+    recorded_by_user_id: Number(repayment.recorded_by_user_id || 0) || null,
+    reversal_id: Number(repayment.reversal_id || 0) || null,
+    reversed_at: repayment.reversed_at ? String(repayment.reversed_at) : null,
   }))
+  // Reversals are LIFO: only the newest payment that is not already reversed can be reversed.
+  const latestReversibleRepaymentId = repaymentHistoryRows
+    .filter((row) => !row.reversal_id)
+    .reduce((max, row) => Math.max(max, row.id), 0) || null
   const disbursementHistory = disbursementHistoryQuery.data
   const contractHistory = contractHistoryQuery.data
   const lifecycleEvents = lifecycleEventsQuery.data?.events || []
@@ -361,6 +345,13 @@ export function LoanDetailPage() {
   const rejectPermissionAllowed = !Array.isArray(user?.permissions)
     || user.permissions.includes('loan.reject')
   const rejectAccessAllowed = rejectRoleAllowed && rejectPermissionAllowed
+  // Same roles as POST /api/loans/:id/repayments.
+  const canRecordRepaymentAction = canServe
+    && hasAnyRole(user, ['admin', 'cashier', 'finance', 'loan_officer'])
+    && (!Array.isArray(user?.permissions) || user.permissions.includes('collection.record'))
+  const canRequestReversal = hasAnyRole(user, ['finance'])
+    && (!Array.isArray(user?.permissions) || user.permissions.includes('repayment.reverse'))
+    && String(statement.loan.status || '').toLowerCase() !== 'written_off'
   const topUpRoleAllowed = hasAnyRole(user, ['admin', 'finance', 'operations_manager'])
   const topUpPermissionAllowed = !Array.isArray(user?.permissions)
     || user.permissions.includes('loan.top_up')
@@ -426,7 +417,7 @@ export function LoanDetailPage() {
           </div>
         </div>
         <div className={styles.heroActions}>
-          <Link className={styles.primaryLink} to={`/loans/${loanId}/repay`}>Repayment page</Link>
+          {canRecordRepaymentAction ? <Link className={styles.primaryLink} to={`/loans/${loanId}/repay`}>Record repayment</Link> : null}
           <Link className={styles.secondaryLink} to="/loans">Back to loans</Link>
         </div>
       </section>
@@ -626,7 +617,7 @@ export function LoanDetailPage() {
               <p style={{ margin: 0, color: 'var(--text-muted)' }}>Disbursed. Repayment schedule is active.</p>
             </div>
             <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <Link className={styles.primaryLink} to={`/loans/${loanId}/repay`} style={{ background: 'linear-gradient(135deg, var(--accent-strong), var(--accent))', color: '#001a0d' }}>Record Repayment</Link>
+              {canRecordRepaymentAction ? <Link className={styles.primaryLink} to={`/loans/${loanId}/repay`} style={{ background: 'linear-gradient(135deg, var(--accent-strong), var(--accent))', color: '#001a0d' }}>Record Repayment</Link> : null}
             </div>
           </div>
         </section>
@@ -773,6 +764,7 @@ export function LoanDetailPage() {
                   <th>Date</th>
                   <th>Channel</th>
                   <th>Recorded by</th>
+                  <th>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -790,16 +782,65 @@ export function LoanDetailPage() {
                   if (repayment.overpayment_amount > 0) {
                     allocationParts.push(`Overpay ${formatMoney(repayment.overpayment_amount)}`)
                   }
-                  const allocationLabel = allocationParts.length > 0 ? allocationParts.join(' ? ') : '-'
+                  const allocationLabel = allocationParts.length > 0 ? allocationParts.join(' · ') : '-'
+                  const isReversed = Boolean(repayment.reversal_id)
+                  // The server refuses a reversal requested by the person who recorded the payment.
+                  const recordedByMe = repayment.recorded_by_user_id != null && repayment.recorded_by_user_id === Number(user?.id || 0)
+                  const canReverseThis = canRequestReversal && !isReversed && repayment.id === latestReversibleRepaymentId && !recordedByMe
 
                   return (
-                    <tr key={repayment.id}>
-                      <td>{formatMoney(repayment.amount)}</td>
+                    <tr key={repayment.id} style={isReversed ? { opacity: 0.6 } : undefined}>
+                      <td style={isReversed ? { textDecoration: 'line-through' } : undefined}>{formatMoney(repayment.amount)}</td>
                       <td>{formatMoney(repayment.applied_amount)}</td>
                       <td>{allocationLabel}</td>
                       <td>{formatDateTime(repayment.paid_at)}</td>
                       <td>{repayment.channel}</td>
                       <td>{repayment.recorded_by}</td>
+                      <td>
+                        {!isReversed && pendingReversalRepaymentIds.has(repayment.id) ? (
+                          <span className={styles.statusBadge} title="Waiting for a second finance user">Reversal pending</span>
+                        ) : isReversed ? (
+                          <span className={`${styles.statusBadge} ${styles.statusOverdue}`} title={`Reversed ${formatDateTime(repayment.reversed_at)}`}>
+                            Reversed
+                          </span>
+                        ) : (
+                          <span className={`${styles.statusBadge} ${styles.statusPaid}`}>Posted</span>
+                        )}
+                        {canReverseThis && !pendingReversalRepaymentIds.has(repayment.id) && reversalTargetId !== repayment.id ? (
+                          <button type="button" className={styles.linkButton} onClick={() => { setReversalTargetId(repayment.id); setReversalError('') }}>
+                            Request reversal
+                          </button>
+                        ) : null}
+                        {canReverseThis && reversalTargetId === repayment.id ? (
+                          <form
+                            className={styles.reversalForm}
+                            onSubmit={(event) => {
+                              event.preventDefault()
+                              const reason = reversalReason.trim()
+                              if (reason.length < 5) {
+                                setReversalError('Explain why the payment should be reversed (at least 5 characters).')
+                                return
+                              }
+                              reversalRequestMutation.mutate({ repaymentId: repayment.id, reason })
+                            }}
+                          >
+                            <input
+                              type="text"
+                              aria-label="Reason for reversal"
+                              placeholder="Reason, e.g. posted to the wrong loan"
+                              value={reversalReason}
+                              onChange={(event) => setReversalReason(event.target.value)}
+                            />
+                            <div className={styles.inlineActions}>
+                              <button type="submit" disabled={reversalRequestMutation.isPending}>
+                                {reversalRequestMutation.isPending ? 'Sending…' : 'Send for approval'}
+                              </button>
+                              <button type="button" onClick={() => { setReversalTargetId(null); setReversalError('') }}>Cancel</button>
+                            </div>
+                            {reversalError ? <p role="alert" className={styles.reversalError}>{reversalError}</p> : null}
+                          </form>
+                        ) : null}
+                      </td>
                     </tr>
                   )
                 })}
@@ -1033,9 +1074,11 @@ export function LoanDetailPage() {
               {showRecoveryControls ? (
                 <div className={styles.card}>
           <h3>Write-off</h3>
+          <p className={styles.actionNote}>Sends a write-off request for approval. A reason is required for the audit trail.</p>
           <input
             type="text"
-            placeholder="Write-off note (optional)"
+            aria-label="Write-off reason"
+            placeholder="Reason for write-off (at least 10 characters)"
             value={writeOffNote}
             onChange={(event) => setWriteOffNote(event.target.value)}
           />
@@ -1043,21 +1086,31 @@ export function LoanDetailPage() {
             type="button"
             disabled={isActionPending}
             onClick={() => {
+              const reason = writeOffNote.trim()
+              if (reason.length < 10) {
+                pushToast({ type: 'error', message: 'Give a reason of at least 10 characters before requesting a write-off.' })
+                return
+              }
+              const confirmed = window.confirm(
+                `Request a write-off of loan #${loanId}${statement.loan.client_name ? ` for ${statement.loan.client_name}` : ''}? `
+                + `Outstanding balance: ${formatMoney(statement.loan.balance)}. A reviewer must approve it before it takes effect.`,
+              )
+              if (!confirmed) return
               writeOffMutation.mutate(
-                { note: writeOffNote.trim() || undefined },
+                { note: reason },
                 {
-                  onSuccess: () => {
-                    pushToast({ type: 'success', message: 'Loan written off.' })
+                  onSuccess: (data: unknown) => {
+                    pushToast({ type: 'success', message: String((data as { message?: unknown } | undefined)?.message || 'Write-off request submitted for approval.') })
                     setWriteOffNote('')
                   },
-                  onError: () => {
-                    pushToast({ type: 'error', message: 'Failed to write off loan.' })
+                  onError: (error) => {
+                    pushToast({ type: 'error', message: getApiErrorMessage(error, 'The write-off request was not submitted.') })
                   },
                 },
               )
             }}
           >
-            {writeOffMutation.isPending ? 'Writing off...' : 'Write off loan'}
+            {writeOffMutation.isPending ? 'Submitting…' : 'Request write-off'}
           </button>
         </div>
               ) : null}
@@ -1121,8 +1174,8 @@ export function LoanDetailPage() {
                     setRestructureNote('')
                     setWaiveInterest(false)
                   },
-                  onError: () => {
-                    pushToast({ type: 'error', message: 'Failed to restructure loan.' })
+                  onError: (error) => {
+                    pushToast({ type: 'error', message: getApiErrorMessage(error, 'Failed to restructure loan.') })
                   },
                 },
               )
@@ -1182,8 +1235,8 @@ export function LoanDetailPage() {
                   setTopUpTermWeeks('')
                   setTopUpNote('')
                 },
-                onError: () => {
-                  pushToast({ type: 'error', message: 'Failed to submit top-up request.' })
+                onError: (error) => {
+                  pushToast({ type: 'error', message: getApiErrorMessage(error, 'Failed to submit top-up request.') })
                 },
               })
             }}
@@ -1249,8 +1302,8 @@ export function LoanDetailPage() {
                   setRefinanceAdditionalPrincipal('')
                   setRefinanceNote('')
                 },
-                onError: () => {
-                  pushToast({ type: 'error', message: 'Failed to submit refinance request.' })
+                onError: (error) => {
+                  pushToast({ type: 'error', message: getApiErrorMessage(error, 'Failed to submit refinance request.') })
                 },
               })
             }}
@@ -1290,8 +1343,8 @@ export function LoanDetailPage() {
                     setExtensionTermWeeks('')
                     setExtensionNote('')
                   },
-                  onError: () => {
-                    pushToast({ type: 'error', message: 'Failed to submit term extension request.' })
+                  onError: (error) => {
+                    pushToast({ type: 'error', message: getApiErrorMessage(error, 'Failed to submit term extension request.') })
                   },
                 },
               )
@@ -1312,39 +1365,13 @@ export function LoanDetailPage() {
           <h2>Record repayment</h2>
           <p>Servicing is separated from approval and funding so cash posting only appears as its own workflow.</p>
         </div>
-        <form
-          className={styles.repaymentForm}
-        onSubmit={handleSubmit((values) => {
-          repaymentMutation.mutate(
-            {
-              amount: Number(values.amount),
-              note: values.note?.trim() || undefined,
-            },
-            {
-              onSuccess: () => {
-                reset()
-                pushToast({ type: 'success', message: 'Repayment posted successfully.' })
-              },
-              onError: () => {
-                pushToast({ type: 'error', message: 'Failed to post repayment.' })
-              },
-            },
-          )
-        })}
-      >
-        <label className={styles.field}>
-          <span>Amount</span>
-          <input type="number" min={1} step="0.01" {...register('amount', { valueAsNumber: true })} required />
-        </label>
-        <label className={styles.field}>
-          <span>Note</span>
-          <input type="text" {...register('note')} />
-        </label>
-        {repaymentMutation.isError ? <p>Unable to post repayment.</p> : null}
-        <button className={styles.primaryButton} type="submit" disabled={repaymentMutation.isPending || !canServe}>
-          {repaymentMutation.isPending ? 'Posting...' : 'Post repayment'}
-        </button>
-        </form>
+        <RepaymentEntry
+          key={`repay-${loanId}`}
+          loanId={loanId}
+          statement={statement}
+          canServe={canServe}
+          blockedReason={`Repayments open once the loan is active. This loan is ${String(statement.loan.status || '').replace(/_/g, ' ')}.`}
+        />
       </section>
       ) : null}
 
@@ -1517,8 +1544,8 @@ export function LoanDetailPage() {
                         onSuccess: () => {
                           pushToast({ type: 'success', message: 'Guarantor unlinked from loan.' })
                         },
-                        onError: () => {
-                          pushToast({ type: 'error', message: 'Failed to unlink guarantor.' })
+                        onError: (error) => {
+                          pushToast({ type: 'error', message: getApiErrorMessage(error, 'Failed to unlink guarantor.') })
                         },
                       })
                     }}
@@ -1679,8 +1706,8 @@ export function LoanDetailPage() {
                           onSuccess: () => {
                             pushToast({ type: 'success', message: 'Collateral unlinked from loan.' })
                           },
-                          onError: () => {
-                            pushToast({ type: 'error', message: 'Failed to unlink collateral.' })
+                          onError: (error) => {
+                            pushToast({ type: 'error', message: getApiErrorMessage(error, 'Failed to unlink collateral.') })
                           },
                         })
                       }}
@@ -1695,8 +1722,8 @@ export function LoanDetailPage() {
                           onSuccess: () => {
                             pushToast({ type: 'success', message: 'Collateral released from loan.' })
                           },
-                          onError: () => {
-                            pushToast({ type: 'error', message: 'Failed to release collateral.' })
+                          onError: (error) => {
+                            pushToast({ type: 'error', message: getApiErrorMessage(error, 'Failed to release collateral.') })
                           },
                         })
                       }}

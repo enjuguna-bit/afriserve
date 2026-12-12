@@ -39,7 +39,8 @@ export const useToastStore = create<ToastState>((set) => ({
       const recentNotifications = [nextNotification, ...state.notifications].slice(0, 100)
 
       return {
-        toasts: [...state.toasts, nextToast],
+        // Keep at most 4 on screen; the full list stays in notifications.
+        toasts: [...state.toasts, nextToast].slice(-4),
         notifications: recentNotifications,
       }
     }),

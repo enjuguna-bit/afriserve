@@ -1,6 +1,5 @@
 ﻿import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import axios from 'axios'
 import { AsyncState } from '../../../components/common/AsyncState'
 import { hasAnyRole } from '../../../app/roleAccess'
 import { useAuth } from '../../../hooks/useAuth'
@@ -17,6 +16,14 @@ import { formatDisplayText, resolveDisplayText } from '../../../utils/displayFor
 import type { PendingApprovalLoanRecord } from '../../../types/loan'
 import { formatWorkflowText, getPendingApprovalReviewState } from '../utils/workflow'
 import styles from './LoanApprovalPage.module.css'
+import { APPROVAL_DESK_ROLES } from '../../../app/navigation'
+import { ApprovalLimitPanel } from '../components/ApprovalLimitPanel'
+import { BorrowerSnapshot } from '../components/BorrowerSnapshot'
+import { RepaymentReversalQueue } from '../components/RepaymentReversalQueue'
+
+// Same roles as GET /api/approval-requests (lifecycle requests: restructure, write-off, ...).
+const LIFECYCLE_REVIEW_ROLES = ['admin', 'finance', 'operations_manager', 'area_manager']
+import { getApiErrorMessage } from '../../../utils/apiErrors'
 
 type ApprovalRequestStatus = 'pending' | 'approved' | 'rejected' | 'cancelled'
 type ApprovalRequestType = 'loan_restructure' | 'loan_write_off' | 'loan_top_up' | 'loan_refinance' | 'loan_term_extension'
@@ -138,47 +145,6 @@ function formatCurrency(value: number | null | undefined) {
   }).format(Number(value || 0))
 }
 
-function getApiErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof axios.AxiosError) {
-    const payload = error.response?.data as {
-      message?: unknown
-      requestId?: unknown
-      issues?: Array<{ path?: unknown[]; message?: unknown }>
-      debugDetails?: { cause?: unknown; errorCode?: unknown; errorName?: unknown }
-    } | undefined
-    const message = String(payload?.message || '').trim()
-    const validationDetails = Array.isArray(payload?.issues)
-      ? payload.issues
-        .map((issue) => {
-          const path = Array.isArray(issue?.path) ? issue.path.join('.') : ''
-          const issueMessage = String(issue?.message || '').trim()
-          return path ? `${path}: ${issueMessage}` : issueMessage
-        })
-        .filter(Boolean)
-        .join('; ')
-      : ''
-    const cause = String(payload?.debugDetails?.cause || '').trim()
-    const requestId = String(payload?.requestId || '').trim()
-    const parts = [message || fallback]
-
-    if (validationDetails) {
-      parts.push(validationDetails)
-    }
-    if (cause) {
-      parts.push(`Cause: ${cause}`)
-    }
-    if (requestId) {
-      parts.push(`Request ID: ${requestId}`)
-    }
-
-    const combined = parts.filter(Boolean).join(' | ').trim()
-    if (combined) {
-      return combined
-    }
-  }
-
-  return fallback
-}
 
 function snapshotSummary(value: unknown): string {
   if (!value) {
@@ -218,37 +184,84 @@ export function LoanApprovalPage() {
   const [recentlyApprovedLoan, setRecentlyApprovedLoan] = useState<{ loanId: number; clientName: string | null } | null>(null)
   const [selectedLoanIds, setSelectedLoanIds] = useState<Set<number>>(new Set())
   const [isBatchApproving, setIsBatchApproving] = useState(false)
+  const [confirmBatch, setConfirmBatch] = useState(false)
+  const [batchNote, setBatchNote] = useState('')
+  const [batchFailures, setBatchFailures] = useState<string[]>([])
+  const [branchFilter, setBranchFilter] = useState('all')
+  const [queueSearch, setQueueSearch] = useState('')
+  const [expandedLoanIds, setExpandedLoanIds] = useState<Set<number>>(new Set())
 
   const canReviewPendingLoans = hasAnyRole(user, ['admin', 'operations_manager', 'investor'])
     && (!Array.isArray(user?.permissions) || user.permissions.includes('loan.approve'))
   const canRejectPendingLoans = hasAnyRole(user, ['admin', 'operations_manager', 'investor'])
     && (!Array.isArray(user?.permissions) || user.permissions.includes('loan.reject'))
   const isLoanOfficer = hasAnyRole(user, ['loan_officer'])
+  const canViewPendingQueue = hasAnyRole(user, APPROVAL_DESK_ROLES)
+  const canReviewLifecycle = hasAnyRole(user, LIFECYCLE_REVIEW_ROLES)
+  const canReviewReversals = hasAnyRole(user, ['finance'])
+    && (!Array.isArray(user?.permissions) || user.permissions.includes('repayment.reverse'))
+  const canManageLimits = hasAnyRole(user, ['admin', 'area_manager', 'investor'])
+    && (!Array.isArray(user?.permissions) || user.permissions.includes('loan.approval_limit.manage'))
+  const canSeeLimits = canManageLimits || hasAnyRole(user, ['admin', 'area_manager', 'investor', 'operations_manager'])
+  const currentUserId = Number(user?.id || 0) || null
 
-  const pendingLoansQuery = usePendingApprovalLoans({}, canReviewPendingLoans)
+  const pendingLoansQuery = usePendingApprovalLoans({}, canViewPendingQueue)
   const approvalsQuery = useApprovalRequests(
     {
       status: statusFilter,
       ...(requestTypeFilter !== 'all' ? { requestType: requestTypeFilter } : {}),
     },
-    true,
+    canReviewLifecycle,
   )
   const approveLoanMutation = useApproveLoanAction()
   const rejectLoanMutation = useRejectLoanAction()
   const reviewMutation = useReviewApprovalRequest()
 
   const pendingLoans = useMemo(() => normalizePendingLoans(pendingLoansQuery.data), [pendingLoansQuery.data])
-  const rows = useMemo(() => normalizeApprovalRows(approvalsQuery.data), [approvalsQuery.data])
+  // Repayment reversals have their own finance queue (and the generic review refuses them).
+  const rows = useMemo(
+    () => normalizeApprovalRows(approvalsQuery.data).filter((row) => row.request_type !== 'repayment_reversal'),
+    [approvalsQuery.data],
+  )
   const pendingLoanReviewStates = useMemo(
     () => new Map(pendingLoans.map((loan) => [loan.loan_id, getPendingApprovalReviewState(loan, user)])),
     [pendingLoans, user],
   )
+  const branchOptions = useMemo(() => {
+    const seen = new Map<string, string>()
+    pendingLoans.forEach((loan) => {
+      const key = String(loan.branch_id ?? 'none')
+      if (!seen.has(key)) seen.set(key, resolveDisplayText([loan.branch_name, loan.branch_code], 'Unassigned branch'))
+    })
+    return Array.from(seen.entries()).sort((a, b) => a[1].localeCompare(b[1]))
+  }, [pendingLoans])
+  const visiblePendingLoans = useMemo(() => {
+    const needle = queueSearch.trim().toLowerCase()
+    return pendingLoans.filter((loan) => {
+      if (branchFilter !== 'all' && String(loan.branch_id ?? 'none') !== branchFilter) return false
+      if (!needle) return true
+      return [loan.loan_id, loan.client_name, loan.client_id, loan.officer_name]
+        .some((value) => String(value ?? '').toLowerCase().includes(needle))
+    })
+  }, [pendingLoans, branchFilter, queueSearch])
   const approvableLoanIds = useMemo(
-    () => pendingLoans
+    () => visiblePendingLoans
       .filter((loan) => pendingLoanReviewStates.get(loan.loan_id)?.canApprove)
       .map((loan) => loan.loan_id),
-    [pendingLoans, pendingLoanReviewStates],
+    [visiblePendingLoans, pendingLoanReviewStates],
   )
+  const selectedPrincipalTotal = visiblePendingLoans
+    .filter((loan) => selectedLoanIds.has(loan.loan_id))
+    .reduce((sum, loan) => sum + Number(loan.principal || 0), 0)
+
+  function toggleSnapshot(loanId: number) {
+    setExpandedLoanIds((current) => {
+      const next = new Set(current)
+      if (next.has(loanId)) next.delete(loanId)
+      else next.add(loanId)
+      return next
+    })
+  }
 
   function updateDecisionNote(requestId: number, nextValue: string) {
     setDecisionNotes((current) => ({
@@ -361,13 +374,17 @@ export function LoanApprovalPage() {
     if (selectedLoanIds.size === 0) return
 
     setIsBatchApproving(true)
+    setConfirmBatch(false)
+    setBatchFailures([])
     const ids = Array.from(selectedLoanIds)
     let successCount = 0
     const failedMessages: string[] = []
 
     for (const loanId of ids) {
       try {
-        await approveLoanMutation.mutateAsync({ loanId })
+        // Each loan keeps its own note; the shared note fills in where none was written.
+        const notes = loanNotes[loanId]?.trim() || batchNote.trim() || undefined
+        await approveLoanMutation.mutateAsync({ loanId, notes })
         successCount++
       } catch (error) {
         failedMessages.push(`Loan #${loanId}: ${getApiErrorMessage(error, 'Failed to approve loan.')}`)
@@ -375,10 +392,14 @@ export function LoanApprovalPage() {
     }
 
     setIsBatchApproving(false)
-    setSelectedLoanIds(new Set())
+    // Keep the failed loans selected so they can be fixed and retried.
+    const failedIds = new Set(failedMessages.map((message) => Number(/#(\d+)/.exec(message)?.[1] || 0)).filter(Boolean))
+    setSelectedLoanIds(failedIds)
+    setBatchNote('')
+    setBatchFailures(failedMessages)
     setLoanNotes((current) => {
       const nextState = { ...current }
-      ids.forEach(id => delete nextState[id])
+      ids.filter((id) => !failedIds.has(id)).forEach(id => delete nextState[id])
       return nextState
     })
 
@@ -386,12 +407,7 @@ export function LoanApprovalPage() {
       pushToast({ type: 'success', message: `${successCount} loan(s) approved successfully.` })
     }
     if (failedMessages.length > 0) {
-      pushToast({
-        type: 'error',
-        message: failedMessages.length === 1
-          ? failedMessages[0]
-          : `Failed to approve ${failedMessages.length} loan(s). First error: ${failedMessages[0]}`,
-      })
+      pushToast({ type: 'error', message: `${failedMessages.length} loan(s) were not approved. See the list above the queue.` })
     }
   }
 
@@ -449,9 +465,14 @@ export function LoanApprovalPage() {
         </section>
       ) : null}
 
-      <h2>Pending Loan Applications</h2>
+      {canReviewReversals ? <RepaymentReversalQueue currentUserId={currentUserId} /> : null}
 
-      {canReviewPendingLoans ? (
+      <h2>Pending Loan Applications</h2>
+      {canViewPendingQueue && !canReviewPendingLoans ? (
+        <p className={styles.subtle}>You can follow this queue. Loans are approved by admins, branch managers and investors.</p>
+      ) : null}
+
+      {canViewPendingQueue ? (
         <>
           <AsyncState
             loading={pendingLoansQuery.isLoading}
@@ -467,31 +488,66 @@ export function LoanApprovalPage() {
 
           {pendingLoans.length > 0 ? (
             <>
-              {selectedLoanIds.size > 0 ? (
-                <div style={{
-                  background: 'var(--surface-soft)',
-                  padding: '0.75rem 1rem',
-                  border: '1px solid var(--border)',
-                  borderRadius: '8px',
-                  marginBottom: '1rem',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
-                }}>
-                  <span style={{ fontWeight: 600, color: 'var(--accent)' }}>{selectedLoanIds.size} loan(s) selected for approval</span>
-                  <div style={{ display: 'flex', gap: '0.75rem' }}>
-                    <button type="button" onClick={() => setSelectedLoanIds(new Set())} disabled={isBatchApproving} style={{
-                      background: 'transparent', color: 'var(--text-muted)', border: 'none', cursor: 'pointer'
-                    }}>Cancel</button>
-                    <button type="button" onClick={batchApprove} disabled={isBatchApproving} style={{
-                      background: 'var(--accent)', color: '#fff', border: 'none', padding: '0.5rem 1rem', borderRadius: '6px', fontWeight: 600, cursor: 'pointer'
-                    }}>
-                      {isBatchApproving ? 'Approving...' : `Approve ${selectedLoanIds.size} loans`}
-                    </button>
-                  </div>
+              <div className={styles.toolbar}>
+                <label className={styles.filterGroup}>
+                  <span>Branch</span>
+                  <select value={branchFilter} onChange={(event) => { setBranchFilter(event.target.value); setSelectedLoanIds(new Set()) }}>
+                    <option value="all">All branches ({pendingLoans.length})</option>
+                    {branchOptions.map(([value, label]) => (
+                      <option key={value} value={value}>{label} ({pendingLoans.filter((loan) => String(loan.branch_id ?? 'none') === value).length})</option>
+                    ))}
+                  </select>
+                </label>
+                <label className={styles.filterGroup}>
+                  <span>Find</span>
+                  <input type="search" placeholder="Borrower, loan # or officer" value={queueSearch} onChange={(event) => setQueueSearch(event.target.value)} />
+                </label>
+              </div>
+
+              {batchFailures.length > 0 ? (
+                <div className={styles.batchFailures} role="alert">
+                  <strong>{batchFailures.length} loan(s) were not approved and are still selected:</strong>
+                  <ul>{batchFailures.map((message) => <li key={message}>{message}</li>)}</ul>
+                  <button type="button" onClick={() => setBatchFailures([])}>Dismiss</button>
                 </div>
               ) : null}
+
+              {selectedLoanIds.size > 0 && canReviewPendingLoans ? (
+                <div className={styles.batchBar}>
+                  {confirmBatch ? (
+                    <>
+                      <span>
+                        Approve <strong>{selectedLoanIds.size}</strong> loan(s) totalling <strong>Ksh {formatCurrency(selectedPrincipalTotal)}</strong>?
+                        Notes written on a row are kept; this note is used for the rest.
+                      </span>
+                      <input
+                        type="text"
+                        placeholder="Note for loans without their own note (optional)"
+                        value={batchNote}
+                        onChange={(event) => setBatchNote(event.target.value)}
+                      />
+                      <div className={styles.actions}>
+                        <button type="button" onClick={() => setConfirmBatch(false)} disabled={isBatchApproving}>Back</button>
+                        <button type="button" className={styles.primaryAction} onClick={() => { void batchApprove() }} disabled={isBatchApproving}>
+                          {isBatchApproving ? 'Approving…' : `Yes, approve ${selectedLoanIds.size}`}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <span><strong>{selectedLoanIds.size}</strong> loan(s) selected · Ksh {formatCurrency(selectedPrincipalTotal)}</span>
+                      <div className={styles.actions}>
+                        <button type="button" onClick={() => setSelectedLoanIds(new Set())} disabled={isBatchApproving}>Clear</button>
+                        <button type="button" className={styles.primaryAction} onClick={() => setConfirmBatch(true)} disabled={isBatchApproving}>
+                          Review and approve
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ) : null}
+              {visiblePendingLoans.length === 0 ? <p className={styles.subtle}>No pending loans match this branch or search.</p> : null}
+              <div className={styles.tableScroll}>
               <table className={styles.table}>
                 <thead>
                   <tr>
@@ -507,7 +563,8 @@ export function LoanApprovalPage() {
                             setSelectedLoanIds(new Set())
                           }
                         }}
-                        disabled={isBatchApproving || approvableLoanIds.length === 0}
+                        disabled={isBatchApproving || approvableLoanIds.length === 0 || !canReviewPendingLoans}
+                        aria-label="Select all approvable loans"
                       />
                     </th>
                     <th>Loan</th>
@@ -518,7 +575,7 @@ export function LoanApprovalPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {pendingLoans.map((loan) => {
+                  {visiblePendingLoans.map((loan) => {
                     const isApproving = approveLoanMutation.isPending && activeLoanId === loan.loan_id && activeLoanDecision === 'approve'
                     const isRejecting = rejectLoanMutation.isPending && activeLoanId === loan.loan_id && activeLoanDecision === 'reject'
                     const reviewState = pendingLoanReviewStates.get(loan.loan_id) ?? getPendingApprovalReviewState(loan, user)
@@ -534,6 +591,7 @@ export function LoanApprovalPage() {
                             type="checkbox"
                             checked={isSelected}
                             disabled={isBatchApproving || !reviewState.canApprove || isApproving || isRejecting}
+                            aria-label={`Select loan ${loan.loan_id}`}
                             onChange={(e) => {
                               const checked = e.target.checked
                               setSelectedLoanIds(current => {
@@ -559,6 +617,17 @@ export function LoanApprovalPage() {
                             <span>Officer: {formatDisplayText(loan.officer_name)}</span>
                             <span style={{ color: 'var(--warning-text)' }}>In queue: {formatTimeInQueue(loan.submitted_at)}</span>
                             <span>Submitted: {formatDateTime(loan.submitted_at)}</span>
+                            {loan.client_id ? (
+                              <button
+                                type="button"
+                                className={styles.linkButton}
+                                aria-expanded={expandedLoanIds.has(loan.loan_id)}
+                                onClick={() => toggleSnapshot(loan.loan_id)}
+                              >
+                                {expandedLoanIds.has(loan.loan_id) ? 'Hide track record' : 'Show track record'}
+                              </button>
+                            ) : null}
+                            {loan.client_id && expandedLoanIds.has(loan.loan_id) ? <BorrowerSnapshot clientId={loan.client_id} /> : null}
                           </div>
                         </td>
                         <td>
@@ -583,6 +652,9 @@ export function LoanApprovalPage() {
                         </div>
                       </td>
                       <td>
+                        {!canReviewPendingLoans ? (
+                          <Link className={styles.inlineLink} to={`/loans/${loan.loan_id}?workspace=operations`}>Open application</Link>
+                        ) : (
                         <div className={styles.reviewStack}>
                           <textarea
                             className={styles.noteInput}
@@ -614,12 +686,14 @@ export function LoanApprovalPage() {
                             ) : null}
                           </div>
                         </div>
+                        )}
                       </td>
                     </tr>
                   )
                 })}
               </tbody>
             </table>
+              </div>
             </>
           ) : null}
         </>
@@ -627,6 +701,10 @@ export function LoanApprovalPage() {
         <p className={styles.subtle}>Your role can review lifecycle requests. Pending applications require an assigned approval role.</p>
       )}
 
+      {canSeeLimits ? <ApprovalLimitPanel canEdit={canManageLimits} /> : null}
+
+      {canReviewLifecycle ? (
+      <>
       <h2>Lifecycle Approval Requests</h2>
 
       <div className={styles.toolbar}>
@@ -663,6 +741,7 @@ export function LoanApprovalPage() {
       />
 
       {rows.length > 0 ? (
+        <div className={styles.tableScroll}>
         <table className={styles.table}>
           <thead>
             <tr>
@@ -680,6 +759,7 @@ export function LoanApprovalPage() {
             {rows.map((row) => {
               const isPending = reviewMutation.isPending && activeRequestId === row.id
               const isReviewable = row.status === 'pending'
+              const isOwnRequest = currentUserId != null && row.requested_by_user_id === currentUserId
               const clientLabel = resolveDisplayText([row.client_name, row.client_id ? `Client #${row.client_id}` : null], 'Unknown client')
               const branchLabel = formatDisplayText(row.branch_name, 'Unassigned branch')
               const branchCode = formatDisplayText(row.branch_code, 'No branch code')
@@ -732,7 +812,12 @@ export function LoanApprovalPage() {
                     </div>
                   </td>
                   <td>
-                    {isReviewable ? (
+                    {isReviewable && isOwnRequest ? (
+                      <div className={styles.metaBlock}>
+                        <strong>Waiting for another reviewer</strong>
+                        <span>You raised this request, so someone else must approve or reject it.</span>
+                      </div>
+                    ) : isReviewable ? (
                       <div className={styles.reviewStack}>
                         <textarea
                           className={styles.noteInput}
@@ -769,6 +854,9 @@ export function LoanApprovalPage() {
             })}
           </tbody>
         </table>
+        </div>
+      ) : null}
+      </>
       ) : null}
     </div>
   )

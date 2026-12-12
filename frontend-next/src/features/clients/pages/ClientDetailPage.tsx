@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import axios from 'axios'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { AsyncState } from '../../../components/common/AsyncState'
 import { useToastStore } from '../../../store/toastStore'
@@ -26,6 +25,7 @@ import {
   useUploadClientDocument,
 } from '../hooks/useClients'
 import styles from './ClientDetailPage.module.css'
+import { getApiErrorMessage } from '../../../utils/apiErrors'
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -100,33 +100,6 @@ const MAP_NUDGE_DELTA = 0.00035
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function getApiErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof axios.AxiosError) {
-    const payload = error.response?.data as {
-      message?: unknown
-      requestId?: unknown
-      issues?: Array<{ path?: unknown[]; message?: unknown }>
-      debugDetails?: { cause?: unknown }
-    } | undefined
-    const message = String(payload?.message || '').trim()
-    const issues = Array.isArray(payload?.issues)
-      ? payload.issues.map((i) => {
-          const path = Array.isArray(i?.path) ? i.path.join('.') : ''
-          const msg  = String(i?.message || '').trim()
-          return path ? `${path}: ${msg}` : msg
-        }).filter(Boolean).join('; ')
-      : ''
-    const cause = String(payload?.debugDetails?.cause || '').trim()
-    const reqId = String(payload?.requestId || '').trim()
-    const parts = [message || fallback]
-    if (issues) parts.push(issues)
-    if (cause)  parts.push(`Cause: ${cause}`)
-    if (reqId)  parts.push(`Req: ${reqId}`)
-    const combined = parts.filter(Boolean).join(' | ').trim()
-    if (combined) return combined
-  }
-  return fallback
-}
 
 function toText(value: unknown, fallback = '—') {
   return formatDisplayText(value, fallback)

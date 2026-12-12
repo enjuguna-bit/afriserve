@@ -1,52 +1,11 @@
-import axios from 'axios'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ClientForm } from './shared/ClientForm'
 import { useClient, useUpdateClient } from '../hooks/useClients'
 import type { UpdateClientPayload } from '../../../types/client'
 import { AsyncState } from '../../../components/common/AsyncState'
 import { useToastStore } from '../../../store/toastStore'
+import { getApiErrorMessage } from '../../../utils/apiErrors'
 
-function getApiErrorMessage(error: unknown, fallback: string) {
-  if (error instanceof axios.AxiosError) {
-    const payload = error.response?.data as {
-      message?: unknown
-      requestId?: unknown
-      issues?: Array<{ path?: unknown[]; message?: unknown }>
-      debugDetails?: { cause?: unknown }
-    } | undefined
-    const message = String(payload?.message || '').trim()
-    const issues = Array.isArray(payload?.issues)
-      ? payload.issues
-        .map((issue) => {
-          const path = Array.isArray(issue?.path) ? issue.path.join('.') : ''
-          const issueMessage = String(issue?.message || '').trim()
-          return path ? `${path}: ${issueMessage}` : issueMessage
-        })
-        .filter(Boolean)
-        .join('; ')
-      : ''
-    const cause = String(payload?.debugDetails?.cause || '').trim()
-    const requestId = String(payload?.requestId || '').trim()
-    const parts = [message || fallback]
-
-    if (issues) {
-      parts.push(issues)
-    }
-    if (cause) {
-      parts.push(`Cause: ${cause}`)
-    }
-    if (requestId) {
-      parts.push(`Request ID: ${requestId}`)
-    }
-
-    const combined = parts.filter(Boolean).join(' | ').trim()
-    if (combined) {
-      return combined
-    }
-  }
-
-  return fallback
-}
 
 export function EditClientPage() {
   const { id } = useParams()

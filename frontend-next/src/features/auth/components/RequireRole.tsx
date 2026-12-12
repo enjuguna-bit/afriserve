@@ -1,7 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuthStore } from '../../../store/authStore'
 import { hasAnyRole } from '../../../app/roleAccess'
-import { getMenuPermissionRequirements } from '../../../app/navigation'
+import { hasRequiredMenuPermission } from '../../../app/navigation'
 
 type RequireRoleProps = {
   allowedRoles: string[]
@@ -43,12 +43,10 @@ export function RequireRole({ allowedRoles }: RequireRoleProps) {
     return <div style={{ padding: '20px' }}>Restoring session...</div>
   }
 
-  const requiredPermissions = getMenuPermissionRequirements(location.pathname)
-  if (requiredPermissions && Array.isArray(user.permissions)) {
-    const currentPermissions = new Set(user.permissions.map((permission) => String(permission || '').trim()))
-    if (requiredPermissions.some((permission) => currentPermissions.has(permission))) return <Outlet />
-    return <ForbiddenPage />
-  }
+  // Same rule the sidebar uses, so a visible link always opens and a hidden one never does.
+  const permissionAllowed = hasRequiredMenuPermission(user, location.pathname)
+  if (permissionAllowed === true) return <Outlet />
+  if (permissionAllowed === false) return <ForbiddenPage />
 
   if (!hasAnyRole(user, allowedRoles)) {
     // For nested routes used purely as layout guards (no path of their own),

@@ -27,6 +27,7 @@ import { formatDisplayDate, formatDisplayDateTime } from '../../../utils/dateFor
 import { formatDisplayDetails, formatDisplayText, resolveDisplayText } from '../../../utils/displayFormatting'
 import { buildBranchAreaOptions } from '../utils/branchAssignment'
 import styles from './AdminPage.module.css'
+import { getApiErrorMessage } from '../../../utils/apiErrors'
 
 const FALLBACK_ROLE_OPTIONS = [
   { key: 'admin', label: 'Administrator', description: null, totalUsers: 0, activeUsers: 0 },
@@ -70,24 +71,6 @@ function isStrongPassword(value: string): boolean {
     && value.length >= 12
 }
 
-function getApiErrorMessage(error: unknown, fallback: string): string {
-  if (typeof error !== 'object' || !error) {
-    return fallback
-  }
-
-  const maybeError = error as { response?: { data?: { message?: unknown; issues?: Array<{ message: string }> } } }
-  const data = maybeError.response?.data
-
-  if (data?.issues && Array.isArray(data.issues) && data.issues.length > 0) {
-    return data.issues.map((issue) => issue.message).join('. ')
-  }
-
-  if (typeof data?.message === 'string' && data.message.trim()) {
-    return data.message
-  }
-
-  return fallback
-}
 
 export function AdminPage() {
   const [search, setSearch] = useState('')
