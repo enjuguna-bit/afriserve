@@ -405,3 +405,16 @@ test("RLS migration 202612120001 forces tenant isolation on guarantor and collat
     "202612120001 must ship a rollback.sql",
   );
 });
+
+// ── Migration 202612120002 — tenant-scoped accounting batches (audit 2026-12-12) ──
+test("RLS migration 202612120002 makes accounting batches and period locks tenant-scoped", () => {
+  const migrationSql = readMigrationSql("202612120002_tenant_scoped_accounting_batches/migration.sql");
+  for (const tableName of ["gl_batch_runs", "gl_period_locks", "gl_trial_balance_snapshots", "gl_balance_snapshots", "gl_accounting_batches"]) {
+    assert.match(migrationSql, new RegExp(`'${tableName}'`), `202612120002 should include ${tableName}`);
+  }
+  assert.match(migrationSql, /uniq_gl_period_locks_tenant_type_date" ON "gl_period_locks"\("tenant_id", "lock_type", "lock_date"\)/);
+  assert.match(migrationSql, /uniq_gl_batch_runs_tenant_type_date" ON "gl_batch_runs"\("tenant_id", "batch_type", "effective_date"\)/);
+  assert.match(migrationSql, /FORCE ROW LEVEL SECURITY/);
+  assert.match(migrationSql, /WITH CHECK \(tenant_id = current_setting\(''app\.tenant_id'', true\)\)/);
+  assert.doesNotMatch(migrationSql, /\bDELETE\s+FROM\b/i, "the migration must not delete rows");
+});

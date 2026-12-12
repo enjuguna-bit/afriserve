@@ -115,6 +115,33 @@ function createGeneralLedgerService() {
     return date.toISOString();
   }
 
+  /**
+   * Finds a locked EOD/EOM/EOY period covering the posting date.
+   * Compares on the date text rather than DateTime equality: the batch service
+   * writes lock_date as YYYY-MM-DD via raw SQL, which SQLite stores as TEXT, so a
+   * Prisma DateTime comparison never matched there; the DB trigger then aborted the
+   * insert and callers saw a 500 instead of a 409. Mirrors the raw-SQL path below.
+   */
+  async function findActivePeriodLockTx(
+    db: { $queryRaw: <T>(query: TemplateStringsArray, ...values: unknown[]) => Promise<T> },
+    postingDateOnly: string,
+    tenantId: string,
+  ): Promise<{ id: number; lock_type: string } | null> {
+    const rows = await db.$queryRaw<Array<{ id: number; lock_type: string }>>`
+      SELECT id, lock_type
+      FROM gl_period_locks
+      WHERE tenant_id = ${tenantId}
+        AND LOWER(TRIM(COALESCE(status, ''))) = 'locked'
+        AND (
+          (LOWER(TRIM(COALESCE(lock_type, ''))) = 'eod' AND CAST(lock_date AS TEXT) LIKE ${`${postingDateOnly}%`}) OR
+          (LOWER(TRIM(COALESCE(lock_type, ''))) = 'eom' AND CAST(lock_date AS TEXT) LIKE ${`${postingDateOnly.slice(0, 7)}%`}) OR
+          (LOWER(TRIM(COALESCE(lock_type, ''))) = 'eoy' AND CAST(lock_date AS TEXT) LIKE ${`${postingDateOnly.slice(0, 4)}%`})
+        )
+      LIMIT 1
+    `;
+    return rows[0] || null;
+  }
+
   async function postJournal(options: PostJournalOptions): Promise<number> {
     const {
       referenceType,
@@ -157,12 +184,6 @@ function createGeneralLedgerService() {
     const postingAtIso = toIsoDateTime(postedAt);
     const postingDateOnly = postingAtIso.slice(0, 10);
 
-    const eodLockDate = new Date(`${postingDateOnly}T00:00:00.000Z`);
-    const eomLockStart = new Date(`${postingDateOnly.slice(0, 7)}-01T00:00:00.000Z`);
-    const eomLockEnd = new Date(eomLockStart);
-    eomLockEnd.setUTCMonth(eomLockEnd.getUTCMonth() + 1);
-    const eoyLockStart = new Date(`${postingDateOnly.slice(0, 4)}-01-01T00:00:00.000Z`);
-    const eoyLockEnd = new Date(`${Number(postingDateOnly.slice(0, 4)) + 1}-01-01T00:00:00.000Z`);
 
     if (tx || (!run && !get)) {
       const seenReference = await db.gl_journals.findFirst({
@@ -177,17 +198,7 @@ function createGeneralLedgerService() {
         throw new DomainConflictError("General ledger journal already exists for this source event");
       }
 
-      const periodLock = await db.gl_period_locks.findFirst({
-        where: {
-          status: "locked",
-          OR: [
-            { lock_type: "eod", lock_date: eodLockDate },
-            { lock_type: "eom", lock_date: { gte: eomLockStart, lt: eomLockEnd } },
-            { lock_type: "eoy", lock_date: { gte: eoyLockStart, lt: eoyLockEnd } }
-          ],
-        },
-        select: { id: true, lock_type: true },
-      });
+      const periodLock = await findActivePeriodLockTx(db, postingDateOnly, tenantId);
       if (periodLock) {
         throw new DomainConflictError(`General ledger posting date is locked by ${periodLock.lock_type} close`);
       }
@@ -215,7 +226,8 @@ function createGeneralLedgerService() {
         `
           SELECT id, lock_type
           FROM gl_period_locks
-          WHERE LOWER(TRIM(COALESCE(status, ''))) = 'locked'
+          WHERE tenant_id = ?
+            AND LOWER(TRIM(COALESCE(status, ''))) = 'locked'
             AND (
               (LOWER(TRIM(COALESCE(lock_type, ''))) = 'eod' AND CAST(lock_date AS TEXT) LIKE ?) OR
               (LOWER(TRIM(COALESCE(lock_type, ''))) = 'eom' AND CAST(lock_date AS TEXT) LIKE ?) OR
@@ -223,7 +235,7 @@ function createGeneralLedgerService() {
             )
           LIMIT 1
         `,
-        [`${postingDateOnly}%`, `${postingDateOnly.slice(0, 7)}%`, `${postingDateOnly.slice(0, 4)}%`],
+        [tenantId, `${postingDateOnly}%`, `${postingDateOnly.slice(0, 7)}%`, `${postingDateOnly.slice(0, 4)}%`],
       );
       if (periodLock) {
         throw new DomainConflictError(`General ledger posting date is locked by ${periodLock?.lock_type || 'period'} close`);
@@ -520,29 +532,14 @@ function createGeneralLedgerService() {
     const postingAtIso = toIsoDateTime(postedAt);
     const postingDateOnly = postingAtIso.slice(0, 10);
     
-    const eodLockDate = new Date(`${postingDateOnly}T00:00:00.000Z`);
-    const eomLockStart = new Date(`${postingDateOnly.slice(0, 7)}-01T00:00:00.000Z`);
-    const eomLockEnd = new Date(eomLockStart);
-    eomLockEnd.setUTCMonth(eomLockEnd.getUTCMonth() + 1);
-    const eoyLockStart = new Date(`${postingDateOnly.slice(0, 4)}-01-01T00:00:00.000Z`);
-    const eoyLockEnd = new Date(`${Number(postingDateOnly.slice(0, 4)) + 1}-01-01T00:00:00.000Z`);
     
     // Check period lock
-    const periodLock = tx || (!run && !get) ? await db.gl_period_locks.findFirst({
-      where: {
-        status: "locked",
-        OR: [
-          { lock_type: "eod", lock_date: eodLockDate },
-          { lock_type: "eom", lock_date: { gte: eomLockStart, lt: eomLockEnd } },
-          { lock_type: "eoy", lock_date: { gte: eoyLockStart, lt: eoyLockEnd } }
-        ],
-      },
-      select: { id: true, lock_type: true },
-    }) : await get!(
+    const periodLock = tx || (!run && !get) ? await findActivePeriodLockTx(db, postingDateOnly, tenantId) : await get!(
       `
         SELECT id, lock_type
         FROM gl_period_locks
-        WHERE LOWER(TRIM(COALESCE(status, ''))) = 'locked'
+        WHERE tenant_id = ?
+          AND LOWER(TRIM(COALESCE(status, ''))) = 'locked'
           AND (
             (LOWER(TRIM(COALESCE(lock_type, ''))) = 'eod' AND CAST(lock_date AS TEXT) LIKE ?) OR
             (LOWER(TRIM(COALESCE(lock_type, ''))) = 'eom' AND CAST(lock_date AS TEXT) LIKE ?) OR
@@ -550,7 +547,7 @@ function createGeneralLedgerService() {
           )
         LIMIT 1
       `,
-      [`${postingDateOnly}%`, `${postingDateOnly.slice(0, 7)}%`, `${postingDateOnly.slice(0, 4)}%`]
+      [tenantId, `${postingDateOnly}%`, `${postingDateOnly.slice(0, 7)}%`, `${postingDateOnly.slice(0, 4)}%`]
     );
     
     if (periodLock) {

@@ -51,6 +51,7 @@ import migration20261209_0024_collection_promise_amount from "../migrations/2026
 import migration20261209_0025_collection_action_types from "../migrations/20261209_0025_collection_action_types.js";
 import migration20261209_0026_recovery_officer_assignment from "../migrations/20261209_0026_recovery_officer_assignment.js";
 import migration20261211_0027_tenant_roles from "../migrations/20261211_0027_tenant_roles.js";
+import migration20261212_0028_tenant_scoped_accounting_batches from "../migrations/20261212_0028_tenant_scoped_accounting_batches.js";
 import { findSqliteRootedPostgresMigrationNames } from "./prismaMigrationHistoryDialect.js";
 import { summarizeFailedPrismaMigrationRows } from "./prismaMigrationDiagnostics.js";
 import { resolveRepoRoot } from "../utils/projectPaths.js";
@@ -92,6 +93,7 @@ const runtimeMigrations = [
   migration20261209_0025_collection_action_types,
   migration20261209_0026_recovery_officer_assignment,
   migration20261211_0027_tenant_roles,
+  migration20261212_0028_tenant_scoped_accounting_batches,
 ];
 type RuntimeMigrationContext = {
   run: typeof run;

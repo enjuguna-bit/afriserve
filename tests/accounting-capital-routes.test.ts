@@ -108,22 +108,28 @@ test("general ledger period-lock checks match the schema contract", () => {
   const sqlitePeriodLockBlock = sqlitePrismaSchema.match(/model gl_period_locks \{[\s\S]*?\n\}/)?.[0] || "";
   const postgresPeriodLockBlock = postgresPrismaSchema.match(/model gl_period_locks \{[\s\S]*?\n\}/)?.[0] || "";
 
-  assert.ok(
-    !generalLedgerServiceSource.includes("FROM gl_period_locks WHERE tenant_id = ?"),
-    "general ledger raw SQL should not filter gl_period_locks by tenant_id while the table remains global",
-  );
+  // Audit 2026-12-12: period locks became tenant-scoped (one tenant's close must not
+  // lock another tenant's ledger). The schema may only declare tenant_id because
+  // matching migrations exist for both dialects, and every lock check filters by tenant.
   assert.notEqual(sqlitePeriodLockBlock, "", "expected SQLite Prisma gl_period_locks model block to exist");
   assert.notEqual(postgresPeriodLockBlock, "", "expected Postgres Prisma gl_period_locks model block to exist");
-  assert.doesNotMatch(
-    sqlitePeriodLockBlock,
-    /tenant_id\s+String/,
-    "SQLite Prisma schema should not declare tenant_id on gl_period_locks without a matching migration",
+  for (const block of [sqlitePeriodLockBlock, postgresPeriodLockBlock]) {
+    assert.match(block, /tenant_id\s+String/, "gl_period_locks must be tenant-scoped");
+    assert.match(block, /@@unique\(\[tenant_id, lock_type, lock_date\]/, "period locks must be unique per tenant");
+  }
+  assert.ok(
+    fs.existsSync(path.join(repoRoot, "src", "migrations", "20261212_0028_tenant_scoped_accounting_batches.ts")),
+    "SQLite runtime migration for tenant-scoped period locks must exist",
   );
-  assert.doesNotMatch(
-    postgresPeriodLockBlock,
-    /tenant_id\s+String/,
-    "Postgres Prisma schema should not declare tenant_id on gl_period_locks without a matching migration",
+  assert.ok(
+    fs.existsSync(path.join(repoRoot, "prisma", "postgres", "migrations", "202612120002_tenant_scoped_accounting_batches", "migration.sql")),
+    "Postgres migration for tenant-scoped period locks must exist",
   );
+  const lockQueries = generalLedgerServiceSource.match(/FROM gl_period_locks\s+WHERE[^;]*?LIMIT 1/g) || [];
+  assert.ok(lockQueries.length >= 3, `expected the GL period-lock checks, found ${lockQueries.length}`);
+  for (const query of lockQueries) {
+    assert.match(query, /WHERE tenant_id = /, "every GL period-lock check must filter by the posting tenant");
+  }
   assert.match(
     generalLedgerServiceSource,
     /db\.gl_journals\.findFirst\(\{[\s\S]*tenant_id: tenantId[\s\S]*reference_type: referenceTypeValue[\s\S]*reference_id: normalizedReferenceId/,

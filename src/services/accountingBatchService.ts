@@ -1,3 +1,4 @@
+import { getCurrentTenantId } from "../utils/tenantStore.js";
 import { createInterestAccrualEngine } from "./interestAccrualEngine.js";
 import type { DbRunResult, DbTransactionContext } from "../types/dataLayer.js";
 import type { LoggerLike, MetricsLike } from "../types/runtime.js";
@@ -95,11 +96,12 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
           error_message,
           created_at
         FROM gl_batch_runs
-        ${hasBatchType ? "WHERE batch_type = ?" : ""}
+        WHERE tenant_id = ?
+        ${hasBatchType ? "AND batch_type = ?" : ""}
         ORDER BY datetime(started_at) DESC, id DESC
         LIMIT ?
       `,
-      hasBatchType ? [batchType, normalizedLimit] : [normalizedLimit],
+      hasBatchType ? [getCurrentTenantId(), batchType, normalizedLimit] : [getCurrentTenantId(), normalizedLimit],
     );
   }
 
@@ -126,12 +128,13 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
           b.status AS batch_status,
           b.completed_at AS batch_completed_at
         FROM gl_period_locks l
-        LEFT JOIN gl_batch_runs b ON b.id = l.batch_run_id
-        ${hasLockType ? "WHERE l.lock_type = ?" : ""}
+        LEFT JOIN gl_batch_runs b ON b.id = l.batch_run_id AND b.tenant_id = l.tenant_id
+        WHERE l.tenant_id = ?
+        ${hasLockType ? "AND l.lock_type = ?" : ""}
         ORDER BY date(l.lock_date) DESC, datetime(l.locked_at) DESC, l.id DESC
         LIMIT ?
       `,
-      hasLockType ? [lockType, normalizedLimit] : [normalizedLimit],
+      hasLockType ? [getCurrentTenantId(), lockType, normalizedLimit] : [getCurrentTenantId(), normalizedLimit],
     );
   }
 
@@ -148,8 +151,9 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
     periodFrom?: string | null;
     periodTo?: string | null;
   }) {
-    const conditions: string[] = [];
-    const queryParams: unknown[] = [];
+    const tenantId = getCurrentTenantId();
+    const conditions: string[] = ["j.tenant_id = ?"];
+    const queryParams: unknown[] = [tenantId];
 
     if (periodFrom) {
       conditions.push("date(j.posted_at) >= date(?)");
@@ -182,8 +186,8 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
       queryParams,
     );
 
-    await tx.run("DELETE FROM gl_balance_snapshots WHERE date(snapshot_date) = date(?)", [snapshotDate]);
-    await tx.run("DELETE FROM gl_trial_balance_snapshots WHERE date(snapshot_date) = date(?)", [snapshotDate]);
+    await tx.run("DELETE FROM gl_balance_snapshots WHERE tenant_id = ? AND date(snapshot_date) = date(?)", [tenantId, snapshotDate]);
+    await tx.run("DELETE FROM gl_trial_balance_snapshots WHERE tenant_id = ? AND date(snapshot_date) = date(?)", [tenantId, snapshotDate]);
 
     const nowIso = new Date().toISOString();
     for (const row of rows) {
@@ -193,6 +197,7 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
       await tx.run(
         `
           INSERT INTO gl_balance_snapshots (
+            tenant_id,
             batch_run_id,
             snapshot_date,
             account_id,
@@ -203,9 +208,10 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
             net_balance,
             created_at
           )
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
         [
+          tenantId,
           batchRunId,
           snapshotDate,
           Number(row.account_id || 0),
@@ -239,6 +245,7 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
     await tx.run(
       `
         INSERT INTO gl_trial_balance_snapshots (
+          tenant_id,
           batch_run_id,
           snapshot_date,
           branch_id,
@@ -249,9 +256,9 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
           row_count,
           created_at
         )
-        VALUES (?, ?, NULL, 'KES', ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, NULL, 'KES', ?, ?, ?, ?, ?)
       `,
-      [batchRunId, snapshotDate, totalDebit, totalCredit, balanced, rowCount, nowIso],
+      [tenantId, batchRunId, snapshotDate, totalDebit, totalCredit, balanced, rowCount, nowIso],
     );
 
     return {
@@ -274,6 +281,7 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
     const effectiveDateIso = toUtcMidnightIso(effectiveDate);
     const triggeredByUserId = Number(payload.triggeredByUserId || 0) || null;
     const nowIso = new Date().toISOString();
+    const tenantId = getCurrentTenantId();
 
     const existingBatchRun = await get(
       `
@@ -282,12 +290,13 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
           status,
           summary_json
         FROM gl_batch_runs
-        WHERE batch_type = ?
+        WHERE tenant_id = ?
+          AND batch_type = ?
           AND date(effective_date) = date(?)
         ORDER BY id DESC
         LIMIT 1
       `,
-      [batchType, effectiveDate],
+      [tenantId, batchType, effectiveDate],
     );
 
     if (existingBatchRun && String(existingBatchRun.status || "").toLowerCase() === "completed") {
@@ -316,11 +325,12 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
         `
           SELECT id, status
           FROM gl_accounting_batches
-          WHERE LOWER(TRIM(COALESCE(batch_type, ''))) = ?
+          WHERE tenant_id = ?
+            AND LOWER(TRIM(COALESCE(batch_type, ''))) = ?
             AND date(effective_date) = date(?)
           LIMIT 1
         `,
-        [normalizedBatchType, effectiveDateOnly],
+        [tenantId, normalizedBatchType, effectiveDateOnly],
       );
 
       const reserveExistingBatch = async (existingBatch: Record<string, any>) => {
@@ -345,8 +355,9 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
               note = COALESCE(?, note),
               updated_at = ?
             WHERE id = ?
+              AND tenant_id = ?
           `,
-          [note, nowIso, existingBatchId],
+          [note, nowIso, existingBatchId, tenantId],
         );
 
         return { batchId: existingBatchId, status: "processing" };
@@ -361,6 +372,7 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
         const inserted = await tx.run(
           `
             INSERT INTO gl_accounting_batches (
+              tenant_id,
               batch_type,
               effective_date,
               status,
@@ -369,9 +381,9 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
               created_at,
               updated_at
             )
-            VALUES (?, ?, 'processing', ?, ?, ?, ?)
+            VALUES (?, ?, ?, 'processing', ?, ?, ?, ?)
           `,
-          [normalizedBatchType, effectiveDateOnly, triggeredByUserId, note, nowIso, nowIso],
+          [tenantId, normalizedBatchType, effectiveDateOnly, triggeredByUserId, note, nowIso, nowIso],
         );
 
         return {
@@ -407,6 +419,7 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
       const insertBatch = await run(
         `
           INSERT INTO gl_batch_runs (
+            tenant_id,
             batch_type,
             effective_date,
             status,
@@ -417,9 +430,9 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
             error_message,
             created_at
           )
-          VALUES (?, ?, 'running', ?, NULL, ?, NULL, NULL, ?)
+          VALUES (?, ?, ?, 'running', ?, NULL, ?, NULL, NULL, ?)
         `,
-        [batchType, effectiveDateIso, nowIso, triggeredByUserId, nowIso],
+        [tenantId, batchType, effectiveDateIso, nowIso, triggeredByUserId, nowIso],
       );
       batchRunId = Number(insertBatch.lastID || 0);
       if (!batchRunId) {
@@ -446,12 +459,13 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
           `
             SELECT id
           FROM gl_period_locks
-          WHERE lock_type = ?
+          WHERE tenant_id = ?
+              AND lock_type = ?
               AND date(lock_date) = date(?)
               AND LOWER(TRIM(COALESCE(status, ''))) = 'locked'
             LIMIT 1
           `,
-          [batchType, effectiveDate],
+          [tenantId, batchType, effectiveDate],
         );
 
         const trial = await buildTrialSnapshotForDate({
@@ -466,6 +480,7 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
           await tx.run(
             `
               INSERT INTO gl_period_locks (
+                tenant_id,
                 batch_run_id,
                 lock_type,
                 lock_date,
@@ -475,9 +490,10 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
                 locked_at,
                 created_at
               )
-              VALUES (?, ?, ?, 'locked', ?, ?, ?, ?)
+              VALUES (?, ?, ?, ?, 'locked', ?, ?, ?, ?)
             `,
             [
+              tenantId,
               batchRunId,
               batchType,
               effectiveDate,
@@ -516,8 +532,9 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
               summary_json = ?,
               error_message = NULL
             WHERE id = ?
+              AND tenant_id = ?
           `,
-          [completedAtIso, JSON.stringify(summary), batchRunId],
+          [completedAtIso, JSON.stringify(summary), batchRunId, tenantId],
         );
         await tx.run(
           `
@@ -526,8 +543,9 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
               status = 'completed',
               updated_at = ?
             WHERE id = ?
+              AND tenant_id = ?
           `,
-          [completedAtIso, batchId],
+          [completedAtIso, batchId, tenantId],
         );
       });
 
@@ -560,11 +578,13 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
                   completed_at = ?,
                   error_message = ?
                 WHERE id = ?
+                  AND tenant_id = ?
               `,
               [
                 failedAtIso,
                 error instanceof Error ? error.message : String(error || "Batch failed"),
                 batchRunId,
+                tenantId,
               ],
             );
           }
@@ -575,8 +595,9 @@ function createAccountingBatchService(options: AccountingBatchServiceOptions) {
                 status = 'failed',
                 updated_at = ?
               WHERE id = ?
+                AND tenant_id = ?
             `,
-            [failedAtIso, batchId],
+            [failedAtIso, batchId, tenantId],
           );
         });
       } catch (statusUpdateError) {

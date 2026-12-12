@@ -271,7 +271,7 @@ export async function ensureClientLoanOnboarding(
   baseUrl: string,
   clientId: number,
   token: string,
-  requirements: { minimumGuarantors?: number; minimumCollaterals?: number } = {},
+  requirements: { minimumGuarantors?: number; minimumCollaterals?: number; tenantId?: string; adminToken?: string } = {},
 ) {
   const suffix = `${clientId}-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
   const compactAssetSuffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 1_000_000).toString(36)}`;
@@ -281,14 +281,18 @@ export async function ensureClientLoanOnboarding(
   const minimumCollaterals = Number.isInteger(requirements.minimumCollaterals)
     ? Math.max(0, Number(requirements.minimumCollaterals))
     : 2;
-  const adminToken = await loginAsAdmin(baseUrl);
+  // tenantId/adminToken let tests onboard clients inside a non-default tenant.
+  const adminToken = requirements.adminToken || await loginAsAdmin(baseUrl);
+  const tenantHeader: Record<string, string> = requirements.tenantId ? { "X-Tenant-ID": requirements.tenantId } : {};
   const headers: any = {
     "Content-Type": "application/json",
     Authorization: `Bearer ${token}`,
+    ...tenantHeader,
   };
   const adminHeaders: any = {
     "Content-Type": "application/json",
     Authorization: `Bearer ${adminToken}`,
+    ...tenantHeader,
   };
 
   // Step 1: seed the profile fields that onboarding now requires before KYC can be final.
@@ -419,8 +423,14 @@ export async function api(
   ) {
     const clientIdCandidate = Number(body.clientId || body.client_id || 0);
     if (Number.isInteger(clientIdCandidate) && clientIdCandidate > 0) {
+      // Keep automation inside the caller's tenant (non-default tenants need the header).
+      const tenantHeaderEntry = Object.entries(customHeaders).find(([name]) => name.toLowerCase() === "x-tenant-id");
+      const automationTenantId = tenantHeaderEntry ? String(tenantHeaderEntry[1] || "").trim() : "";
       const productResponse = await fetch(`${baseUrl}/api/loan-products`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(automationTenantId ? { "X-Tenant-ID": automationTenantId } : {}),
+        },
       }).catch(() => null);
       const products = productResponse?.ok
         ? await productResponse.json().catch(() => [])
@@ -436,6 +446,7 @@ export async function api(
         {
           minimumGuarantors: Number(selectedProduct?.minimum_guarantors ?? 1),
           minimumCollaterals: Number(selectedProduct?.minimum_collaterals ?? 2),
+          ...(automationTenantId ? { tenantId: automationTenantId, adminToken: token } : {}),
         },
       );
     }

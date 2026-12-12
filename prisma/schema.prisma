@@ -959,6 +959,7 @@ model gl_fx_rates {
 
 model gl_period_locks {
   id                Int      @id @default(autoincrement())
+  tenant_id         String   @default("default")
   batch_run_id      Int?
   lock_type         String
   lock_date         DateTime
@@ -968,15 +969,17 @@ model gl_period_locks {
   locked_at         DateTime
   created_at        DateTime
 
-  @@unique([lock_type, lock_date])
+  @@unique([tenant_id, lock_type, lock_date], map: "uniq_gl_period_locks_tenant_type_date")
   @@index([batch_run_id])
   @@index([locked_by_user_id])
   @@index([lock_date])
+  @@index([tenant_id], map: "idx_gl_period_locks_tenant_id")
   @@map("gl_period_locks")
 }
 
 model gl_batch_runs {
   id                   Int       @id @default(autoincrement())
+  tenant_id            String    @default("default")
   batch_type           String
   effective_date       DateTime
   status               String
@@ -987,14 +990,16 @@ model gl_batch_runs {
   error_message        String?
   created_at           DateTime
 
-  @@unique([batch_type, effective_date])
+  @@unique([tenant_id, batch_type, effective_date], map: "uniq_gl_batch_runs_tenant_type_date")
   @@index([status])
   @@index([triggered_by_user_id])
+  @@index([tenant_id], map: "idx_gl_batch_runs_tenant_id")
   @@map("gl_batch_runs")
 }
 
 model gl_accounting_batches {
   id                   Int       @id @default(autoincrement())
+  tenant_id            String    @default("default")
   batch_type           String
   effective_date       DateTime
   status               String    @default("pending")
@@ -1003,7 +1008,7 @@ model gl_accounting_batches {
   created_at           DateTime
   updated_at           DateTime
 
-  @@unique([batch_type, effective_date], map: "uniq_gl_accounting_batches_type_effective_date")
+  @@unique([tenant_id, batch_type, effective_date], map: "uniq_gl_accounting_batches_tenant_type_date")
   @@index([batch_type, effective_date], map: "idx_gl_accounting_batches_type_date")
   @@index([status], map: "idx_gl_accounting_batches_status")
   @@index([triggered_by_user_id], map: "idx_gl_accounting_batches_triggered_by")
@@ -1012,6 +1017,7 @@ model gl_accounting_batches {
 
 model gl_balance_snapshots {
   id            Int      @id @default(autoincrement())
+  tenant_id     String   @default("default")
   batch_run_id  Int?
   snapshot_date DateTime
   account_id    Int
@@ -1022,7 +1028,7 @@ model gl_balance_snapshots {
   net_balance   Decimal
   created_at    DateTime
 
-  @@unique([snapshot_date, account_id, branch_id, currency])
+  @@unique([tenant_id, snapshot_date, account_id, branch_id, currency], map: "uniq_gl_balance_snapshots_tenant_date_account")
   @@index([batch_run_id])
   @@index([snapshot_date])
   @@index([account_id])
@@ -1032,6 +1038,7 @@ model gl_balance_snapshots {
 
 model gl_trial_balance_snapshots {
   id            Int      @id @default(autoincrement())
+  tenant_id     String   @default("default")
   batch_run_id  Int?
   snapshot_date DateTime
   branch_id     Int?
@@ -1045,6 +1052,7 @@ model gl_trial_balance_snapshots {
   @@index([batch_run_id])
   @@index([snapshot_date])
   @@index([branch_id])
+  @@index([tenant_id, snapshot_date], map: "idx_gl_trial_balance_snapshots_tenant_date")
   @@map("gl_trial_balance_snapshots")
 }
 

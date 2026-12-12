@@ -1,6 +1,7 @@
 import type { DbRunResult } from "../types/dataLayer.js";
 import type { LoggerLike, MetricsLike } from "../types/runtime.js";
 import { Decimal } from "decimal.js";
+import { getCurrentTenantId } from "../utils/tenantStore.js";
 import { createGeneralLedgerService } from "./generalLedgerService.js";
 
 type InterestAccrualEngineOptions = {
@@ -90,13 +91,16 @@ function createInterestAccrualEngine(options: InterestAccrualEngineOptions) {
         FROM loan_interest_profiles p
         INNER JOIN loans l ON l.id = p.loan_id
         WHERE l.id > ?
+          AND l.tenant_id = ?
           AND LOWER(TRIM(COALESCE(p.accrual_method, 'upfront'))) = 'daily_eod'
           AND l.status IN ('active', 'restructured', 'overdue')
           AND COALESCE(p.total_contractual_interest, 0) > COALESCE(p.accrued_interest, 0)
         ORDER BY l.id ASC
         LIMIT ?
       `,
-      [afterLoanId, limit],
+      // Each tenant's EOD accrues only its own loans; journals are posted under the
+      // current tenant, so scanning other tenants' loans would misfile their interest.
+      [afterLoanId, getCurrentTenantId(), limit],
     );
   }
 
