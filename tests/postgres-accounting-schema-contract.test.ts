@@ -15,7 +15,7 @@ test("Postgres schema parity includes gl_accounting_batches for accounting close
       "prisma",
       "postgres",
       "migrations",
-      "202603200001_gl_accounting_batches",
+      "20261213000000_postgres_baseline",
       "migration.sql",
     ),
     "utf8",

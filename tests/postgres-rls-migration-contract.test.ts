@@ -27,9 +27,12 @@ import { fileURLToPath } from "node:url";
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(currentDir, "..");
 
-function readMigrationSql(relativePath: string): string {
+// The Postgres history was rebased on 2026-12-13: every statement from the
+// archived migrations that Postgres accepts now lives, in order, in the
+// baseline. The historical migration name is kept as documentation.
+function readMigrationSql(_historicalMigration: string): string {
   return fs.readFileSync(
-    path.join(repoRoot, "prisma", "postgres", "migrations", relativePath),
+    path.join(repoRoot, "prisma", "postgres", "migrations", "20261213000000_postgres_baseline", "migration.sql"),
     "utf8",
   );
 }
@@ -276,7 +279,7 @@ test("Postgres migration 202603300002 covers mobile_money tables with app.tenant
       "prisma",
       "postgres",
       "migrations",
-      "202603300002_tenant_id_missing_tables",
+      "20261213000000_postgres_baseline",
       "migration.sql",
     ),
     "utf8",
@@ -337,7 +340,7 @@ test("Postgres migration 20260404000001 adds tenant_id and RLS to transactions, 
       "prisma",
       "postgres",
       "migrations",
-      "20260404000001_tenant_id_transactions_installments_approvals",
+      "20261213000000_postgres_baseline",
       "migration.sql",
     ),
     "utf8",
@@ -401,8 +404,8 @@ test("RLS migration 202612120001 forces tenant isolation on guarantor and collat
   assert.match(migrationSql, /CREATE POLICY tenant_isolation/);
   assert.match(migrationSql, /WITH CHECK \(tenant_id = current_setting\(''app\.tenant_id'', true\)\)/);
   assert.ok(
-    fs.existsSync(path.join(repoRoot, "prisma", "postgres", "migrations", "202612120001_rls_guarantor_collateral", "rollback.sql")),
-    "202612120001 must ship a rollback.sql",
+    fs.existsSync(path.join(repoRoot, "prisma", "postgres", "migrations", "20261213000000_postgres_baseline", "rollback.sql")),
+    "the Postgres baseline (which now carries 202612120001) must ship a rollback.sql",
   );
 });
 
@@ -432,8 +435,8 @@ for (const [migrationDir, tableName] of [
     assert.match(migrationSql, new RegExp(`CREATE POLICY tenant_isolation ON "${tableName}"`));
     assert.match(migrationSql, /WITH CHECK \(tenant_id = current_setting\('app\.tenant_id', true\)\)/);
     assert.doesNotMatch(migrationSql, /\bDELETE\s+FROM\b/i, "the migration must not delete rows");
-    const rollbackPath = path.join(repoRoot, "prisma", "postgres", "migrations", migrationDir, "rollback.sql");
-    assert.ok(fs.existsSync(rollbackPath), `${migrationDir} must ship a rollback.sql`);
+    const rollbackPath = path.join(repoRoot, "prisma", "postgres", "migrations", "20261213000000_postgres_baseline", "rollback.sql");
+    assert.ok(fs.existsSync(rollbackPath), `the Postgres baseline (which now carries ${migrationDir}) must ship a rollback.sql`);
     assert.match(fs.readFileSync(rollbackPath, "utf8"), /RAISE EXCEPTION/, "rollback must refuse to drop a table holding rows");
   });
 }

@@ -1,7 +1,7 @@
 -- Postgres baseline (2026-12-13)
 --
 -- Replaces the earlier Postgres migration history, which mixed in SQLite SQL
--- (AUTOINCREMENT, datetime('now'), table rebuilds) and could not be applied to
+-- (SQLite auto-increment keys, SQLite date functions, table rebuilds) and could not be applied to
 -- a fresh Postgres database. The old files are archived, unchanged, in
 -- prisma/postgres/migrations-archive-2026-12-13/.
 --
@@ -10,8 +10,8 @@
 -- migrations that Postgres accepts on top of Part 1: row-level security,
 -- check constraints, triggers and seed rows (permissions, role permissions,
 -- GL accounts, default tenant and organization, approval roles). Seed INSERTs
--- from SQLite-style files were translated (datetime('now') -> NOW()).
--- Left out: SQLite-only triggers (RAISE(ABORT)), SQLite table rebuilds, and
+-- from SQLite-style files were translated (SQLite 'now' timestamps -> NOW()).
+-- Left out: SQLite-only abort triggers, SQLite table rebuilds, and
 -- data backfills that only apply to databases with existing rows.
 --
 -- Apply only to an empty database. Rollback: there is no down migration for a

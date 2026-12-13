@@ -34,9 +34,10 @@ test("containsSqliteSpecificSql detects SQLite-only DDL markers", () => {
   );
 });
 
-test("findSqliteRootedPostgresMigrationNames flags the SQLite-rooted checked-in Postgres history", async () => {
-  const migrationsDirectory = path.join(repoRoot, "prisma", "postgres", "migrations");
-  const flaggedMigrationNames = await findSqliteRootedPostgresMigrationNames(migrationsDirectory);
+test("findSqliteRootedPostgresMigrationNames flags the archived SQLite-rooted Postgres history", async () => {
+  // The pre-2026-12-13 history is archived unchanged; the detector must still recognise it.
+  const archiveDirectory = path.join(repoRoot, "prisma", "postgres", "migrations-archive-2026-12-13");
+  const flaggedMigrationNames = await findSqliteRootedPostgresMigrationNames(archiveDirectory);
 
   assert.ok(
     flaggedMigrationNames.includes("202602260001_init"),
@@ -51,4 +52,12 @@ test("findSqliteRootedPostgresMigrationNames flags the SQLite-rooted checked-in 
     false,
     "The reviewed Postgres-only gl_accounting_batches migration should not be flagged",
   );
+});
+
+test("the live Postgres migration history contains no SQLite-rooted migrations", async () => {
+  // With a clean history, startup runs `prisma migrate deploy` and never falls back
+  // to `prisma db push --accept-data-loss`.
+  const migrationsDirectory = path.join(repoRoot, "prisma", "postgres", "migrations");
+  const flaggedMigrationNames = await findSqliteRootedPostgresMigrationNames(migrationsDirectory);
+  assert.deepEqual(flaggedMigrationNames, []);
 });

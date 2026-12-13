@@ -122,7 +122,7 @@ test("general ledger period-lock checks match the schema contract", () => {
     "SQLite runtime migration for tenant-scoped period locks must exist",
   );
   assert.ok(
-    fs.existsSync(path.join(repoRoot, "prisma", "postgres", "migrations", "202612120002_tenant_scoped_accounting_batches", "migration.sql")),
+    fs.existsSync(path.join(repoRoot, "prisma", "postgres", "migrations", "20261213000000_postgres_baseline", "migration.sql")),
     "Postgres migration for tenant-scoped period locks must exist",
   );
   const lockQueries = generalLedgerServiceSource.match(/FROM gl_period_locks\s+WHERE[^;]*?LIMIT 1/g) || [];

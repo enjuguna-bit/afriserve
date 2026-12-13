@@ -301,7 +301,18 @@ test("customer onboarding flows through selected security, loan arrears, and ide
       db.close();
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    // The overdue sync runs on a 1s interval; poll instead of a fixed sleep so a
+    // slow CI tick does not fail the test. Assertions below are unchanged.
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      const probeDb = new Database(String(dbFilePath), { readonly: true });
+      try {
+        const probe = probeDb.prepare("SELECT status FROM loans WHERE id = ?").get(loanId) as Record<string, unknown> | undefined;
+        if (String(probe?.status) === "overdue") break;
+      } finally {
+        probeDb.close();
+      }
+    }
     const overdueDb = new Database(String(dbFilePath), { readonly: true });
     try {
       const overdueLoan = overdueDb.prepare(

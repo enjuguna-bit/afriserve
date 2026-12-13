@@ -9,8 +9,13 @@ const SQLITE_SPECIFIC_SQL_PATTERNS = [
   /\bSELECT\s+RAISE\s*\(\s*ABORT\b/i,
 ];
 
+function stripSqlComments(sql: string): string {
+  // Comments may describe SQLite syntax without containing it; only executable SQL counts.
+  return sql.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--[^\n]*/g, " ");
+}
+
 function containsSqliteSpecificSql(sql: string): boolean {
-  const normalizedSql = String(sql || "");
+  const normalizedSql = stripSqlComments(String(sql || ""));
   return SQLITE_SPECIFIC_SQL_PATTERNS.some((pattern) => pattern.test(normalizedSql));
 }
 
