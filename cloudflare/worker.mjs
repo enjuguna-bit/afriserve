@@ -4,51 +4,28 @@ const API_PORT = 3000;
 const API_INSTANCE_NAME = "afriserve-api";
 const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
 
-function runtimeConfigurationIsReady(env) {
-  if (String(env.DB_CLIENT || "").trim().toLowerCase() !== "postgres") {
-    return false;
-  }
-
-  if (String(env.JWT_SECRET || "").trim().length < 32) {
-    return false;
-  }
-
-  try {
-    const databaseUrl = new URL(String(env.DATABASE_URL || ""));
-    if (!["postgres:", "postgresql:"].includes(databaseUrl.protocol)) {
+// Names (never values) of required settings that are missing or malformed.
+function runtimeConfigurationProblems(env) {
+  const problems = [];
+  const text = (key) => String(env[key] || "").trim();
+  const hasProtocol = (key, protocols) => {
+    try {
+      return protocols.includes(new URL(text(key)).protocol);
+    } catch {
       return false;
     }
-  } catch {
-    return false;
-  }
+  };
 
-  try {
-    const redisUrl = new URL(String(env.REDIS_URL || ""));
-    if (!["redis:", "rediss:"].includes(redisUrl.protocol)) {
-      return false;
-    }
-  } catch {
-    return false;
+  if (text("DB_CLIENT").toLowerCase() !== "postgres") problems.push("DB_CLIENT");
+  if (text("JWT_SECRET").length < 32) problems.push("JWT_SECRET");
+  if (!hasProtocol("DATABASE_URL", ["postgres:", "postgresql:"])) problems.push("DATABASE_URL");
+  if (!hasProtocol("REDIS_URL", ["redis:", "rediss:"])) problems.push("REDIS_URL");
+  if (text("UPLOAD_STORAGE_DRIVER").toLowerCase() !== "s3") problems.push("UPLOAD_STORAGE_DRIVER");
+  for (const key of ["UPLOAD_S3_BUCKET", "UPLOAD_S3_ACCESS_KEY_ID", "UPLOAD_S3_SECRET_ACCESS_KEY"]) {
+    if (!text(key)) problems.push(key);
   }
-
-  if (String(env.UPLOAD_STORAGE_DRIVER || "").trim().toLowerCase() !== "s3") {
-    return false;
-  }
-
-  if (
-    !String(env.UPLOAD_S3_BUCKET || "").trim() ||
-    !String(env.UPLOAD_S3_ACCESS_KEY_ID || "").trim() ||
-    !String(env.UPLOAD_S3_SECRET_ACCESS_KEY || "").trim()
-  ) {
-    return false;
-  }
-
-  try {
-    const s3Endpoint = new URL(String(env.UPLOAD_S3_ENDPOINT || ""));
-    return s3Endpoint.protocol === "https:";
-  } catch {
-    return false;
-  }
+  if (!hasProtocol("UPLOAD_S3_ENDPOINT", ["https:"])) problems.push("UPLOAD_S3_ENDPOINT");
+  return problems;
 }
 
 function buildContainerEnvironment(env, publicOrigin) {
@@ -96,7 +73,9 @@ export class AfriserveApi extends DurableObject {
   }
 
   async fetch(request) {
-    if (!runtimeConfigurationIsReady(this.env)) {
+    const configurationProblems = runtimeConfigurationProblems(this.env);
+    if (configurationProblems.length > 0) {
+      console.warn(`runtime configuration incomplete: ${configurationProblems.join(", ")}`);
       return new Response("Cloudflare runtime configuration is incomplete.", {
         status: 503,
         headers: { "content-type": "text/plain; charset=utf-8" },
