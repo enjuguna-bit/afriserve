@@ -304,6 +304,8 @@
     border-top: 1px solid var(--border);
   }
   .actionsOpen { display: flex; }
+  .actions .iconLabel { position: static; width: auto; height: auto; clip: auto; margin: 0; overflow: visible; white-space: nowrap; }
+  .actions .iconButton { min-width: 0; padding: 0 var(--sp-4); }
   .userCard { display: grid; max-width: none; flex: 1 1 100%; }
   .notificationPanel { left: 0; right: auto; }
 }
@@ -313,3 +315,22 @@
   .actions .notificationWrap > button { width: 100%; }
   .brand { font-size: var(--fs-xl); }
 }
+
+/* ── Icon controls (2026-12-13): square on desktop, labelled in the fold-out menu ── */
+.iconLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.iconButton,
+.notificationButton {
+  min-width: var(--control-h);
+  padding: 0 var(--sp-3);
+}
+
+.logoutButton { gap: var(--sp-2); }

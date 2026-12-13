@@ -702,3 +702,31 @@
 .card { align-content: start; gap: var(--sp-2); }
 .card > h3 { margin: 0 0 var(--sp-1); font-size: var(--fs-lg); }
 .card > p { margin: 0; font-size: var(--fs-base); }
+
+/* One-screen layout (2026-12-13): actions sit beside the status badge; the
+   outstanding balance leads the figure strip; detail cards are key-value lists. */
+.heroAside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sp-3);
+}
+.heroAside .heroActions { margin: 0; }
+.statStrip {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.3fr) repeat(4, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+.statTile { padding: var(--sp-3) var(--sp-4); gap: 2px; }
+.statTileLead { border-color: var(--border-accent); }
+.card .kv { gap: 4px var(--sp-4); }
+@media (max-width: 1100px) {
+  .statStrip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .statStrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .statTileLead { grid-column: 1 / -1; }
+  .heroAside { justify-content: flex-start; }
+}
+.statTile .stat__value { color: var(--text); }

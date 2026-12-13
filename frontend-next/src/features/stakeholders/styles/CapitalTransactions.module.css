@@ -1,4 +1,4 @@
-﻿/* ── Capital Transactions page — scoped styles ───────────────────────────── */
+/* ── Capital Transactions page — scoped styles ───────────────────────────── */
 
 /* Cashflow health bar */
 .cashflowBar {
@@ -487,3 +487,8 @@
   .typeToggle { flex-direction: column; }
   .submitRow { flex-direction: column; align-items: flex-start; }
 }
+
+/* Figure hierarchy (2026-12-13): figures use the shared --fig-* tokens, labels the
+   shared label style, so the value is read before its label on every screen. */
+.cashflowBarValue { font-size: var(--fig-md); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cashflowBarLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }

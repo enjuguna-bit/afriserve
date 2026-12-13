@@ -1,4 +1,4 @@
-﻿.page {
+.page {
   display: grid;
   gap: var(--sp-6);
 }
@@ -557,3 +557,10 @@
     justify-content: center;
   }
 }
+
+/* Figure hierarchy (2026-12-13): figures use the shared --fig-* tokens, labels the
+   shared label style, so the value is read before its label on every screen. */
+.kpiValue { font-size: var(--fig-xl); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.kpiLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
+.kpiMeta { font-size: var(--caption-fs); color: var(--text-muted); }
+.bucketAmount { font-size: var(--fig-sm); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }

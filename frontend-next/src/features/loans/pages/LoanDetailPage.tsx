@@ -35,6 +35,7 @@ import type { LoanRefinancePayload, LoanTopUpPayload } from '../../../types/loan
 import { formatDisplayDate, formatDisplayDateTime } from '../../../utils/dateFormatting'
 import { formatDisplayLabel, formatDisplayText, resolveDisplayText } from '../../../utils/displayFormatting'
 import { getLoanActionState } from '../utils/workflow'
+import { formatCount, formatMoney as formatSharedMoney } from '../../../utils/numberFormatting'
 import styles from './LoanDetailPage.module.css'
 import { RepaymentEntry } from '../components/RepaymentEntry'
 import { BorrowerSecurityQuickLink } from '../components/BorrowerSecurityQuickLink'
@@ -49,8 +50,7 @@ function formatDate(value: string | null | undefined): string {
 }
 
 function formatMoney(value: unknown): string {
-  const amount = Number(value || 0)
-  return Number.isFinite(amount) ? amount.toFixed(2) : '-'
+  return formatSharedMoney(Number(value || 0))
 }
 
 function formatPercent(value: number | null | undefined): string {
@@ -405,39 +405,41 @@ export function LoanDetailPage() {
               <span>Branch: {formatDisplayText(statement.loan.branch_code)}</span>
             </div>
           </div>
-          <div className={`${styles.loanStatusBadge} ${loanStatusClass(normalizedStatus)}`}>
-            {statusLabel}
+          <div className={styles.heroAside}>
+            <div className={`${styles.loanStatusBadge} ${loanStatusClass(normalizedStatus)}`}>
+              {statusLabel}
+            </div>
+            <div className={styles.heroActions}>
+              {canRecordRepaymentAction ? <Link className={styles.primaryLink} to={`/loans/${loanId}/repay`}>Record repayment</Link> : null}
+              <Link className={styles.secondaryLink} to="/loans">Back to loans</Link>
+            </div>
           </div>
         </div>
         <div className={styles.statStrip}>
-          <div className={styles.statTile}>
-            <span>Principal</span>
-            <strong>{formatMoney(statement.loan.principal)}</strong>
+          <div className={`stat stat--xl ${styles.statTile} ${styles.statTileLead}`}>
+            <span className="stat__label">Outstanding balance</span>
+            <strong className={`stat__value ${Number(statement.loan.balance || 0) > 0 ? 'tone-warn' : 'tone-good'}`}>{formatMoney(statement.loan.balance)}</strong>
           </div>
-          <div className={styles.statTile}>
-            <span>Outstanding</span>
-            <strong>{formatMoney(statement.loan.balance)}</strong>
+          <div className={`stat stat--lg ${styles.statTile}`}>
+            <span className="stat__label">Principal</span>
+            <strong className="stat__value">{formatMoney(statement.loan.principal)}</strong>
           </div>
-          <div className={styles.statTile}>
-            <span>Repayments</span>
-            <strong>{statement.summary.repayment_count}</strong>
+          <div className={`stat stat--md ${styles.statTile}`}>
+            <span className="stat__label">Repayments</span>
+            <strong className="stat__value">{formatCount(statement.summary.repayment_count)}</strong>
           </div>
-          <div className={styles.statTile}>
-            <span>Term</span>
-            <strong>{termLabel}</strong>
+          <div className={`stat stat--md ${styles.statTile}`}>
+            <span className="stat__label">Next due</span>
+            <strong className="stat__value">{nextDueLabel}</strong>
           </div>
-          <div className={styles.statTile}>
-            <span>Next due</span>
-            <strong>{nextDueLabel}</strong>
+          <div className={`stat stat--sm ${styles.statTile}`}>
+            <span className="stat__label">Term</span>
+            <strong className="stat__value">{termLabel}</strong>
           </div>
-          <div className={styles.statTile}>
-            <span>Maturity</span>
-            <strong>{maturityLabel}</strong>
+          <div className={`stat stat--sm ${styles.statTile}`}>
+            <span className="stat__label">Maturity</span>
+            <strong className="stat__value">{maturityLabel}</strong>
           </div>
-        </div>
-        <div className={styles.heroActions}>
-          {canRecordRepaymentAction ? <Link className={styles.primaryLink} to={`/loans/${loanId}/repay`}>Record repayment</Link> : null}
-          <Link className={styles.secondaryLink} to="/loans">Back to loans</Link>
         </div>
       </section>
 
@@ -647,24 +649,30 @@ export function LoanDetailPage() {
           <div className={styles.card}>
             <h3>Lifecycle</h3>
             <p>{workflow.lifecycle_stage_label}</p>
-            <p>Funding: {workflow.funding_stage_label}</p>
-            <p>Servicing: {workflow.servicing_stage_label}</p>
-            <p>Recovery: {workflow.recovery_stage_label}</p>
-            <p>Archive: {workflow.archive_state_label}</p>
+            <dl className="kv">
+              <dt>Funding</dt><dd>{workflow.funding_stage_label}</dd>
+              <dt>Servicing</dt><dd>{workflow.servicing_stage_label}</dd>
+              <dt>Recovery</dt><dd>{workflow.recovery_stage_label}</dd>
+              <dt>Archive</dt><dd>{workflow.archive_state_label}</dd>
+            </dl>
           </div>
           <div className={styles.card}>
             <h3>Portfolio Risk</h3>
-            <p>Current DPD: {workflow.current_dpd}</p>
-            <p>PAR bucket: {formatStageLabel(workflow.par_bucket)}</p>
-            <p>Next due: {formatDate(workflow.installment_summary.next_due_date)}</p>
-            <p>Maturity: {formatDate(workflow.maturity_date)}</p>
+            <dl className="kv">
+              <dt>Current DPD</dt><dd>{workflow.current_dpd}</dd>
+              <dt>PAR bucket</dt><dd>{formatStageLabel(workflow.par_bucket)}</dd>
+              <dt>Next due</dt><dd>{formatDate(workflow.installment_summary.next_due_date)}</dd>
+              <dt>Maturity</dt><dd>{formatDate(workflow.maturity_date)}</dd>
+            </dl>
           </div>
           <div className={styles.card}>
             <h3>Readiness</h3>
-            <p>Guarantors linked: {workflow.guarantor_count} / {workflow.required_guarantors} required</p>
-            <p>Collateral linked: {workflow.collateral_count} / {workflow.required_collaterals} required</p>
-            <p>Can approve: {workflow.can_approve ? 'Yes' : 'No'}</p>
-            <p>Can disburse: {workflow.can_disburse ? 'Yes' : 'No'}</p>
+            <dl className="kv">
+              <dt>Guarantors linked</dt><dd>{workflow.guarantor_count} / {workflow.required_guarantors} required</dd>
+              <dt>Collateral linked</dt><dd>{workflow.collateral_count} / {workflow.required_collaterals} required</dd>
+              <dt>Can approve</dt><dd>{workflow.can_approve ? 'Yes' : 'No'}</dd>
+              <dt>Can disburse</dt><dd>{workflow.can_disburse ? 'Yes' : 'No'}</dd>
+            </dl>
           </div>
         </div>
       ) : null}
@@ -684,24 +692,30 @@ export function LoanDetailPage() {
         <div className={styles.metaGrid}>
           <div className={styles.card}>
             <h3>Underwriting decision</h3>
-            <p>Policy: {formatStageLabel(underwriting.policy_decision)}</p>
-            <p>Risk band: {formatStageLabel(underwriting.risk_band)}</p>
-            <p>KYC: {formatStageLabel(underwriting.kyc_status)}</p>
-            <p>Assessed: {formatDateTime(resolveDisplayText([underwriting.updated_at, underwriting.assessed_at], ''))}</p>
+            <dl className="kv">
+              <dt>Policy</dt><dd>{formatStageLabel(underwriting.policy_decision)}</dd>
+              <dt>Risk band</dt><dd>{formatStageLabel(underwriting.risk_band)}</dd>
+              <dt>KYC</dt><dd>{formatStageLabel(underwriting.kyc_status)}</dd>
+              <dt>Assessed</dt><dd>{formatDateTime(resolveDisplayText([underwriting.updated_at, underwriting.assessed_at], ''))}</dd>
+            </dl>
           </div>
           <div className={styles.card}>
             <h3>Affordability</h3>
-            <p>Support income: {formatMoney(underwriting.support_income_total)}</p>
-            <p>Weekly installment: {formatMoney(underwriting.estimated_weekly_installment)}</p>
-            <p>Monthly installment: {formatMoney(underwriting.estimated_monthly_installment)}</p>
-            <p>Burden ratio: {formatPercent(underwriting.repayment_to_support_income_ratio)}</p>
+            <dl className="kv">
+              <dt>Support income</dt><dd>{formatMoney(underwriting.support_income_total)}</dd>
+              <dt>Weekly installment</dt><dd>{formatMoney(underwriting.estimated_weekly_installment)}</dd>
+              <dt>Monthly installment</dt><dd>{formatMoney(underwriting.estimated_monthly_installment)}</dd>
+              <dt>Burden ratio</dt><dd>{formatPercent(underwriting.repayment_to_support_income_ratio)}</dd>
+            </dl>
           </div>
           <div className={styles.card}>
             <h3>Coverage</h3>
-            <p>Collateral value: {formatMoney(underwriting.collateral_value_total)}</p>
-            <p>Collateral coverage: {formatPercent(underwriting.collateral_coverage_ratio)}</p>
-            <p>Guarantee amount: {formatMoney(underwriting.guarantee_amount_total)}</p>
-            <p>Guarantee coverage: {formatPercent(underwriting.guarantee_coverage_ratio)}</p>
+            <dl className="kv">
+              <dt>Collateral value</dt><dd>{formatMoney(underwriting.collateral_value_total)}</dd>
+              <dt>Collateral coverage</dt><dd>{formatPercent(underwriting.collateral_coverage_ratio)}</dd>
+              <dt>Guarantee amount</dt><dd>{formatMoney(underwriting.guarantee_amount_total)}</dd>
+              <dt>Guarantee coverage</dt><dd>{formatPercent(underwriting.guarantee_coverage_ratio)}</dd>
+            </dl>
           </div>
         </div>
       ) : null}
@@ -724,9 +738,11 @@ export function LoanDetailPage() {
 
       {activeWorkspace === 'overview' && scheduleSummary ? (
         <div className={styles.infoRow}>
-          <p>Total installments: {String(scheduleSummary.total_installments ?? '-')}</p>
-          <p>Paid installments: {String(scheduleSummary.paid_installments ?? '-')}</p>
-          <p>Overdue installments: {String(scheduleSummary.overdue_installments ?? '-')}</p>
+          <dl className="kv">
+            <dt>Total installments</dt><dd>{String(scheduleSummary.total_installments ?? '-')}</dd>
+            <dt>Paid installments</dt><dd>{String(scheduleSummary.paid_installments ?? '-')}</dd>
+            <dt>Overdue installments</dt><dd>{String(scheduleSummary.overdue_installments ?? '-')}</dd>
+          </dl>
         </div>
       ) : null}
 
@@ -877,9 +893,11 @@ export function LoanDetailPage() {
           {disbursementHistory ? (
             <>
               <div className={styles.infoRow}>
-                <p>Approved principal: {formatMoney(disbursementHistory.approvedPrincipal)}</p>
-                <p>Total disbursed: {formatMoney(disbursementHistory.totalDisbursed)}</p>
-                <p>Remaining principal: {formatMoney(disbursementHistory.remainingPrincipal)}</p>
+                <dl className="kv">
+                  <dt>Approved principal</dt><dd>{formatMoney(disbursementHistory.approvedPrincipal)}</dd>
+                  <dt>Total disbursed</dt><dd>{formatMoney(disbursementHistory.totalDisbursed)}</dd>
+                  <dt>Remaining principal</dt><dd>{formatMoney(disbursementHistory.remainingPrincipal)}</dd>
+                </dl>
               </div>
               {disbursementHistory.tranches.length > 0 ? (
                 <table className={styles.table}>

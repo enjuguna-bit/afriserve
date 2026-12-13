@@ -19,6 +19,7 @@ import {
   getReportFilterOptions,
 } from '../../../services/reportService'
 import { listPendingApprovalLoans } from '../../../services/loanService'
+import { formatCount, formatMoney } from '../../../utils/numberFormatting'
 import styles from './DashboardPage.module.css'
 import { DashboardMetricCard, type DashboardFilterParams } from '../components/DashboardMetricCard'
 import { branchOptionLabel } from '../../../utils/ownership'
@@ -807,11 +808,19 @@ export function DashboardPage() {
       ? styles.textAmber
       : styles.textRed
   const unpaidDuesClass = scheduledDueStillUnpaid > 0 ? styles.textAmber : styles.textGreen
+  const attentionItems = [
+    { key: 'par', text: `PAR 1+ at ${formatPercent(portfolioAtRiskRatio)}`, toneClass: parRatioClass },
+    { key: 'coverage', text: `Coverage ${formatPercent(collectionCoverage)}`, toneClass: coverageClass },
+    ...(scheduledDueStillUnpaid > 0 ? [{ key: 'unpaid', text: `${formatMoney(scheduledDueStillUnpaid)} unpaid today`, toneClass: styles.textAmber }] : []),
+    ...(overdueInstallments > 0 ? [{ key: 'overdue', text: `${formatCount(overdueInstallments)} overdue instalments`, toneClass: styles.textAmber }] : []),
+    ...(nplLoanCount > 0 ? [{ key: 'npl', text: `${formatCount(nplLoanCount)} NPL loans`, toneClass: styles.textRed }] : []),
+    ...(pendingApprovalsCount > 0 ? [{ key: 'approvals', text: `${formatCount(pendingApprovalsCount)} awaiting approval`, toneClass: '' }] : []),
+  ]
   const vitalSignCards = [
     {
       label: 'PAR ratio',
       value: formatPercent(portfolioAtRiskRatio),
-      meta: `Ksh ${formatCurrency(portfolioAtRiskBalance)} at risk`,
+      meta: `${formatMoney(portfolioAtRiskBalance)} at risk`,
       destinationRoute: '/reports',
       filterParams: arrearsReportFilterParams,
       ariaLabel: 'Open the highest-priority arrears report for this dashboard scope',
@@ -830,7 +839,7 @@ export function DashboardPage() {
     },
     {
       label: 'Unpaid dues',
-      value: `Ksh ${formatCurrency(scheduledDueStillUnpaid)}`,
+      value: formatMoney(scheduledDueStillUnpaid),
       meta: scheduledDueStillUnpaid > 0
         ? `${repaidLoanCount} repayment${repaidLoanCount === 1 ? '' : 's'} posted today`
         : 'All scheduled dues cleared',
@@ -842,7 +851,7 @@ export function DashboardPage() {
     {
       label: 'Active loans',
       value: String(activeLoans),
-      meta: `OLB Ksh ${formatCurrency(outstandingBalance)}`,
+      meta: `OLB ${formatMoney(outstandingBalance)}`,
       destinationRoute: isPortfolioViewer ? '/reports' : (canReadLoanRecords ? '/loans' : undefined),
       filterParams: isPortfolioViewer ? portfolioReportFilterParams : activePortfolioFilterParams,
       ariaLabel: isPortfolioViewer
@@ -883,7 +892,7 @@ export function DashboardPage() {
     },
     {
       label: 'Collected today',
-      value: `Ksh ${formatCurrency(collectionsToday)}`,
+      value: formatMoney(collectionsToday),
       meta: 'Scheduled dues',
       destinationRoute: '/reports',
       filterParams: collectionsTodayReportFilterParams,
@@ -892,7 +901,7 @@ export function DashboardPage() {
     },
     {
       label: 'Arrears recovered',
-      value: `Ksh ${formatCurrency(arrearsCollectedToday)}`,
+      value: formatMoney(arrearsCollectedToday),
       meta: 'Past-due collections',
       destinationRoute: '/reports',
       filterParams: arrearsCollectedTodayReportFilterParams,
@@ -1181,26 +1190,25 @@ export function DashboardPage() {
             {vitalSignCards.map((card) => (
               <DashboardMetricCard
                 key={card.label}
-                className={`${styles.priorityCard} ${styles.priorityCardInteractive}`}
+                className={`stat stat--xl ${styles.priorityCard} ${styles.priorityCardInteractive}`}
                 destinationRoute={card.destinationRoute}
                 filterParams={card.filterParams}
                 ariaLabel={card.ariaLabel}
               >
-                <div className={styles.priorityCardLabel}>{card.label}</div>
-                <div className={`${styles.priorityCardValue} ${card.toneClass}`.trim()}>{card.value}</div>
-                <div className={styles.priorityCardMeta}>{card.meta}</div>
+                <span className="stat__label">{card.label}</span>
+                <strong className={`stat__value ${card.toneClass}`.trim()}>{card.value}</strong>
+                <span className="stat__caption">{card.meta}</span>
               </DashboardMetricCard>
             ))}
           </section>
 
-          <section className={styles.zoneLead}>
-            <div className={styles.zoneHeader}>
-              <div>
-                <p className={styles.zoneEyebrow}>Alerts</p>
-                <h2>Needs attention first</h2>
-              </div>
-            </div>
-          </section>
+          <p className={styles.alertLine} role="status">
+            <span className={styles.alertDot} aria-hidden="true" />
+            <strong>Needs attention first</strong>
+            {attentionItems.map((item) => (
+              <span key={item.key} className={item.toneClass}>{item.text}</span>
+            ))}
+          </p>
           {/* â”€â”€ Zone 0: Contextual notice â€” at the TOP where it gets seen â”€â”€â”€â”€ */}
           {/* â”€â”€ Zone 1: Today's urgency â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
           <div className={`${styles.middleSectionGrid} ${styles.legacyDashboardSections}`}>
@@ -1466,7 +1474,8 @@ export function DashboardPage() {
           </div>
 
           {/* â”€â”€ Zone 3: Deep-dive analytics panels (lazy) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-          <Suspense fallback={<section className={`${styles.panel} ${styles.scaffoldSection}`}><div className={styles.scaffoldHeader}><h2>Portfolio Risk</h2></div></section>}>
+          <div className={styles.board}>
+          <Suspense fallback={<section className={`${styles.boardPanel} ${styles.areaRisk}`}><div className={styles.boardHead}><h2>Portfolio Risk</h2></div></section>}>
             <DashboardScaffoldPanels
               totalArrears={totalArrears}
               par1Balance={par1Balance}
@@ -1493,77 +1502,64 @@ export function DashboardPage() {
             />
           </Suspense>
 
-          <div className={styles.zoneGrid}>
-            <section className={`${styles.panel} ${styles.zonePanel}`}>
-              <div className={styles.zoneHeaderCompact}>
-                <div>
-                  <p className={styles.zoneEyebrow}>Today</p>
-                  <h2>Lending and collections</h2>
-                </div>
+            <section className={`${styles.boardPanel} ${styles.areaToday}`} aria-labelledby="dash-today-title">
+              <div className={styles.boardHead}>
+                <h2 id="dash-today-title">Today <small>Lending and collections</small></h2>
               </div>
-
-              <div className={styles.activityGrid}>
+              <div className={styles.todayGrid}>
                 {todayActivityCards.map((card) => (
                   <DashboardMetricCard
                     key={card.label}
-                    className={`${styles.activityCard} ${styles.activityCardInteractive}`}
+                    className={`stat stat--md ${styles.boardCell}`}
                     destinationRoute={card.destinationRoute}
                     filterParams={card.filterParams}
                     ariaLabel={card.ariaLabel}
                   >
-                    <div className={styles.activityCardLabel}>{card.label}</div>
-                    <div className={`${styles.activityCardValue} ${card.toneClass}`.trim()}>{card.value}</div>
-                    <div className={styles.activityCardMeta}>{card.meta}</div>
+                    <span className="stat__label">{card.label}</span>
+                    <strong className={`stat__value ${card.toneClass}`.trim()}>{card.value}</strong>
+                    <span className="stat__caption">{card.meta}</span>
                   </DashboardMetricCard>
                 ))}
               </div>
             </section>
 
-            <section className={`${styles.panel} ${styles.zonePanel}`}>
-              <div className={styles.zoneHeaderCompact}>
-                <div>
-                  <p className={styles.zoneEyebrow}>Month to date</p>
-                  <h2>Portfolio and lending</h2>
-                </div>
+            <section className={`${styles.boardPanel} ${styles.areaMtd}`} aria-labelledby="dash-mtd-title">
+              <div className={styles.boardHead}>
+                <h2 id="dash-mtd-title">Month to date <small>Portfolio and lending</small></h2>
               </div>
-
-              <div className={styles.monthGrid}>
+              <div className={styles.mtdLead}>
                 <DashboardMetricCard
-                  className={`${styles.featureCard} ${styles.featureCardInteractive}`}
+                  className={`stat stat--hero ${styles.mtdBook}`}
                   destinationRoute="/reports"
                   filterParams={portfolioReportFilterParams}
                   ariaLabel="Open the portfolio OLB report for this dashboard scope"
                 >
-                  <div className={styles.featureCardLabel}>Current book</div>
-                  <div className={styles.featureCardValue}>Ksh {formatCurrency(outstandingBalance)}</div>
-                  <div className={styles.featureStats}>
-                    <div className={styles.featureStat}>
-                      <span>Customers</span>
-                      <strong>{borrowerCount}</strong>
-                    </div>
-                    <div className={styles.featureStat}>
-                      <span>Active loans</span>
-                      <strong>{activeLoans}</strong>
-                    </div>
-                  </div>
+                  <span className="stat__label">Current book (OLB)</span>
+                  <strong className="stat__value">{formatMoney(outstandingBalance)}</strong>
                 </DashboardMetricCard>
-
-                <div className={styles.monthCards}>
-                  {monthToDateCards.map((card) => (
-                    <DashboardMetricCard
-                      key={card.label}
-                      className={`${styles.compactCard} ${styles.compactCardInteractive}`}
-                      destinationRoute={card.destinationRoute}
-                      filterParams={card.filterParams}
-                      ariaLabel={card.ariaLabel}
-                    >
-                      <div className={styles.compactCardLabel}>{card.label}</div>
-                      <div className={`${styles.compactCardValue} ${card.toneClass}`.trim()}>{card.value}</div>
-                      <div className={styles.compactCardMeta}>{card.meta}</div>
-                    </DashboardMetricCard>
-                  ))}
-
+                <div className={`stat stat--lg ${styles.mtdSide}`}>
+                  <span className="stat__label">Customers</span>
+                  <strong className="stat__value">{formatCount(borrowerCount)}</strong>
                 </div>
+                <div className={`stat stat--lg ${styles.mtdSide}`}>
+                  <span className="stat__label">Active loans</span>
+                  <strong className="stat__value">{formatCount(activeLoans)}</strong>
+                </div>
+              </div>
+              <div className={styles.mtdCards}>
+                {monthToDateCards.map((card) => (
+                  <DashboardMetricCard
+                    key={card.label}
+                    className={`stat stat--md ${styles.boardCell}`}
+                    destinationRoute={card.destinationRoute}
+                    filterParams={card.filterParams}
+                    ariaLabel={card.ariaLabel}
+                  >
+                    <span className="stat__label">{card.label}</span>
+                    <strong className={`stat__value ${card.toneClass}`.trim()}>{card.value}</strong>
+                    <span className="stat__caption">{card.meta}</span>
+                  </DashboardMetricCard>
+                ))}
               </div>
             </section>
           </div>

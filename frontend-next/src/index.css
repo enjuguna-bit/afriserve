@@ -112,7 +112,7 @@
   --fs-lg:   15px;   /* card headings */
   --fs-xl:   17px;   /* section headings */
   --fs-2xl:  20px;   /* page sub-titles, small KPI values */
-  --fs-3xl:  24px;   /* page titles, KPI values */
+  --fs-3xl:  22px;   /* page titles */
   --fs-4xl:  28px;   /* hero KPI values */
 
   --sp-1: 4px;
@@ -132,9 +132,32 @@
   --control-h:    34px;  /* buttons, inputs, selects */
   --control-h-sm: 28px;  /* compact toolbar / table buttons */
   --control-px:   12px;
-  --table-cell-py: 8px;
+  --table-cell-py: 6px;
   --table-cell-px: 12px;
-  --sidebar-w: 232px;
+  --sidebar-w: 212px;
+
+  /* ── Figure hierarchy (2026-12-13, one-screen redesign) ───────────────────
+     Figures (amounts, ratios, counts) are the first thing the eye should land
+     on; labels and captions are deliberately smaller, lighter and muted.
+     Use the .stat classes or the <Stat> component instead of page-specific
+     value / label sizes. */
+  --fig-hero: 32px;  /* the single most decision-critical figure on a screen */
+  --fig-xl:   26px;  /* headline KPI cards */
+  --fig-lg:   22px;  /* standard KPI cards */
+  --fig-md:   18px;  /* secondary figures, compact cards */
+  --fig-sm:   15px;  /* inline figures in lists and detail rows */
+  --fig-weight: 750;
+  --fig-tracking: -0.02em;
+  --label-fs: 10.5px;
+  --label-weight: 650;
+  --label-tracking: 0.08em;
+  --caption-fs: 11.5px;
+  --tone-good: var(--success-text);
+  --tone-warn: var(--warning-text);
+  --tone-bad:  var(--danger-text);
+  --tone-info: var(--info-text);
+  /* Height left for a scroll region below a page's title, filters and summary. */
+  --scroll-region-offset: 300px;
 }
 
 /* Touch screens: larger targets, 16px inputs so iOS does not zoom on focus. */
@@ -142,6 +165,15 @@
   :root {
     --control-h: 40px;
     --control-h-sm: 34px;
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --fig-hero: 26px;
+    --fig-xl:   22px;
+    --fig-lg:   19px;
+    --fig-md:   16px;
   }
 }
 
@@ -341,3 +373,141 @@ summary:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   FIGURE HIERARCHY — shared by every page (2026-12-13)
+   <div class="stat stat--lg"><span class="stat__label">PAR ratio</span>
+     <strong class="stat__value">56.54%</strong><span class="stat__caption">…</span></div>
+═══════════════════════════════════════════════════════════════════════════ */
+.num,
+.stat__value,
+.kv__value {
+  font-variant-numeric: tabular-nums;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stat__label {
+  font-size: var(--label-fs);
+  font-weight: var(--label-weight);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--text-muted);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.stat__value {
+  font-family: var(--font-display);
+  font-size: var(--fig-lg);
+  font-weight: var(--fig-weight);
+  letter-spacing: var(--fig-tracking);
+  line-height: 1.1;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.stat__caption {
+  font-size: var(--caption-fs);
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.stat--hero .stat__value { font-size: var(--fig-hero); }
+.stat--xl   .stat__value { font-size: var(--fig-xl); }
+.stat--lg   .stat__value { font-size: var(--fig-lg); }
+.stat--md   .stat__value { font-size: var(--fig-md); }
+.stat--sm   .stat__value { font-size: var(--fig-sm); }
+
+.tone-good, .stat--good .stat__value { color: var(--tone-good); }
+.tone-warn, .stat--warn .stat__value { color: var(--tone-warn); }
+.tone-bad,  .stat--bad  .stat__value { color: var(--tone-bad); }
+.tone-info, .stat--info .stat__value { color: var(--tone-info); }
+
+/* A row of KPI tiles: as many per row as fit, never narrower than the minimum. */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--stat-min, 160px), 1fr));
+  gap: var(--sp-3);
+}
+
+.stat-tile {
+  padding: var(--sp-4) var(--sp-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-card);
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .stat-grid { --stat-min: 140px; gap: var(--sp-2); }
+  .stat-tile { padding: var(--sp-3) var(--sp-4); }
+}
+
+/* Key-value lists (detail cards): label muted and small, value bold. */
+.kv {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  gap: 3px var(--sp-4);
+  align-items: baseline;
+  margin: 0;
+}
+
+.kv__label,
+.kv > dt {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.kv__value,
+.kv > dd {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 650;
+  color: var(--text);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Numeric table columns: right-aligned tabular figures; .num-strong marks the
+   decision-critical column (balance, amount due) without enlarging every cell. */
+td.num, th.num { text-align: right; white-space: nowrap; }
+td.num-strong { font-weight: 700; color: var(--text); }
+
+/* Long lists scroll inside their own region on desktop, keeping the page title,
+   filters and summary on screen; header row stays visible. */
+@media (min-width: 901px) and (min-height: 600px) {
+  .scroll-region {
+    max-height: calc(100dvh - var(--scroll-region-offset));
+    min-height: 220px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .scroll-region thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface-strong);
+  }
+}
+
+a.stat--link {
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+a.stat--link:hover { border-color: var(--border-accent); }
+
+/* Tones must win over page rules such as `.tile strong { color }`. */
+.stat .stat__value.tone-good { color: var(--tone-good); }
+.stat .stat__value.tone-warn { color: var(--tone-warn); }
+.stat .stat__value.tone-bad  { color: var(--tone-bad); }
+.stat .stat__value.tone-info { color: var(--tone-info); }
+.stat > .stat__value { margin: 0; }

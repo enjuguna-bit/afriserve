@@ -12,6 +12,7 @@ import { useUiStore } from '../../store/uiStore'
 import { useToastStore } from '../../store/toastStore'
 import { formatDisplayDateTime } from '../../utils/dateFormatting'
 import { TenantSwitcher } from './TenantSwitcher'
+import { BellIcon, ListSearchIcon, LogoutIcon, MoonIcon, SearchIcon, SunIcon, UserIcon } from '../common/Icons'
 import styles from './Header.module.css'
 
 function getInitials(name: string) {
@@ -153,11 +154,15 @@ export function Header() {
           aria-label="Open quick search"
           {...motionProps}
         >
+          <SearchIcon size={14} />
           <span>Quick Find</span>
           <span className={styles.shortcutBadge}>{shortcutLabel}</span>
         </motion.button>
         <TenantSwitcher userRole={user?.role} />
-        <Link className={styles.actionLink} to="/search">Search Page</Link>
+        <Link className={`${styles.actionLink} ${styles.iconButton}`} to="/search" aria-label="Search page" title="Search page">
+          <ListSearchIcon />
+          <span className={styles.iconLabel}>Search page</span>
+        </Link>
         <div className={styles.notificationWrap}>
           <motion.button
             type="button"
@@ -169,9 +174,12 @@ export function Header() {
                 markAllNotificationsRead()
               }
             }}
+            aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+            title="Notifications"
             {...motionProps}
           >
-            Notifications
+            <BellIcon />
+            <span className={styles.iconLabel}>Notifications</span>
             {unreadCount > 0 ? <span className={styles.badge}>{unreadCount}</span> : null}
           </motion.button>
           <AnimatePresence>
@@ -205,13 +213,19 @@ export function Header() {
         </div>
         <motion.button
           type="button"
-          className={styles.actionButton}
+          className={`${styles.actionButton} ${styles.iconButton}`}
           onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+          aria-label={theme === 'light' ? 'Switch to night mode' : 'Switch to day mode'}
+          title={theme === 'light' ? 'Night mode' : 'Day mode'}
           {...motionProps}
         >
-          {theme === 'light' ? 'Night mode' : 'Day mode'}
+          {theme === 'light' ? <MoonIcon /> : <SunIcon />}
+          <span className={styles.iconLabel}>{theme === 'light' ? 'Night mode' : 'Day mode'}</span>
         </motion.button>
-        <Link className={styles.actionLink} to="/profile">Profile</Link>
+        <Link className={`${styles.actionLink} ${styles.iconButton}`} to="/profile" aria-label="Profile" title="Profile">
+          <UserIcon />
+          <span className={styles.iconLabel}>Profile</span>
+        </Link>
         <motion.div className={styles.userCard} layout>
           <div className={styles.userAvatar}>{getInitials(userName)}</div>
           <div className={styles.userMeta}>
@@ -226,6 +240,7 @@ export function Header() {
           disabled={logoutMutation.isPending}
           {...motionProps}
         >
+          <LogoutIcon size={14} />
           {logoutMutation.isPending ? 'Signing out...' : 'Logout'}
         </motion.button>
       </div>
