@@ -112,3 +112,42 @@ jobs:
               client.disconnect();
             }
           '
+
+      - name: Capture sanitized Worker startup diagnostics
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx wrangler tail afriserve-backend-api --format json --status error > "$RUNNER_TEMP/worker-tail.jsonl" 2>&1 &
+          tail_pid=$!
+          sleep 8
+          curl --silent --show-error --max-time 90 \
+            --output "$RUNNER_TEMP/ready-response.json" \
+            --write-out '%{http_code}' \
+            https://afriserve-backend-api.enjuguna794.workers.dev/ready \
+            > "$RUNNER_TEMP/ready-status.txt" || true
+          sleep 5
+          kill "$tail_pid" 2>/dev/null || true
+          wait "$tail_pid" 2>/dev/null || true
+          echo "Readiness HTTP status: $(cat "$RUNNER_TEMP/ready-status.txt")"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const content = fs.readFileSync(process.env.RUNNER_TEMP + "/worker-tail.jsonl", "utf8");
+            for (const line of content.split(/\r?\n/)) {
+              let item;
+              try { item = JSON.parse(line); } catch { continue; }
+              const event = item.event || item;
+              const exceptions = event.exceptions || [];
+              if (exceptions.length) {
+                const details = exceptions.map((error) => {
+                  const message = String(error.message || "")
+                    .replace(/(?:rediss?|postgres(?:ql)?):\/\/[^\s"\x27]+/gi, "[redacted-uri]")
+                    .slice(0, 180);
+                  return `${error.name || "Error"}: ${message}`;
+                });
+                console.log(`Worker exceptions: ${details.join(" | ")}`);
+              }
+            }
+          '
+          cat "$RUNNER_TEMP/ready-response.json" || true

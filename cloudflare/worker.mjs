@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 
 const API_PORT = 3000;
-const API_INSTANCE_NAME = "afriserve-api";
+const API_INSTANCE_NAME = "afriserve-api-20261213-restart";
 const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
 
 // Names (never values) of required settings that are missing or malformed.
