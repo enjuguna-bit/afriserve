@@ -1,6 +1,6 @@
 import js from "@eslint/js";
 import globals from "globals";
-import tseslint from "./frontend-next/node_modules/typescript-eslint/dist/index.js";
+import tseslint from "typescript-eslint";
 
 export default [
   {
