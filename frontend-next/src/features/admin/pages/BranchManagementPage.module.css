@@ -204,3 +204,27 @@
 .reviewBanner[open] summary {
   margin-bottom: var(--sp-2);
 }
+
+/* One-screen layout (2026-12-13): all region tables share one scroll region on
+   desktop; region headings stick while their rows scroll past. */
+.regionList {
+  display: grid;
+  gap: var(--sp-3);
+  --scroll-region-offset: 330px;
+}
+.regionBlock h2 {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-lg);
+}
+@media (min-width: 901px) and (min-height: 600px) {
+  .regionList { padding-right: var(--sp-1); }
+  .regionList .regionBlock h2 {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding: var(--sp-1) 0;
+    background: var(--bg-mid);
+  }
+  .regionList thead th { top: 30px; }
+}
+.regionList .regionBlock { margin-top: 0; }

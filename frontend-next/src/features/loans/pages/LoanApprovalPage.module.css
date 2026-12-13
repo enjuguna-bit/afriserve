@@ -225,3 +225,9 @@
   margin: 0 0 var(--sp-4);
   color: var(--text-muted);
 }
+
+/* One-screen layout (2026-12-13): the amount being approved is the row's lead
+   figure; notes box two lines high. */
+.rowFigure { margin: 2px 0; }
+.noteInput { min-height: 52px; }
+.table { overflow: visible; }

@@ -221,3 +221,8 @@
 }
 
 .createGrid .input { min-width: 0; width: 100%; }
+
+/* One-screen layout (2026-12-13): multi-selects show about six options and
+   scroll, instead of every role and branch at once. */
+.cards { gap: var(--sp-2); }
+select[multiple] { max-height: 132px; }

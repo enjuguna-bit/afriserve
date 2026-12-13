@@ -192,7 +192,7 @@ export function StakeholderIncomePage() {
               {/* Donut â€” visual split of income streams */}
               <ChartContainer
                 title="Income composition"
-                subtitle="Visual split: interest Â· fees Â· penalties"
+                subtitle="Visual split: interest · fees · penalties"
                 height={220}
                 style={{ flex: 1, minWidth: 240 }}
               >
@@ -249,7 +249,7 @@ export function StakeholderIncomePage() {
                         </div>
                         <div className={styles.productMeta}>
                           {tier.loanCount > 0 ? `${tier.loanCount} loan${tier.loanCount !== 1 ? 's' : ''}` : 'No loans in period'}
-                          {' Â· '}
+                          {' · '}
                           <span className={styles.accountCode}>{tier.accountCode}</span>
                         </div>
                       </div>

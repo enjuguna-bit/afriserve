@@ -6,6 +6,7 @@ import { getApiErrorMessage } from '../../../utils/apiErrors'
 import { formatDisplayDateTime } from '../../../utils/dateFormatting'
 import { useCreateRepayment } from '../hooks/useLoans'
 import { getRepaymentSuggestions, round2 } from '../utils/repaymentSuggestions'
+import { Stat } from '../../../components/common/Stat'
 import styles from './RepaymentEntry.module.css'
 
 type Channel = 'cash' | 'mobile_money' | 'bank_transfer' | 'cheque' | 'card'
@@ -188,9 +189,9 @@ export function RepaymentEntry({ loanId, statement, canServe, blockedReason, onF
       }}
     >
       <div className={styles.summary}>
-        <span>Balance <strong>{money(suggestions.balance)}</strong></span>
-        {suggestions.arrears > 0 ? <span className={styles.arrears}>In arrears <strong>{money(suggestions.arrears)}</strong></span> : null}
-        {suggestions.penalties > 0 ? <span>Penalties <strong>{money(suggestions.penalties)}</strong> (taken first)</span> : null}
+        <Stat size="xl" label="Balance" value={money(suggestions.balance)} />
+        {suggestions.arrears > 0 ? <Stat size="lg" tone="bad" label="In arrears" value={money(suggestions.arrears)} /> : null}
+        {suggestions.penalties > 0 ? <Stat size="lg" tone="warn" label="Penalties" value={money(suggestions.penalties)} caption="Taken first" /> : null}
       </div>
 
       <fieldset className={styles.fieldset} disabled={stage === 'confirm' || repaymentMutation.isPending}>

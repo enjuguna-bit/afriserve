@@ -1238,3 +1238,144 @@ tbody tr:hover {
   color: #b91c1c;
   font-weight: 600;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   ONE-SCREEN LAYOUT (2026-12-13)
+   Same figure hierarchy as the main app: figures large and bold, labels small,
+   muted capitals. The hero becomes a title bar so filters, headline figures and
+   the HQ vs franchise table share the first screen.
+═══════════════════════════════════════════════════════════════════════════ */
+:root { --sidebar-width: 236px; }
+
+.sidebar { gap: 12px; padding: 14px 12px; }
+.brand-row { gap: 10px; }
+.user-panel { padding: 8px 12px; gap: 0; }
+.nav-section + .nav-section { margin-top: 2px; }
+.nav-section h2 { margin-bottom: 4px; }
+.nav-buttons { gap: 4px; }
+.nav-buttons button { padding: 7px 10px; border-radius: 10px; }
+.nav-buttons button strong { font-size: 0.86rem; }
+.nav-buttons button span { font-size: 0.72rem; }
+.logout-nav { padding: 8px 12px; }
+
+.content { padding: 14px 18px 24px; gap: 12px; }
+
+.hero-panel {
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border-radius: 14px;
+}
+.hero-kicker { margin-bottom: 2px; font-size: 0.68rem; }
+.hero-copy h1 { margin: 0; font-size: 1.55rem; line-height: 1.15; }
+.hero-copy p { margin: 2px 0 0; font-size: 0.82rem; max-width: 70ch; }
+.hero-chips { margin-top: 8px; gap: 6px; }
+.hero-chip { padding: 3px 10px; font-size: 0.72rem; }
+.hero-metrics { margin-top: 8px; gap: 8px; grid-template-columns: repeat(3, minmax(0, max-content)); }
+.hero-metrics div { padding: 6px 12px; }
+.hero-metrics span { font-size: 0.64rem; }
+.hero-metrics strong { font-size: 0.92rem; }
+.hero-actions { gap: 6px; min-width: 0; }
+.hero-actions button { padding: 8px 14px; font-size: 0.85rem; }
+
+.filters-panel { padding: 12px 16px; gap: 8px; }
+.filters-panel .panel-header h2 { font-size: 0.95rem; margin: 0; }
+.filters-panel .panel-header p { margin: 0; font-size: 0.78rem; }
+.filters {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.filters label { font-size: 0.66rem; gap: 3px; }
+.filters select,
+.filters input { min-height: 34px; padding-block: 6px; }
+.filter-footer { gap: 4px; }
+.filter-footer span { padding: 2px 8px; font-size: 0.72rem; }
+
+.summary-strip { gap: 10px; }
+.summary-card { padding: 12px 16px; gap: 2px; }
+.summary-card span {
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.summary-card strong {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.summary-card small { font-size: 0.74rem; }
+
+.ownership-panel { padding: 12px 16px; gap: 8px; }
+.ownership-panel th,
+.ownership-panel td { padding: 6px 10px; }
+.ownership-panel td { font-variant-numeric: tabular-nums; }
+.ownership-panel .row-total td { font-size: 0.95rem; }
+.panel-header h2 { font-size: 1rem; }
+.chart-panel,
+.insight-panel { padding: 14px 16px; }
+
+table td { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1080px) {
+  .sidebar { padding: 10px 12px; gap: 8px; }
+  .hero-panel { flex-wrap: wrap; }
+}
+
+/* Phones: sections become one scrollable row of pills instead of a tall list. */
+@media (max-width: 780px) {
+  .user-panel { display: none; }
+  .nav-section h2 { display: none; }
+  .sidebar-nav { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+  .nav-section { display: contents; }
+  .nav-buttons { display: contents; }
+  .nav-buttons button { flex: 0 0 auto; padding: 6px 12px; }
+  .nav-buttons button span { display: none; }
+  .logout-nav { align-self: flex-start; padding: 6px 12px; }
+  .content { padding: 10px 10px 20px; }
+  .hero-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .summary-card strong { font-size: 1.35rem; }
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Fixed minimum heights from the original layout are released; content sizes the boxes. */
+.nav-buttons button { min-height: 0; }
+.hero-metrics div { min-height: 0; }
+.summary-card { min-height: 0; }
+.hero-actions { flex-direction: row; flex-wrap: wrap; align-self: flex-start; }
+.ownership-panel .panel-header p { margin: 0; font-size: 0.78rem; }
+
+@media (max-width: 1080px) {
+  .monitor-shell { grid-template-columns: minmax(0, 1fr); }
+  .sidebar, .sidebar-nav, .content { min-width: 0; }
+}
+.chart-panel, .insight-panel { min-height: 0; }
+.loading-panel, .empty-state { min-height: 220px; }
+
+/* Hero facts sit on the chip line instead of a second row of boxes. */
+@media (min-width: 1081px) {
+  .hero-chips, .hero-metrics { display: inline-flex; flex-wrap: wrap; vertical-align: middle; }
+  .hero-metrics { margin: 8px 0 0 6px; gap: 6px; }
+  .hero-metrics div { display: flex; align-items: baseline; gap: 6px; padding: 3px 10px; border-radius: 999px; }
+  .hero-metrics span { font-size: 0.6rem; }
+  .hero-metrics strong { font-size: 0.8rem; }
+}
+.summary-card { padding: 10px 14px; }
+
+@media (max-width: 780px) {
+  .sidebar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; height: auto; position: relative; }
+  .sidebar-nav { grid-column: 1 / -1; grid-row: 2; width: auto; }
+  .nav-buttons button { width: auto; }
+  .logout-nav { grid-column: 2; grid-row: 1; align-self: center; }
+  .hero-panel { padding: 12px 14px; }
+  .hero-copy p { font-size: 0.74rem; }
+  .hero-chips, .hero-metrics { display: inline-flex; flex-wrap: wrap; }
+  .hero-metrics { margin: 6px 0 0; gap: 6px; }
+  .hero-metrics div { display: flex; align-items: baseline; gap: 6px; padding: 3px 10px; border-radius: 999px; }
+  .hero-metrics span { font-size: 0.6rem; }
+  .hero-metrics strong { font-size: 0.8rem; }
+  .hero-actions { width: 100%; flex-direction: row; }
+  .hero-actions button { flex: 1 1 0; padding: 7px 10px; }
+}

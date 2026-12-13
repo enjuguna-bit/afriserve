@@ -26,6 +26,7 @@ import type { UpdateUserRolesRequest } from '../../../types/admin'
 import { formatDisplayDate, formatDisplayDateTime } from '../../../utils/dateFormatting'
 import { formatDisplayDetails, formatDisplayText, resolveDisplayText } from '../../../utils/displayFormatting'
 import { buildBranchAreaOptions } from '../utils/branchAssignment'
+import { Stat } from '../../../components/common/Stat'
 import styles from './AdminPage.module.css'
 import { getApiErrorMessage } from '../../../utils/apiErrors'
 
@@ -500,10 +501,10 @@ export function AdminPage() {
 
       {summary ? (
         <div className={styles.cards}>
-          <div className={styles.card}><div className={styles.label}>Total users</div><div className={styles.value}>{summary.totalUsers}</div></div>
-          <div className={styles.card}><div className={styles.label}>Active users</div><div className={styles.value}>{summary.activeUsers}</div></div>
-          <div className={styles.card}><div className={styles.label}>Inactive users</div><div className={styles.value}>{summary.inactiveUsers}</div></div>
-          <div className={styles.card}><div className={styles.label}>Locked users</div><div className={styles.value}>{summary.lockedUsers}</div></div>
+          <Stat tile size="xl" label="Total users" value={summary.totalUsers} />
+          <Stat tile label="Active users" value={summary.activeUsers} tone={summary.activeUsers > 0 ? 'good' : null} />
+          <Stat tile label="Inactive users" value={summary.inactiveUsers} tone={summary.inactiveUsers > 0 ? 'warn' : null} />
+          <Stat tile label="Locked users" value={summary.lockedUsers} tone={summary.lockedUsers > 0 ? 'bad' : null} />
         </div>
       ) : null}
 

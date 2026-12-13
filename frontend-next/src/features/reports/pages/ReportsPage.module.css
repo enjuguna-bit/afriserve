@@ -540,3 +540,9 @@
   .generateInfo { flex-basis: 100%; }
   .generateButton { width: 100%; min-height: 42px; }
 }
+
+/* Figure hierarchy (2026-12-13): report totals read before their labels. */
+.metricCard { padding: var(--sp-3) var(--sp-4); gap: 2px; }
+.metricCard span { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
+.metricCard strong { font-size: var(--fig-lg); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); font-variant-numeric: tabular-nums; }
+.tableContainer { margin-top: var(--sp-3); }

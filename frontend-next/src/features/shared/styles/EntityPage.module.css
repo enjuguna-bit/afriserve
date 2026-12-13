@@ -214,3 +214,45 @@
 }
 
 .grid > button, .gridThree > button, .toolbar > button { align-self: end; }
+
+/* ── One-screen layout (2026-12-13) ─────────────────────────────────────────
+   Shared by audit logs, collateral, guarantors, hierarchy, products, search,
+   mobile money and profile. Long tables scroll inside their own region with a
+   sticky header, so the title, filters and paging stay on screen. */
+.page { gap: var(--sp-3); }
+.header h1 { margin: 0; }
+.header .muted { font-size: var(--fs-sm); }
+.panel { padding: var(--sp-4); gap: var(--sp-3); }
+.toolbar { gap: var(--sp-2) var(--sp-3); }
+.toolbar .inputGroup { min-width: 140px; flex: 1 1 140px; max-width: 240px; }
+.grid, .gridThree { gap: var(--sp-2) var(--sp-3); }
+.gridThree { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.gridThree .inputGroup, .grid .inputGroup { min-width: 0; }
+.gridThree .inputGroup :is(input, select, textarea),
+.grid .inputGroup :is(input, select, textarea) { width: 100%; }
+.pre { max-height: 4.4em; line-height: 1.45; }
+.table td:not(:last-child) { white-space: nowrap; }
+.table td { vertical-align: middle; }
+.card { padding: var(--sp-3) var(--sp-4); }
+.value { font-size: var(--fig-lg); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.label { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
+
+@media (min-width: 901px) and (min-height: 600px) {
+  .tableWrap {
+    max-height: calc(100dvh - var(--scroll-region-offset));
+    min-height: 200px;
+    overscroll-behavior: contain;
+  }
+  .table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .toolbar .inputGroup { max-width: none; }
+  .gridThree { grid-template-columns: minmax(0, 1fr); }
+}
+.gridThree .inputGroupWide { min-width: 0; grid-column: span 2; }
+@media (max-width: 640px) { .gridThree .inputGroupWide { grid-column: auto; } }

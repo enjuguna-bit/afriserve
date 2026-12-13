@@ -553,7 +553,7 @@ export function LoanApprovalPage() {
                 </div>
               ) : null}
               {visiblePendingLoans.length === 0 ? <p className={styles.subtle}>No pending loans match this branch or search.</p> : null}
-              <div className={styles.tableScroll}>
+              <div className={`scroll-region ${styles.tableScroll}`}>
               <table className={styles.table}>
                 <thead>
                   <tr>
@@ -612,8 +612,11 @@ export function LoanApprovalPage() {
                         <td>
                           <div className={styles.metaBlock}>
                             <strong><Link to={`/loans/${loan.loan_id}`}>Loan #{loan.loan_id}</Link></strong>
-                            <span>Principal: Ksh {formatCurrency(loan.principal)}</span>
-                            <span>Expected total: Ksh {formatCurrency(loan.expected_total)}</span>
+                            <span className={`stat stat--md ${styles.rowFigure}`}>
+                              <span className="stat__label">Principal</span>
+                              <strong className="stat__value">Ksh {formatCurrency(loan.principal)}</strong>
+                            </span>
+                            <span>Expected total: <strong className="num">Ksh {formatCurrency(loan.expected_total)}</strong></span>
                             <span>Branch: {branchLabel}</span>
                           </div>
                         </td>
@@ -664,7 +667,7 @@ export function LoanApprovalPage() {
                         <div className={styles.reviewStack}>
                           <textarea
                             className={styles.noteInput}
-                            rows={3}
+                            rows={2}
                             placeholder={canRejectPendingLoans ? 'Add approval notes or rejection reason' : 'Add approval notes'}
                             value={loanNotes[loan.loan_id] || ''}
                             onChange={(event) => updateLoanNote(loan.loan_id, event.target.value)}
@@ -747,7 +750,7 @@ export function LoanApprovalPage() {
       />
 
       {rows.length > 0 ? (
-        <div className={styles.tableScroll}>
+        <div className={`scroll-region ${styles.tableScroll}`}>
         <table className={styles.table}>
           <thead>
             <tr>

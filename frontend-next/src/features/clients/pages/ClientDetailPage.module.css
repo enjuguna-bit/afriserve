@@ -1252,3 +1252,25 @@ details[open] .detailSummary::before { transform: rotate(90deg); }
 .metricMeta { font-size: var(--caption-fs); color: var(--text-muted); }
 .statementCardValue { font-size: var(--fig-md); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .statementCardLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
+
+/* One-screen layout (2026-12-13): workspace menu as a compact two-column list,
+   so the profile, menu and figures fit beside each other. */
+.profilePanel { padding: var(--sp-4); }
+.quickMenuSections { gap: var(--sp-2); }
+.quickMenuSection + .quickMenuSection { padding-top: var(--sp-2); }
+.quickMenu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+.quickMenuButton {
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: var(--sp-2);
+  padding: 4px var(--sp-2);
+  min-height: 32px;
+  font-size: var(--fs-sm);
+}
+.quickMenuIcon { width: 22px; height: 22px; font-size: var(--fs-xs); }
+
+/* Onboarding status as a two-column key-value list (one column on phones). */
+.kvColumns { grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr); column-gap: var(--sp-5); }
+@media (max-width: 760px) { .kvColumns { grid-template-columns: minmax(0, auto) minmax(0, 1fr); } }
+/* Assignment facts: two per row, tighter. */
+.profileMetaList { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-3); }
+.profileMetaList dd { font-size: var(--fs-sm); overflow-wrap: anywhere; }

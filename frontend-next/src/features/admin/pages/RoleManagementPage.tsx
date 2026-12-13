@@ -4,6 +4,7 @@ import { AsyncState } from '../../../components/common/AsyncState'
 import { useAuth } from '../../../hooks/useAuth'
 import { createAccessRole, getAccessRoleHistory, getAccessRoleUsers, getAccessRoles, grantRolePermission, listUsers, revokeRolePermission, updateAccessRole, updateUserRoles } from '../../../services/adminService'
 import type { AccessRole, AdminUser } from '../../../types/admin'
+import { Stat } from '../../../components/common/Stat'
 import styles from './RoleManagementPage.module.css'
 
 const PERMISSION_GROUPS = [
@@ -237,9 +238,9 @@ export function RoleManagementPage() {
             </div>
             <p className={styles.roleDescription}>{role.description}</p>
             <div className={styles.roleMeta}>
-              <span>{Number(role.assigned_users || 0)} assigned</span>
-              <span>{Number(role.active_users || 0)} active</span>
-              <span>{role.permissions.length} permissions</span>
+              <Stat size="md" label="Assigned" value={Number(role.assigned_users || 0)} />
+              <Stat size="md" label="Active" value={Number(role.active_users || 0)} />
+              <Stat size="md" label="Permissions" value={role.permissions.length} />
             </div>
             <div className={styles.actions}>
               <button type="button" onClick={() => { setSelectedRoleKey(role.key); setShowUsers(true); setShowHistory(false) }}>Users</button>

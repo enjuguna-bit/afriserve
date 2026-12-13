@@ -443,6 +443,7 @@ export function BranchManagementPage() {
         }}
       />
 
+      <div className={`scroll-region ${styles.regionList}`} aria-label="Branches by region">
       {regionsWithBranches.map((region) => (
         <section key={region.id} className={styles.regionBlock}>
           <h2>{region.name}</h2>
@@ -593,6 +594,7 @@ export function BranchManagementPage() {
           )}
         </section>
       ))}
+      </div>
 
       {createModalOpen ? (
         <div className={styles.overlay} role="dialog" aria-modal="true">

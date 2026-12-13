@@ -228,3 +228,22 @@
     align-items: flex-start;
   }
 }
+
+/* One-screen layout (2026-12-13): rows stay on one line where they can and the
+   table scrolls inside its own region on desktop, header row pinned. */
+.table td { white-space: nowrap; vertical-align: middle; }
+.statusBar { padding-block: var(--sp-1); }
+@media (min-width: 901px) and (min-height: 600px) {
+  .tableWrap {
+    max-height: calc(100dvh - var(--scroll-region-offset));
+    min-height: 220px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--surface-strong);
+  }
+}

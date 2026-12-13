@@ -50,3 +50,10 @@
 .bulkRow label { display: grid; gap: var(--sp-1); min-width: 220px; font-size: var(--fs-base); }
 .bulkRow select { min-height: var(--control-h); padding: 0 var(--sp-4); border: 1px solid var(--border); border-radius: 9px; background: transparent; color: var(--text); }
 .bulkRow .actions { margin-top: 0; }
+
+/* One-screen layout (2026-12-13): counts are figures, cards are denser. */
+.roleGrid { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: var(--sp-3); }
+.roleCard { padding: var(--sp-4); }
+.roleDescription { min-height: 0; margin: var(--sp-2) 0; }
+.roleMeta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); color: inherit; }
+.actions { margin-top: var(--sp-3); }

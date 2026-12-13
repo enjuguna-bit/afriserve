@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { AsyncState } from '../../../components/common/AsyncState'
 import { useToastStore } from '../../../store/toastStore'
@@ -1535,7 +1535,7 @@ export function ClientDetailPage() {
           <section className={styles.sectionCard}>
             <h2>Onboarding Status</h2>
             {onboardingQuery.isLoading ? <p className={styles.muted}>Loading...</p> : onboardingQuery.isError || !onboarding ? <p className={styles.muted}>Unable to load.</p> : (
-              <div className={styles.grid}>
+              <dl className={`kv ${styles.kvColumns}`}>
                 {[
                   ['Stage', onboarding.onboardingStatus],
                   ['Profile photo', onboarding.checklist?.profilePhotoAdded ? 'Complete' : 'Incomplete'],
@@ -1549,12 +1549,12 @@ export function ClientDetailPage() {
                   ['Ready for loan', onboarding.readyForLoanApplication ? 'Yes ✓' : 'No'],
                   ['Next step', onboarding.nextStep || 'None'],
                 ].map(([label, val]) => (
-                  <div key={String(label)} className={styles.card}>
-                    <div className={styles.label}>{label}</div>
-                    <div className={styles.value}>{toLabel(val)}</div>
-                  </div>
+                  <Fragment key={String(label)}>
+                    <dt>{label}</dt>
+                    <dd>{toLabel(val)}</dd>
+                  </Fragment>
                 ))}
-              </div>
+              </dl>
             )}
           </section>
 
