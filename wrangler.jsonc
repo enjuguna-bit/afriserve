@@ -42,6 +42,8 @@
     "UPLOAD_STORAGE_DRIVER": "s3",
     "UPLOAD_S3_REGION": "auto",
     "UPLOAD_S3_FORCE_PATH_STYLE": "true",
+    "UPLOAD_S3_BUCKET": "afriserve-uploads",
+    "UPLOAD_S3_ENDPOINT": "https://1827c1e9bf58bae0c8938e8235190363.r2.cloudflarestorage.com",
     "DEFAULT_TENANT_ID": "default",
     "REQUIRE_VERIFIED_CLIENT_KYC_FOR_LOAN_APPROVAL": "true",
     "EVENT_BROKER_PROVIDER": "none",

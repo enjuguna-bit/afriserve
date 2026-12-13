@@ -29,3 +29,37 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+      # Copies runtime secrets kept in this repository's GitHub secrets into the
+      # Worker, so they never have to be typed on a workstation. Only secrets
+      # that are set are sent: an unset one leaves the Worker's value as it is.
+      # Values go to wrangler on stdin and are never printed.
+      - name: Sync Worker secrets from GitHub secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+          UPLOAD_S3_ACCESS_KEY_ID: ${{ secrets.UPLOAD_S3_ACCESS_KEY_ID }}
+          UPLOAD_S3_SECRET_ACCESS_KEY: ${{ secrets.UPLOAD_S3_SECRET_ACCESS_KEY }}
+          DEFAULT_ADMIN_EMAIL: ${{ secrets.DEFAULT_ADMIN_EMAIL }}
+          DEFAULT_ADMIN_PASSWORD: ${{ secrets.DEFAULT_ADMIN_PASSWORD }}
+          SEED_DEFAULT_ADMIN_ON_EMPTY_DB: ${{ secrets.SEED_DEFAULT_ADMIN_ON_EMPTY_DB }}
+        run: |
+          node -e '
+            const names = ["JWT_SECRET", "DATABASE_URL", "REDIS_URL", "UPLOAD_S3_ACCESS_KEY_ID",
+              "UPLOAD_S3_SECRET_ACCESS_KEY", "DEFAULT_ADMIN_EMAIL", "DEFAULT_ADMIN_PASSWORD",
+              "SEED_DEFAULT_ADMIN_ON_EMPTY_DB"];
+            const out = {};
+            for (const name of names) {
+              const value = String(process.env[name] || "").trim();
+              if (value) out[name] = value;
+            }
+            console.error("Syncing Worker secrets: " + (Object.keys(out).join(", ") || "(none set)"));
+            process.stdout.write(JSON.stringify(out));
+          ' > "$RUNNER_TEMP/worker-secrets.json"
+          if [ "$(cat "$RUNNER_TEMP/worker-secrets.json")" != "{}" ]; then
+            npx wrangler secret bulk < "$RUNNER_TEMP/worker-secrets.json"
+          fi
+          rm -f "$RUNNER_TEMP/worker-secrets.json"
