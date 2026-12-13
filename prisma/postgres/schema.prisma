@@ -1,6 +1,6 @@
 // AUTO-GENERATED. Run `node scripts/prisma-manager.mjs generate-clients` after schema changes.
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
   output   = "../../generated/prisma/postgres-client"
   binaryTargets = ["native", "debian-openssl-1.1.x", "debian-openssl-3.0.x"]
 }
@@ -28,55 +28,58 @@ model users {
   organization_id       Int?
   created_at            DateTime  @default(now()) @db.Timestamptz(3)
 
-  branch                         branches?                         @relation("UserBranch", fields: [branch_id], references: [id], onDelete: SetNull)
-  primary_region                 regions?                          @relation("UserPrimaryRegion", fields: [primary_region_id], references: [id], onDelete: SetNull)
-  area_assignments               area_manager_branch_assignments[]
-  hierarchy_events               hierarchy_events[]                @relation("HierarchyEventActorUser")
-  created_clients                clients[]                         @relation("ClientCreatedByUser")
-  officer_clients                clients[]                         @relation("ClientOfficerUser")
-  created_loans                  loans[]                           @relation("LoanCreatedByUser")
-  officer_loans                  loans[]                           @relation("LoanOfficerUser")
-  recovery_assigned_loans        loans[]                           @relation("LoanRecoveryOfficerUser")
-  disbursed_loans                loans[]                           @relation("LoanDisbursedByUser")
-  disbursed_loan_tranches        loan_disbursement_tranches[]      @relation("LoanDisbursementTrancheUser")
-  approved_loans                 loans[]                           @relation("LoanApprovedByUser")
-  rejected_loans                 loans[]                           @relation("LoanRejectedByUser")
-  recorded_repayments            repayments[]                      @relation("RepaymentRecordedByUser")
-  submitted_capital_transactions capital_transactions[]            @relation("CapitalTransactionSubmittedByUser")
-  approved_capital_transactions  capital_transactions[]            @relation("CapitalTransactionApprovedByUser")
-  rejected_capital_transactions  capital_transactions[]            @relation("CapitalTransactionRejectedByUser")
-  initiated_b2c_disbursements    mobile_money_b2c_disbursements[]  @relation("B2cInitiatedByUser")
-  collection_actions             collection_actions[]              @relation("CollectionActionCreatedByUser")
-  requested_approvals            approval_requests[]               @relation("ApprovalRequestedByUser")
-  checked_approvals              approval_requests[]               @relation("ApprovalCheckerUser")
-  posted_journals                gl_journals[]                     @relation("GlJournalPostedByUser")
-  password_resets                password_resets[]
-  audit_logs                     audit_logs[]
-  created_guarantors             guarantors[]                      @relation("GuarantorCreatedByUser")
-  created_loan_guarantors        loan_guarantors[]                 @relation("LoanGuarantorCreatedByUser")
-  created_collateral_assets      collateral_assets[]               @relation("CollateralAssetCreatedByUser")
-  created_loan_collaterals       loan_collaterals[]                @relation("LoanCollateralCreatedByUser")
-  created_loan_contract_versions loan_contract_versions[]          @relation("LoanContractVersionCreatedByUser")
-  requested_profile_refreshes    client_profile_refreshes[]        @relation("ClientProfileRefreshRequestedByUser")
-  assigned_profile_refreshes     client_profile_refreshes[]        @relation("ClientProfileRefreshAssignedToUser")
-  submitted_profile_refreshes    client_profile_refreshes[]        @relation("ClientProfileRefreshSubmittedByUser")
-  reviewed_profile_refreshes     client_profile_refreshes[]        @relation("ClientProfileRefreshReviewedByUser")
-  created_profile_versions       client_profile_versions[]         @relation("ClientProfileVersionCreatedByUser")
-  approved_profile_versions      client_profile_versions[]         @relation("ClientProfileVersionApprovedByUser")
-  profile_refresh_events         client_profile_refresh_events[]   @relation("ClientProfileRefreshEventActorUser")
-  flagged_profile_feedback       client_profile_refresh_feedback[] @relation("ClientProfileRefreshFeedbackFlaggedByUser")
-  resolved_profile_feedback      client_profile_refresh_feedback[] @relation("ClientProfileRefreshFeedbackResolvedByUser")
-  user_custom_permissions        user_custom_permissions[]         @relation("UserCustomPermissionsUser")
-  granted_custom_permissions     user_custom_permissions[]         @relation("UserCustomPermissionsGrantor")
-  user_roles                     user_roles[]
-  tenant_roles_created           tenant_roles[]                    @relation("TenantRoleCreatedByUser")
-  tenant_roles_updated           tenant_roles[]                    @relation("TenantRoleUpdatedByUser")
+  branch                          branches?                         @relation("UserBranch", fields: [branch_id], references: [id], onDelete: SetNull)
+  primary_region                  regions?                          @relation("UserPrimaryRegion", fields: [primary_region_id], references: [id], onDelete: SetNull)
+  area_assignments                area_manager_branch_assignments[]
+  hierarchy_events                hierarchy_events[]                @relation("HierarchyEventActorUser")
+  created_clients                 clients[]                         @relation("ClientCreatedByUser")
+  officer_clients                 clients[]                         @relation("ClientOfficerUser")
+  created_loans                   loans[]                           @relation("LoanCreatedByUser")
+  officer_loans                   loans[]                           @relation("LoanOfficerUser")
+  recovery_assigned_loans         loans[]                           @relation("LoanRecoveryOfficerUser")
+  disbursed_loans                 loans[]                           @relation("LoanDisbursedByUser")
+  disbursed_loan_tranches         loan_disbursement_tranches[]      @relation("LoanDisbursementTrancheUser")
+  approved_loans                  loans[]                           @relation("LoanApprovedByUser")
+  rejected_loans                  loans[]                           @relation("LoanRejectedByUser")
+  recorded_repayments             repayments[]                      @relation("RepaymentRecordedByUser")
+  submitted_capital_transactions  capital_transactions[]            @relation("CapitalTransactionSubmittedByUser")
+  approved_capital_transactions   capital_transactions[]            @relation("CapitalTransactionApprovedByUser")
+  rejected_capital_transactions   capital_transactions[]            @relation("CapitalTransactionRejectedByUser")
+  initiated_b2c_disbursements     mobile_money_b2c_disbursements[]  @relation("B2cInitiatedByUser")
+  collection_actions              collection_actions[]              @relation("CollectionActionCreatedByUser")
+  requested_approvals             approval_requests[]               @relation("ApprovalRequestedByUser")
+  checked_approvals               approval_requests[]               @relation("ApprovalCheckerUser")
+  posted_journals                 gl_journals[]                     @relation("GlJournalPostedByUser")
+  password_resets                 password_resets[]
+  audit_logs                      audit_logs[]
+  created_guarantors              guarantors[]                      @relation("GuarantorCreatedByUser")
+  created_loan_guarantors         loan_guarantors[]                 @relation("LoanGuarantorCreatedByUser")
+  created_collateral_assets       collateral_assets[]               @relation("CollateralAssetCreatedByUser")
+  created_loan_collaterals        loan_collaterals[]                @relation("LoanCollateralCreatedByUser")
+  created_loan_contract_versions  loan_contract_versions[]          @relation("LoanContractVersionCreatedByUser")
+  requested_profile_refreshes     client_profile_refreshes[]        @relation("ClientProfileRefreshRequestedByUser")
+  assigned_profile_refreshes      client_profile_refreshes[]        @relation("ClientProfileRefreshAssignedToUser")
+  submitted_profile_refreshes     client_profile_refreshes[]        @relation("ClientProfileRefreshSubmittedByUser")
+  reviewed_profile_refreshes      client_profile_refreshes[]        @relation("ClientProfileRefreshReviewedByUser")
+  created_profile_versions        client_profile_versions[]         @relation("ClientProfileVersionCreatedByUser")
+  approved_profile_versions       client_profile_versions[]         @relation("ClientProfileVersionApprovedByUser")
+  profile_refresh_events          client_profile_refresh_events[]   @relation("ClientProfileRefreshEventActorUser")
+  flagged_profile_feedback        client_profile_refresh_feedback[] @relation("ClientProfileRefreshFeedbackFlaggedByUser")
+  resolved_profile_feedback       client_profile_refresh_feedback[] @relation("ClientProfileRefreshFeedbackResolvedByUser")
+  user_custom_permissions         user_custom_permissions[]         @relation("UserCustomPermissionsUser")
+  granted_custom_permissions      user_custom_permissions[]         @relation("UserCustomPermissionsGrantor")
+  user_roles                      user_roles[]
+  tenant_roles_created            tenant_roles[]                    @relation("TenantRoleCreatedByUser")
+  tenant_roles_updated            tenant_roles[]                    @relation("TenantRoleUpdatedByUser")
   tenant_role_permissions_updated tenant_role_permissions[]         @relation("TenantRolePermissionUpdatedByUser")
+
+  organization organizations? @relation("UserOrganization", fields: [organization_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   @@index([branch_id])
   @@index([primary_region_id])
   @@index([tenant_id])
   @@index([role, is_active], map: "idx_users_role_active")
+  @@index([organization_id], map: "idx_users_organization_id")
   @@map("users")
 }
 
@@ -149,9 +152,9 @@ model tenant_roles {
   created_at         DateTime @db.Timestamptz(3)
   updated_at         DateTime @db.Timestamptz(3)
 
-  created_by_user users? @relation("TenantRoleCreatedByUser", fields: [created_by_user_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  updated_by_user users? @relation("TenantRoleUpdatedByUser", fields: [updated_by_user_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  permissions      tenant_role_permissions[]
+  created_by_user users?                    @relation("TenantRoleCreatedByUser", fields: [created_by_user_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  updated_by_user users?                    @relation("TenantRoleUpdatedByUser", fields: [updated_by_user_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  permissions     tenant_role_permissions[]
 
   @@id([tenant_id, role])
   @@index([tenant_id, is_active, role], map: "idx_tenant_roles_active")
@@ -166,8 +169,8 @@ model tenant_role_permissions {
   updated_by_user_id Int?
 
   tenant_role tenant_roles @relation(fields: [tenant_id, role], references: [tenant_id, role], onDelete: Cascade, onUpdate: Cascade)
-  permission  permissions @relation(fields: [permission_id], references: [permission_id], onDelete: Cascade, onUpdate: Cascade)
-  updated_by  users? @relation("TenantRolePermissionUpdatedByUser", fields: [updated_by_user_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  permission  permissions  @relation(fields: [permission_id], references: [permission_id], onDelete: Cascade, onUpdate: Cascade)
+  updated_by  users?       @relation("TenantRolePermissionUpdatedByUser", fields: [updated_by_user_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
 
   @@id([tenant_id, role, permission_id])
   @@index([tenant_id, role], map: "idx_tenant_role_permissions_lookup")
@@ -175,9 +178,9 @@ model tenant_role_permissions {
 }
 
 model tenants {
-  id         String         @id
+  id         String   @id
   name       String
-  status     String         @default("active")
+  status     String   @default("active")
   created_at DateTime @db.Timestamptz(3)
   updated_at DateTime @db.Timestamptz(3)
 
@@ -250,42 +253,46 @@ model regions {
 }
 
 model branches {
-  id               Int      @id @default(autoincrement())
-  name             String
-  code             String   @unique
-  location_address String
-  county           String
-  town             String
-  contact_phone    String?
-  contact_email    String?
-  region_id        Int
-  tenant_id   String   @default("default")
-  is_active        Int      @default(1)
+  id                 Int      @id @default(autoincrement())
+  name               String
+  code               String   @unique
+  location_address   String
+  county             String
+  town               String
+  contact_phone      String?
+  contact_email      String?
+  region_id          Int
+  tenant_id          String   @default("default")
+  is_active          Int      @default(1)
   /// HQ / franchise ownership (migration 0032). NULL = unclassified, awaiting admin review.
   organization_id    Int?
   ownership_source   String?
   created_by_user_id Int?
-  created_at       DateTime @db.Timestamptz(3)
-  updated_at       DateTime @db.Timestamptz(3)
+  created_at         DateTime @db.Timestamptz(3)
+  updated_at         DateTime @db.Timestamptz(3)
 
-  region             regions                           @relation(fields: [region_id], references: [id], onDelete: Restrict)
-  users              users[]                           @relation("UserBranch")
-  area_assignments   area_manager_branch_assignments[]
-  hierarchy_events   hierarchy_events[]                @relation("HierarchyEventBranch")
-  clients            clients[]                         @relation("ClientBranch")
-  loans              loans[]                           @relation("LoanBranch")
-  collection_actions collection_actions[]              @relation("CollectionActionBranch")
-  transactions       transactions[]                    @relation("TransactionBranch")
-  approval_requests  approval_requests[]               @relation("ApprovalBranch")
-  gl_journals        gl_journals[]                     @relation("GlJournalBranch")
-  capital_transactions capital_transactions[]          @relation("CapitalTransactionBranch")
-  guarantors         guarantors[]                      @relation("GuarantorBranch")
-  collateral_assets  collateral_assets[]               @relation("CollateralAssetBranch")
+  region               regions                           @relation(fields: [region_id], references: [id], onDelete: Restrict)
+  users                users[]                           @relation("UserBranch")
+  area_assignments     area_manager_branch_assignments[]
+  hierarchy_events     hierarchy_events[]                @relation("HierarchyEventBranch")
+  clients              clients[]                         @relation("ClientBranch")
+  loans                loans[]                           @relation("LoanBranch")
+  collection_actions   collection_actions[]              @relation("CollectionActionBranch")
+  transactions         transactions[]                    @relation("TransactionBranch")
+  approval_requests    approval_requests[]               @relation("ApprovalBranch")
+  gl_journals          gl_journals[]                     @relation("GlJournalBranch")
+  capital_transactions capital_transactions[]            @relation("CapitalTransactionBranch")
+  guarantors           guarantors[]                      @relation("GuarantorBranch")
+  collateral_assets    collateral_assets[]               @relation("CollateralAssetBranch")
+
+  organization     organizations?            @relation("BranchOrganization", fields: [organization_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  ownership_events branch_ownership_events[] @relation("BranchOwnershipEventBranch")
 
   @@index([region_id])
-  @@map("branches")
   @@index([tenant_id])
   @@index([organization_id], map: "idx_branches_organization_id")
+  @@index([tenant_id, region_id], map: "idx_branches_tenant_region_id")
+  @@map("branches")
 }
 
 model area_manager_branch_assignments {
@@ -322,48 +329,48 @@ model hierarchy_events {
 }
 
 model clients {
-  id                   Int       @id @default(autoincrement())
-  tenant_id            String    @default("default")
-  full_name            String
-  phone                String?
-  national_id          String?
-  is_active            Int       @default(1)
-  deleted_at           DateTime? @db.Timestamptz(3)
-  branch_id            Int?
-  created_by_user_id   Int?
-  kra_pin              String?
-  photo_url            String?
-  photo_metadata_json  String?
-  id_document_url      String?
-  kyc_status           String    @default("pending")
-  onboarding_status    String    @default("registered")
-  fee_payment_status   String    @default("unpaid")
-  fees_paid_at         DateTime? @db.Timestamptz(3)
-  next_of_kin_name     String?
-  next_of_kin_phone    String?
-  next_of_kin_relation String?
-  business_type        String?
-  business_years       Int?
-  business_location    String?
-  residential_address  String?
-  latitude             Float?
-  longitude            Float?
+  id                       Int       @id @default(autoincrement())
+  tenant_id                String    @default("default")
+  full_name                String
+  phone                    String?
+  national_id              String?
+  is_active                Int       @default(1)
+  deleted_at               DateTime? @db.Timestamptz(3)
+  branch_id                Int?
+  created_by_user_id       Int?
+  kra_pin                  String?
+  photo_url                String?
+  photo_metadata_json      String?
+  id_document_url          String?
+  kyc_status               String    @default("pending")
+  onboarding_status        String    @default("registered")
+  fee_payment_status       String    @default("unpaid")
+  fees_paid_at             DateTime? @db.Timestamptz(3)
+  next_of_kin_name         String?
+  next_of_kin_phone        String?
+  next_of_kin_relation     String?
+  business_type            String?
+  business_years           Int?
+  business_location        String?
+  residential_address      String?
+  latitude                 Float?
+  longitude                Float?
   location_accuracy_meters Float?
-  location_captured_at DateTime? @db.Timestamptz(3)
-  officer_id           Int?
-  created_at           DateTime @db.Timestamptz(3)
-  updated_at           DateTime? @db.Timestamptz(3)
+  location_captured_at     DateTime? @db.Timestamptz(3)
+  officer_id               Int?
+  created_at               DateTime @db.Timestamptz(3)
+  updated_at               DateTime? @db.Timestamptz(3)
 
-  branch            branches?           @relation("ClientBranch", fields: [branch_id], references: [id], onDelete: SetNull)
-  created_by_user   users?              @relation("ClientCreatedByUser", fields: [created_by_user_id], references: [id], onDelete: SetNull)
-  officer           users?              @relation("ClientOfficerUser", fields: [officer_id], references: [id], onDelete: SetNull)
-  loans             loans[]
-  transactions      transactions[]
-  gl_journals       gl_journals[]
-  guarantors        guarantors[]        @relation("ClientGuarantors")
-  collateral_assets collateral_assets[] @relation("ClientCollateralAssets")
-  profile_refreshes client_profile_refreshes[]
-  profile_versions  client_profile_versions[]
+  branch                   branches?                         @relation("ClientBranch", fields: [branch_id], references: [id], onDelete: SetNull)
+  created_by_user          users?                            @relation("ClientCreatedByUser", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  officer                  users?                            @relation("ClientOfficerUser", fields: [officer_id], references: [id], onDelete: SetNull)
+  loans                    loans[]
+  transactions             transactions[]
+  gl_journals              gl_journals[]
+  guarantors               guarantors[]                      @relation("ClientGuarantors")
+  collateral_assets        collateral_assets[]               @relation("ClientCollateralAssets")
+  profile_refreshes        client_profile_refreshes[]
+  profile_versions         client_profile_versions[]
   identity_change_requests client_identity_change_requests[]
 
   @@index([branch_id])
@@ -376,12 +383,13 @@ model clients {
   @@index([tenant_id], map: "idx_clients_tenant_id")
   @@index([tenant_id, branch_id], map: "idx_clients_tenant_branch")
   @@index([tenant_id, officer_id], map: "idx_clients_tenant_officer")
+  @@index([tenant_id, branch_id, created_at], map: "idx_clients_tenant_branch_created_at")
   @@map("clients")
 }
 
 model loan_products {
   id                                 Int       @id @default(autoincrement())
-  tenant_id   String   @default("default")
+  tenant_id                          String    @default("default")
   name                               String
   interest_rate                      Decimal @db.Decimal(18,4)
   interest_accrual_method            String    @default("upfront")
@@ -412,48 +420,48 @@ model loan_products {
 
   loans loans[]
 
-  @@map("loan_products")
   @@index([tenant_id])
+  @@map("loan_products")
 }
 
 model loans {
-  id                   Int       @id @default(autoincrement())
-  tenant_id            String    @default("default")
-  client_id            Int
-  product_id           Int?
-  branch_id            Int?
-  created_by_user_id   Int?
-  principal            Decimal @db.Decimal(18,4)
-  interest_rate        Decimal @db.Decimal(18,4)
-  term_months          Int
-  term_weeks           Int?
-  registration_fee     Decimal   @default(0) @db.Decimal(18,4)
-  processing_fee       Decimal   @default(0) @db.Decimal(18,4)
-  created_at           DateTime @db.Timestamptz(3)
-  updated_at           DateTime? @db.Timestamptz(3)
-  disbursed_at         DateTime? @db.Timestamptz(3)
-  status               String    @default("pending_approval")
-  officer_id           Int?
-  recovery_officer_id  Int?
-  disbursed_by_user_id Int?
-  disbursement_note    String?
-  approved_by_user_id  Int?
-  approved_at          DateTime? @db.Timestamptz(3)
-  rejected_by_user_id  Int?
-  rejected_at          DateTime? @db.Timestamptz(3)
-  rejection_reason     String?
-  archived_at          DateTime? @db.Timestamptz(3)
-  written_off_at       DateTime? @db.Timestamptz(3)
-  expected_total       Decimal @db.Decimal(18,4)
-  repaid_total         Decimal   @default(0) @db.Decimal(18,4)
-  balance              Decimal @db.Decimal(18,4)
-  external_reference   String?
+  id                            Int       @id @default(autoincrement())
+  tenant_id                     String    @default("default")
+  client_id                     Int
+  product_id                    Int?
+  branch_id                     Int?
+  created_by_user_id            Int?
+  principal                     Decimal @db.Decimal(18,4)
+  interest_rate                 Decimal @db.Decimal(18,4)
+  term_months                   Int
+  term_weeks                    Int?
+  registration_fee              Decimal   @default(0) @db.Decimal(18,4)
+  processing_fee                Decimal   @default(0) @db.Decimal(18,4)
+  created_at                    DateTime @db.Timestamptz(3)
+  updated_at                    DateTime? @db.Timestamptz(3)
+  disbursed_at                  DateTime? @db.Timestamptz(3)
+  status                        String    @default("pending_approval")
+  officer_id                    Int?
+  recovery_officer_id           Int?
+  disbursed_by_user_id          Int?
+  disbursement_note             String?
+  approved_by_user_id           Int?
+  approved_at                   DateTime? @db.Timestamptz(3)
+  rejected_by_user_id           Int?
+  rejected_at                   DateTime? @db.Timestamptz(3)
+  rejection_reason              String?
+  archived_at                   DateTime? @db.Timestamptz(3)
+  written_off_at                DateTime? @db.Timestamptz(3)
+  expected_total                Decimal @db.Decimal(18,4)
+  repaid_total                  Decimal   @default(0) @db.Decimal(18,4)
+  balance                       Decimal @db.Decimal(18,4)
+  external_reference            String?
   /// Loan purpose â€” required for CBK regulatory reporting.
   /// Nullable for backward compatibility with existing records.
-  purpose              String?
+  purpose                       String?
   /// Product security policy captured when the application is created.
-  required_guarantors_snapshot  Int @default(1)
-  required_collaterals_snapshot Int @default(2)
+  required_guarantors_snapshot  Int       @default(1)
+  required_collaterals_snapshot Int       @default(2)
 
   client                  clients                          @relation(fields: [client_id], references: [id], onDelete: Restrict)
   product                 loan_products?                   @relation(fields: [product_id], references: [id], onDelete: SetNull)
@@ -499,6 +507,7 @@ model loans {
   @@index([created_by_user_id, disbursed_at], map: "idx_loans_created_by_disbursed_at")
   @@index([tenant_id], map: "idx_loans_tenant_id")
   @@index([tenant_id, recovery_officer_id], map: "idx_loans_tenant_recovery_officer_id")
+  @@index([tenant_id, branch_id, status], map: "idx_loans_tenant_branch_status")
   @@map("loans")
 }
 
@@ -521,8 +530,8 @@ model repayments {
   external_reference  String?
   payer_phone         String?
 
-  loan                loans                      @relation(fields: [loan_id], references: [id], onDelete: Restrict)
-  recorded_by_user    users?                     @relation("RepaymentRecordedByUser", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
+  loan                loans                        @relation(fields: [loan_id], references: [id], onDelete: Restrict)
+  recorded_by_user    users?                       @relation("RepaymentRecordedByUser", fields: [recorded_by_user_id], references: [id], onDelete: SetNull)
   c2b_events          mobile_money_c2b_events[]
   idempotency_keys    repayment_idempotency_keys[]
   overpayment_credits loan_overpayment_credits[]
@@ -639,6 +648,7 @@ model mobile_money_c2b_events {
   @@index([repayment_id])
   @@index([status], map: "idx_mobile_money_c2b_status")
   @@index([tenant_id], map: "idx_c2b_events_tenant_id")
+  @@index([tenant_id, loan_id], map: "idx_mobile_money_c2b_events_tenant_loan")
   @@map("mobile_money_c2b_events")
 }
 
@@ -668,6 +678,7 @@ model mobile_money_b2c_disbursements {
   @@index([loan_id])
   @@index([initiated_by_user_id])
   @@index([tenant_id], map: "idx_b2c_disbursements_tenant_id")
+  @@index([tenant_id, loan_id], map: "idx_mobile_money_b2c_disbursements_tenant_loan")
   @@map("mobile_money_b2c_disbursements")
 }
 
@@ -750,7 +761,7 @@ model loan_contract_versions {
 }
 
 model loan_underwriting_assessments {
-  tenant_id   String   @default("default")
+  tenant_id                         String   @default("default")
   loan_id                           Int      @id
   client_id                         Int
   branch_id                         Int?
@@ -783,8 +794,8 @@ model loan_underwriting_assessments {
 
   @@index([client_id])
   @@index([branch_id])
-  @@map("loan_underwriting_assessments")
   @@index([tenant_id])
+  @@map("loan_underwriting_assessments")
 }
 
 model loan_installments {
@@ -821,7 +832,7 @@ model loan_installments {
 
 model collection_actions {
   id                  Int       @id @default(autoincrement())
-  tenant_id   String   @default("default")
+  tenant_id           String    @default("default")
   loan_id             Int
   branch_id           Int?
   installment_id      Int?
@@ -844,8 +855,8 @@ model collection_actions {
   @@index([installment_id])
   @@index([created_by_user_id], map: "idx_collection_actions_created_by_user_id")
   @@index([action_status, next_follow_up_date], map: "idx_collection_actions_status_follow_up_date")
-  @@map("collection_actions")
   @@index([tenant_id])
+  @@map("collection_actions")
 }
 
 model transactions {
@@ -933,10 +944,10 @@ model capital_transactions {
   created_at                 DateTime @db.Timestamptz(3)
   updated_at                 DateTime @db.Timestamptz(3)
 
-  submitted_by_user users       @relation("CapitalTransactionSubmittedByUser", fields: [submitted_by_user_id], references: [id], onDelete: Restrict)
-  approved_by_user  users?      @relation("CapitalTransactionApprovedByUser", fields: [approved_by_user_id], references: [id], onDelete: SetNull)
-  rejected_by_user  users?      @relation("CapitalTransactionRejectedByUser", fields: [rejected_by_user_id], references: [id], onDelete: SetNull)
-  branch            branches?   @relation("CapitalTransactionBranch", fields: [branch_id], references: [id], onDelete: SetNull)
+  submitted_by_user users        @relation("CapitalTransactionSubmittedByUser", fields: [submitted_by_user_id], references: [id], onDelete: Restrict)
+  approved_by_user  users?       @relation("CapitalTransactionApprovedByUser", fields: [approved_by_user_id], references: [id], onDelete: SetNull)
+  rejected_by_user  users?       @relation("CapitalTransactionRejectedByUser", fields: [rejected_by_user_id], references: [id], onDelete: SetNull)
+  branch            branches?    @relation("CapitalTransactionBranch", fields: [branch_id], references: [id], onDelete: SetNull)
   gl_journal        gl_journals? @relation("CapitalTransactionJournal", fields: [gl_journal_id], references: [id], onDelete: SetNull)
 
   @@index([tenant_id], map: "capital_tx_tenant_id_idx")
@@ -983,11 +994,11 @@ model gl_journals {
   posted_at             DateTime @db.Timestamptz(3)
   external_reference_id String?
 
-  loan           loans?       @relation(fields: [loan_id], references: [id], onDelete: SetNull)
-  client         clients?     @relation(fields: [client_id], references: [id], onDelete: SetNull)
-  branch         branches?    @relation("GlJournalBranch", fields: [branch_id], references: [id], onDelete: SetNull)
-  posted_by_user users?       @relation("GlJournalPostedByUser", fields: [posted_by_user_id], references: [id], onDelete: SetNull)
-  entries        gl_entries[]
+  loan                 loans?                 @relation(fields: [loan_id], references: [id], onDelete: SetNull)
+  client               clients?               @relation(fields: [client_id], references: [id], onDelete: SetNull)
+  branch               branches?              @relation("GlJournalBranch", fields: [branch_id], references: [id], onDelete: SetNull)
+  posted_by_user       users?                 @relation("GlJournalPostedByUser", fields: [posted_by_user_id], references: [id], onDelete: SetNull)
+  entries              gl_entries[]
   capital_transactions capital_transactions[] @relation("CapitalTransactionJournal")
 
   @@unique([reference_type, reference_id])
@@ -1004,7 +1015,7 @@ model gl_journals {
 
 model gl_entries {
   id                   Int      @id @default(autoincrement())
-  tenant_id   String   @default("default")
+  tenant_id            String   @default("default")
   journal_id           Int
   account_id           Int
   side                 String
@@ -1023,8 +1034,8 @@ model gl_entries {
   @@index([journal_id])
   @@index([account_id])
   @@index([account_id, created_at], map: "idx_gl_entries_account_created_at")
-  @@map("gl_entries")
   @@index([tenant_id])
+  @@map("gl_entries")
 }
 
 model gl_fx_rates {
@@ -1084,11 +1095,11 @@ model gl_batch_runs {
 }
 
 model gl_accounting_batches {
-  id                   Int       @id @default(autoincrement())
-  tenant_id            String    @default("default")
+  id                   Int      @id @default(autoincrement())
+  tenant_id            String   @default("default")
   batch_type           String
   effective_date       DateTime @db.Timestamptz(3)
-  status               String    @default("pending")
+  status               String   @default("pending")
   triggered_by_user_id Int?
   note                 String?
   created_at           DateTime @db.Timestamptz(3)
@@ -1144,7 +1155,7 @@ model gl_trial_balance_snapshots {
 
 model gl_coa_versions {
   id                   Int       @id @default(autoincrement())
-  tenant_id   String   @default("default")
+  tenant_id            String    @default("default")
   version_code         String    @unique
   name                 String
   status               String    @default("draft")
@@ -1161,13 +1172,13 @@ model gl_coa_versions {
   @@index([status])
   @@index([parent_version_id])
   @@index([created_by_user_id])
-  @@map("gl_coa_versions")
   @@index([tenant_id])
+  @@map("gl_coa_versions")
 }
 
 model gl_coa_accounts {
   id                 Int      @id @default(autoincrement())
-  tenant_id   String   @default("default")
+  tenant_id          String   @default("default")
   coa_version_id     Int
   base_account_id    Int?
   code               String
@@ -1182,8 +1193,8 @@ model gl_coa_accounts {
   @@unique([coa_version_id, code])
   @@index([coa_version_id])
   @@index([base_account_id])
-  @@map("gl_coa_accounts")
   @@index([tenant_id])
+  @@map("gl_coa_accounts")
 }
 
 model gl_suspense_cases {
@@ -1216,14 +1227,14 @@ model gl_suspense_cases {
   @@index([client_id])
   @@index([loan_id])
   @@index([external_reference])
-  @@map("gl_suspense_cases")
   @@index([tenant_id])
+  @@map("gl_suspense_cases")
 }
 
 model gl_suspense_allocations {
   id                           Int      @id @default(autoincrement())
   suspense_case_id             Int
-  tenant_id   String   @default("default")
+  tenant_id                    String   @default("default")
   journal_id                   Int
   target_account_code          String
   allocated_transaction_amount Decimal @db.Decimal(18,4)
@@ -1246,7 +1257,7 @@ model gl_suspense_allocations {
 
 model password_resets {
   id         Int       @id @default(autoincrement())
-  tenant_id   String   @default("default")
+  tenant_id  String    @default("default")
   user_id    Int
   token_hash String    @unique
   expires_at DateTime @db.Timestamptz(3)
@@ -1256,8 +1267,9 @@ model password_resets {
   user users @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([user_id])
-  @@map("password_resets")
   @@index([tenant_id])
+  @@index([tenant_id, user_id], map: "idx_password_resets_tenant_user_id")
+  @@map("password_resets")
 }
 
 model audit_logs {
@@ -1306,6 +1318,7 @@ model guarantors {
   @@index([branch_id])
   @@index([created_by_user_id])
   @@index([tenant_id, branch_id], map: "idx_guarantors_tenant_branch")
+  @@index([tenant_id], map: "idx_guarantors_tenant_id_rls")
   @@map("guarantors")
 }
 
@@ -1331,6 +1344,7 @@ model loan_guarantors {
   @@index([created_by_user_id])
   @@index([tenant_id, loan_id], map: "idx_loan_guarantors_tenant_loan")
   @@index([tenant_id, guarantor_id], map: "idx_loan_guarantors_tenant_guarantor")
+  @@index([tenant_id], map: "idx_loan_guarantors_tenant_id_rls")
   @@map("loan_guarantors")
 }
 
@@ -1367,6 +1381,7 @@ model collateral_assets {
   @@index([created_by_user_id])
   @@index([tenant_id, branch_id], map: "idx_collateral_assets_tenant_branch")
   @@index([tenant_id, status], map: "idx_collateral_assets_tenant_status")
+  @@index([tenant_id], map: "idx_collateral_assets_tenant_id_rls")
   @@map("collateral_assets")
 }
 
@@ -1379,7 +1394,7 @@ model loan_collaterals {
   note                String?
   created_by_user_id  Int?
   created_at          DateTime @db.Timestamptz(3)
-  tenant_id           String    @default("default")
+  tenant_id           String   @default("default")
 
   loan             loans             @relation(fields: [loan_id], references: [id], onDelete: Cascade)
   collateral_asset collateral_assets @relation(fields: [collateral_asset_id], references: [id], onDelete: Cascade)
@@ -1391,21 +1406,22 @@ model loan_collaterals {
   @@index([created_by_user_id])
   @@index([tenant_id, loan_id], map: "idx_loan_collaterals_tenant_loan")
   @@index([tenant_id, collateral_asset_id], map: "idx_loan_collaterals_tenant_asset")
+  @@index([tenant_id], map: "idx_loan_collaterals_tenant_id_rls")
   @@map("loan_collaterals")
 }
 
 model client_profile_versions {
-  id                 Int      @id @default(autoincrement())
-  tenant_id          String   @default("default")
-  client_id          Int
-  version_number     Int
+  id                  Int      @id @default(autoincrement())
+  tenant_id           String   @default("default")
+  client_id           Int
+  version_number      Int
   based_on_refresh_id Int?
-  snapshot_json      String
-  note               String?
-  created_by_user_id Int?
+  snapshot_json       String
+  note                String?
+  created_by_user_id  Int?
   approved_by_user_id Int?
-  effective_from     DateTime @db.Timestamptz(3)
-  created_at         DateTime @db.Timestamptz(3)
+  effective_from      DateTime @db.Timestamptz(3)
+  created_at          DateTime @db.Timestamptz(3)
 
   client           clients @relation(fields: [client_id], references: [id], onDelete: Cascade)
   created_by_user  users?  @relation("ClientProfileVersionCreatedByUser", fields: [created_by_user_id], references: [id], onDelete: SetNull)
@@ -1418,38 +1434,38 @@ model client_profile_versions {
 }
 
 model client_profile_refreshes {
-  id                     Int      @id @default(autoincrement())
-  tenant_id              String   @default("default")
-  client_id              Int
-  based_on_version_id    Int?
+  id                      Int       @id @default(autoincrement())
+  tenant_id               String    @default("default")
+  client_id               Int
+  based_on_version_id     Int?
   based_on_version_number Int?
-  approved_version_id    Int?
-  status                 String   @default("draft")
-  priority_status        String   @default("normal")
-  requested_by_user_id   Int?
-  assigned_to_user_id    Int?
-  submitted_by_user_id   Int?
-  reviewed_by_user_id    Int?
-  requested_note         String?
-  submission_note        String?
-  review_note            String?
-  locked_fields_json     String?
-  editable_fields_json   String?
-  active_snapshot_json   String
-  draft_snapshot_json    String
-  requested_at           DateTime @db.Timestamptz(3)
-  submitted_at           DateTime? @db.Timestamptz(3)
-  reviewed_at            DateTime? @db.Timestamptz(3)
-  approved_at            DateTime? @db.Timestamptz(3)
-  created_at             DateTime @db.Timestamptz(3)
-  updated_at             DateTime @db.Timestamptz(3)
-  pushback_count         Int      @default(0)
+  approved_version_id     Int?
+  status                  String    @default("draft")
+  priority_status         String    @default("normal")
+  requested_by_user_id    Int?
+  assigned_to_user_id     Int?
+  submitted_by_user_id    Int?
+  reviewed_by_user_id     Int?
+  requested_note          String?
+  submission_note         String?
+  review_note             String?
+  locked_fields_json      String?
+  editable_fields_json    String?
+  active_snapshot_json    String
+  draft_snapshot_json     String
+  requested_at            DateTime @db.Timestamptz(3)
+  submitted_at            DateTime? @db.Timestamptz(3)
+  reviewed_at             DateTime? @db.Timestamptz(3)
+  approved_at             DateTime? @db.Timestamptz(3)
+  created_at              DateTime @db.Timestamptz(3)
+  updated_at              DateTime @db.Timestamptz(3)
+  pushback_count          Int       @default(0)
 
-  client            clients                        @relation(fields: [client_id], references: [id], onDelete: Cascade)
-  requested_by_user users?                         @relation("ClientProfileRefreshRequestedByUser", fields: [requested_by_user_id], references: [id], onDelete: SetNull)
-  assigned_to_user  users?                         @relation("ClientProfileRefreshAssignedToUser", fields: [assigned_to_user_id], references: [id], onDelete: SetNull)
-  submitted_by_user users?                         @relation("ClientProfileRefreshSubmittedByUser", fields: [submitted_by_user_id], references: [id], onDelete: SetNull)
-  reviewed_by_user  users?                         @relation("ClientProfileRefreshReviewedByUser", fields: [reviewed_by_user_id], references: [id], onDelete: SetNull)
+  client            clients                           @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  requested_by_user users?                            @relation("ClientProfileRefreshRequestedByUser", fields: [requested_by_user_id], references: [id], onDelete: SetNull)
+  assigned_to_user  users?                            @relation("ClientProfileRefreshAssignedToUser", fields: [assigned_to_user_id], references: [id], onDelete: SetNull)
+  submitted_by_user users?                            @relation("ClientProfileRefreshSubmittedByUser", fields: [submitted_by_user_id], references: [id], onDelete: SetNull)
+  reviewed_by_user  users?                            @relation("ClientProfileRefreshReviewedByUser", fields: [reviewed_by_user_id], references: [id], onDelete: SetNull)
   events            client_profile_refresh_events[]
   feedback          client_profile_refresh_feedback[]
 
@@ -1459,21 +1475,21 @@ model client_profile_refreshes {
 }
 
 model client_profile_refresh_events {
-  id                   Int      @id @default(autoincrement())
-  tenant_id            String   @default("default")
-  refresh_id           Int
-  event_type           String
-  field_path           String?
-  actor_user_id        Int?
-  previous_value_json  String?
-  next_value_json      String?
-  reason               String?
-  gps_latitude         Float?
-  gps_longitude        Float?
-  gps_accuracy_meters  Float?
-  device_captured_at   DateTime? @db.Timestamptz(3)
-  metadata_json        String?
-  created_at           DateTime @db.Timestamptz(3)
+  id                  Int       @id @default(autoincrement())
+  tenant_id           String    @default("default")
+  refresh_id          Int
+  event_type          String
+  field_path          String?
+  actor_user_id       Int?
+  previous_value_json String?
+  next_value_json     String?
+  reason              String?
+  gps_latitude        Float?
+  gps_longitude       Float?
+  gps_accuracy_meters Float?
+  device_captured_at  DateTime? @db.Timestamptz(3)
+  metadata_json       String?
+  created_at          DateTime @db.Timestamptz(3)
 
   refresh    client_profile_refreshes @relation(fields: [refresh_id], references: [id], onDelete: Cascade)
   actor_user users?                   @relation("ClientProfileRefreshEventActorUser", fields: [actor_user_id], references: [id], onDelete: SetNull)
@@ -1483,8 +1499,8 @@ model client_profile_refresh_events {
 }
 
 model client_profile_refresh_feedback {
-  id                  Int      @id @default(autoincrement())
-  tenant_id           String   @default("default")
+  id                  Int       @id @default(autoincrement())
+  tenant_id           String    @default("default")
   refresh_id          Int
   field_path          String
   reason_code         String?
@@ -1493,7 +1509,7 @@ model client_profile_refresh_feedback {
   resolved_by_user_id Int?
   flagged_at          DateTime @db.Timestamptz(3)
   resolved_at         DateTime? @db.Timestamptz(3)
-  status              String   @default("open")
+  status              String    @default("open")
 
   refresh          client_profile_refreshes @relation(fields: [refresh_id], references: [id], onDelete: Cascade)
   flagged_by_user  users?                   @relation("ClientProfileRefreshFeedbackFlaggedByUser", fields: [flagged_by_user_id], references: [id], onDelete: SetNull)
@@ -1510,14 +1526,14 @@ model client_profile_refresh_feedback {
 // (loan_id, client_idempotency_key) is the source-of-truth dedup lock.
 // ---------------------------------------------------------------------------
 model repayment_idempotency_keys {
-  id                    Int      @id @default(autoincrement())
-  tenant_id             String   @default("default")
-  loan_id               Int
+  id                     Int      @id @default(autoincrement())
+  tenant_id              String   @default("default")
+  loan_id                Int
   client_idempotency_key String
-  repayment_id          Int?
-  request_amount        Decimal @db.Decimal(18,4)
-  created_at            DateTime @db.Timestamptz(3)
-  updated_at            DateTime @db.Timestamptz(3)
+  repayment_id           Int?
+  request_amount         Decimal @db.Decimal(18,4)
+  created_at             DateTime @db.Timestamptz(3)
+  updated_at             DateTime @db.Timestamptz(3)
 
   loan      loans       @relation(fields: [loan_id], references: [id], onDelete: Cascade)
   repayment repayments? @relation(fields: [repayment_id], references: [id], onDelete: SetNull)
@@ -1551,12 +1567,13 @@ model loan_overpayment_credits {
   loan      loans      @relation(fields: [loan_id], references: [id], onDelete: Cascade)
   repayment repayments @relation(fields: [repayment_id], references: [id], onDelete: Cascade)
 
+  @@unique([repayment_id], map: "idx_loan_overpayment_credit_repayment_id")
   @@index([loan_id])
   @@index([repayment_id])
   @@index([client_id])
   @@index([status], map: "idx_overpayment_credits_status")
   @@index([tenant_id], map: "idx_loan_overpayment_credits_tenant_id")
-  @@unique([repayment_id], map: "idx_loan_overpayment_credit_repayment_id")
+  @@index([tenant_id, loan_id], map: "idx_loan_overpayment_credits_tenant_loan")
   @@map("loan_overpayment_credits")
 }
 
@@ -1576,6 +1593,9 @@ model organizations {
   created_at         DateTime @db.Timestamptz(3)
   updated_at         DateTime @db.Timestamptz(3)
 
+  branches branches[] @relation("BranchOrganization")
+  users    users[]    @relation("UserOrganization")
+
   @@unique([tenant_id, code], map: "organizations_tenant_code_key")
   @@index([tenant_id, org_type], map: "idx_organizations_tenant_type")
   @@map("organizations")
@@ -1592,6 +1612,8 @@ model branch_ownership_events {
   reason               String?
   actor_user_id        Int?
   created_at           DateTime @db.Timestamptz(3)
+
+  branch branches @relation("BranchOwnershipEventBranch", fields: [branch_id], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([tenant_id, branch_id], map: "idx_branch_ownership_events_branch")
   @@map("branch_ownership_events")

@@ -48,7 +48,7 @@ test("collection action type migration preserves history and allows distinct rec
 test("PostgreSQL constrains new collection action types without rewriting historical rows", async () => {
   const fs = await import("node:fs/promises");
   const migrationSql = await fs.readFile(
-    new URL("../prisma/postgres/migrations/20261209000003_collection_action_types/migration.sql", import.meta.url),
+    new URL("../prisma/postgres/migrations/20261213000000_postgres_baseline/migration.sql", import.meta.url),
     "utf8",
   );
 

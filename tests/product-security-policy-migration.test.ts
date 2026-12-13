@@ -46,7 +46,7 @@ test("product security policy migration preserves rows and applies legacy defaul
 test("PostgreSQL product security migration adds all four backward-compatible defaults", async () => {
   const fs = await import("node:fs/promises");
   const migrationSql = await fs.readFile(
-    new URL("../prisma/postgres/migrations/20261209000001_product_security_policy/migration.sql", import.meta.url),
+    new URL("../prisma/postgres/migrations/20261213000000_postgres_baseline/migration.sql", import.meta.url),
     "utf8",
   );
 

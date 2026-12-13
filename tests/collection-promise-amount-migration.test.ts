@@ -27,7 +27,7 @@ test("collection promise amount migration preserves existing actions and is idem
 test("PostgreSQL collection promise migration adds an optional decimal amount", async () => {
   const fs = await import("node:fs/promises");
   const migrationSql = await fs.readFile(
-    new URL("../prisma/postgres/migrations/20261209000002_collection_promise_amount/migration.sql", import.meta.url),
+    new URL("../prisma/postgres/migrations/20261213000000_postgres_baseline/migration.sql", import.meta.url),
     "utf8",
   );
 

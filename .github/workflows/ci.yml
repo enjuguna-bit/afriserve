@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   push:
@@ -60,11 +60,18 @@ jobs:
           DATABASE_URL: file:./data/ci-migrations.db
         run: npm run ci:prisma-check:sqlite
 
+      - name: Create Postgres shadow database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d afriserve_ci -c "CREATE DATABASE afriserve_ci_shadow"
+
       - name: Check Postgres schema drift
         env:
           DB_CLIENT: postgres
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/afriserve_ci?schema=public
-          SHADOW_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/afriserve_ci?schema=shadow
+          # A separate database: with ?schema=shadow the replayed migrations land
+          # in schema "shadow" and every table reads as missing from "public".
+          SHADOW_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/afriserve_ci_shadow?schema=public
         run: npm run ci:prisma-check:postgres
 
       - name: Run tests on SQLite

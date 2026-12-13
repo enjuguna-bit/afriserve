@@ -55,7 +55,7 @@ test("recovery officer migration preserves loans and backfills only same-tenant 
 test("PostgreSQL recovery assignment migration adds tenant-indexed nullable owner reference", async () => {
   const fs = await import("node:fs/promises");
   const migrationSql = await fs.readFile(
-    new URL("../prisma/postgres/migrations/20261209000004_recovery_officer_assignment/migration.sql", import.meta.url),
+    new URL("../prisma/postgres/migrations/20261213000000_postgres_baseline/migration.sql", import.meta.url),
     "utf8",
   );
 
