@@ -11,6 +11,11 @@ export type AdminUser = {
   branch_name: string | null
   region_name: string | null
   assigned_branch_ids: number[]
+  /** HQ / franchise ownership (2026-12-13). */
+  organization_id?: number | null
+  organization_name?: string | null
+  organization_type?: 'hq' | 'franchise' | null
+  branch_ownership_type?: 'hq' | 'franchise' | 'unclassified' | null
   created_at: string
 }
 

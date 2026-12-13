@@ -139,6 +139,11 @@ test("HQ and franchise ownership drives scope, monitor access and monitor figure
     // Move it back so investor A keeps two branches for the scope checks below.
     const back = await api(baseUrl, `/api/branches/${naivashaId}/ownership`, as(hq, { method: "POST", body: { organizationId: orgAId, reason: "Sale cancelled" } }));
     assert.equal(back.status, 200, JSON.stringify(back.data));
+    // A branch with ownership decisions on record cannot be permanently deleted;
+    // an unused branch with only its creation row can (tests/admin-deletion.test.ts).
+    const deleteTransferred = await api(baseUrl, `/api/branches/${naivashaId}/permanent`, as(hq, { method: "DELETE" }));
+    assert.equal(deleteTransferred.status, 409, JSON.stringify(deleteTransferred.data));
+    assert.equal(deleteTransferred.data.dependencies.ownershipChanges, 2);
 
     // 7. Scope: investors see only their organization's branches.
     const idsOf = (data: any) => (data?.data || data?.rows || data || []).map((row: any) => Number(row.id)).sort((a: number, b: number) => a - b);
@@ -242,6 +247,11 @@ test("HQ and franchise ownership drives scope, monitor access and monitor figure
     assert.equal(round2((byOrg.get(orgAId) as any).disbursed_amount), expected.orgADisbursed);
     assert.equal(round2((byOrg.get(orgBId) as any).disbursed_amount), expected.orgBDisbursed);
     assert.equal(round2((byOrg.get(hqOrgId) as any).disbursed_amount), expected.hqDisbursed);
+    // Names and types must survive rounding: the Monitor ranks organizations by name.
+    assert.equal((byOrg.get(orgAId) as any).organization_name, "Nakuru Ventures");
+    assert.equal((byOrg.get(orgAId) as any).ownership_type, "franchise");
+    assert.equal((byOrg.get(hqOrgId) as any).ownership_type, "hq");
+    assert.equal(Number((byOrg.get(orgBId) as any).organization_id), orgBId);
 
     const hqView = await overview(ceo, "&ownership=hq");
     assert.deepEqual(hqView.rows.map((row: any) => Number(row.branch_id)), [moloId], "HQ view lists only HQ branches");

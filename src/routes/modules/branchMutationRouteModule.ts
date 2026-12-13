@@ -790,6 +790,15 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
     }
   });
 
+  async function countOwnershipDecisions(branchId: number): Promise<number> {
+    const row = await get(
+      `SELECT COUNT(*) AS total FROM branch_ownership_events
+       WHERE branch_id = ? AND tenant_id = ? AND source NOT IN ('hq_workflow', 'organization_workflow')`,
+      [branchId, getCurrentTenantId()],
+    );
+    return Number(row?.total || 0);
+  }
+
   app.delete("/api/branches/:id/permanent", authenticate, authorize("admin"), async (req, res, next) => {
     try {
       const branchId = parseId(req.params.id);
@@ -805,10 +814,14 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
       }
 
       const dependencies = await getBranchDeletionDependencies(branchId);
-      if (hasDeletionDependencies(dependencies)) {
+      // Ownership history (2026-12-13): the "branch created" row alone does not make a
+      // branch used, but an assignment or transfer is a recorded decision and blocks
+      // permanent deletion like any other linked record.
+      const ownershipChanges = await countOwnershipDecisions(branchId);
+      if (hasDeletionDependencies(dependencies) || ownershipChanges > 0) {
         res.status(409).json({
           message: "Cannot permanently delete branch with linked records. Reassign or remove linked records first.",
-          dependencies,
+          dependencies: ownershipChanges > 0 ? { ...dependencies, ownershipChanges } : dependencies,
         });
         return;
       }
@@ -824,13 +837,24 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
           throw error;
         }
         const currentDependencies = await getBranchDeletionDependencies(branchId);
-        if (hasDeletionDependencies(currentDependencies)) {
+        const currentOwnershipChanges = await countOwnershipDecisions(branchId);
+        if (currentOwnershipChanges > 0) {
+          (currentDependencies as Record<string, number>).ownershipChanges = currentOwnershipChanges;
+        }
+        if (hasDeletionDependencies(currentDependencies) || currentOwnershipChanges > 0) {
           const error = new Error("Cannot permanently delete branch with linked records. Reassign or remove linked records first.");
           (error as Error & { status?: number; dependencies?: Record<string, number> }).status = 409;
           (error as Error & { dependencies?: Record<string, number> }).dependencies = currentDependencies;
           throw error;
         }
         await run("UPDATE hierarchy_events SET branch_id = NULL WHERE branch_id = ?", [branchId]);
+        // Only creation rows remain (checked above); they are copied into the audit entry.
+        const creationEvents = await all(
+          `SELECT id, to_organization_id, source, reason, actor_user_id, created_at
+           FROM branch_ownership_events WHERE branch_id = ? AND tenant_id = ?`,
+          [branchId, getCurrentTenantId()],
+        );
+        await run("DELETE FROM branch_ownership_events WHERE branch_id = ? AND tenant_id = ?", [branchId, getCurrentTenantId()]);
         await run("DELETE FROM branches WHERE id = ? AND tenant_id = ?", [branchId, getCurrentTenantId()]);
         await writeAuditLog({
           userId: req.user.sub,
@@ -842,6 +866,7 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
             code: branch.code,
             regionId: branch.region_id,
             permanent: true,
+            ownershipHistory: creationEvents,
           }),
           ipAddress: req.ip,
         });

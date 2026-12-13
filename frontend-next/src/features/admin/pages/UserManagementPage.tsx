@@ -15,6 +15,14 @@ import { formatDisplayText } from '../../../utils/displayFormatting'
 import { buildBranchAreaOptions } from '../utils/branchAssignment'
 import styles from './UserManagementPage.module.css'
 import { getApiErrorMessage } from '../../../utils/apiErrors'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { OwnershipBadge } from '../../../components/common/OwnershipBadge'
+import { linkUserOrganization, listOrganizations } from '../../../services/organizationService'
+import { queryPolicies } from '../../../services/queryPolicies'
+import { queryKeys } from '../../../services/queryKeys'
+
+/** Roles whose visibility comes from an organization link (HQ / franchise, 2026-12-13). */
+const ORGANIZATION_LINKED_ROLES = new Set(['investor', 'partner'])
 
 type CreateUserFormState = {
   fullName: string
@@ -77,6 +85,21 @@ export function UserManagementPage() {
   })
 
   const usersQuery = useUsers({ limit: 100, offset: 0, search: search || undefined })
+  const queryClient = useQueryClient()
+  const organizationsQuery = useQuery({
+    queryKey: ['admin', 'organizations'],
+    queryFn: listOrganizations,
+    ...queryPolicies.list,
+  })
+  const organizations = organizationsQuery.data?.organizations ?? []
+  const linkOrganizationMutation = useMutation({
+    mutationFn: ({ userId, organizationId }: { userId: number; organizationId: number | null }) => (
+      linkUserOrganization(userId, { organizationId, reason: 'Linked from user management' })
+    ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.admin.all })
+    },
+  })
   const rolesQuery = useUserRoles()
   const branchesQuery = useActiveBranches()
   const activateUserMutation = useActivateUser()
@@ -331,6 +354,7 @@ export function UserManagementPage() {
               <th>Name</th>
               <th>Role</th>
               <th>Branch</th>
+              <th>Organization</th>
               <th>Status</th>
               <th>Actions</th>
             </tr>
@@ -348,6 +372,37 @@ export function UserManagementPage() {
                   <td>{displayName}</td>
                   <td>{roleLabel}</td>
                   <td>{formatDisplayText(user.branch_name)}</td>
+                  <td>
+                    {ORGANIZATION_LINKED_ROLES.has(String(user.role || '').toLowerCase()) ? (
+                      <select
+                        aria-label={`Organization for ${displayName}`}
+                        value={user.organization_id ? String(user.organization_id) : ''}
+                        disabled={linkOrganizationMutation.isPending}
+                        onChange={(event) => {
+                          const organizationId = event.target.value ? Number(event.target.value) : null
+                          linkOrganizationMutation.mutate({ userId: user.id, organizationId }, {
+                            onSuccess: () => {
+                              pushToast({ type: 'success', message: `${displayName} ${organizationId ? 'linked to the organization' : 'unlinked'}. They must sign in again.` })
+                            },
+                            onError: (error) => {
+                              pushToast({ type: 'error', message: getApiErrorMessage(error, `Failed to update ${displayName}'s organization.`) })
+                            },
+                          })
+                        }}
+                      >
+                        <option value="">Not linked (sees assigned branches only)</option>
+                        {organizations.map((organization) => (
+                          <option key={organization.id} value={organization.id}>
+                            {organization.org_type === 'hq' ? `${organization.name} (HQ)` : organization.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : user.branch_id ? (
+                      <OwnershipBadge type={user.branch_ownership_type} short />
+                    ) : (
+                      <span className={styles.subtle}>Network</span>
+                    )}
+                  </td>
                   <td>{user.is_active === 1 ? 'active' : 'inactive'}</td>
                   <td>
                     <div className={styles.actions}>

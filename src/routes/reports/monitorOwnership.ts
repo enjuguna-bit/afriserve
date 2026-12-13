@@ -168,14 +168,18 @@ export function buildOwnershipContributions(rows: Row[], metricKeys: string[]) {
       add(entry as Record<string, number>, row);
     }
   }
-  const finish = (values: Record<string, number>) => Object.fromEntries(
-    Object.entries(values).map(([key, value]) => [key, key.endsWith("_count") || key === "branch_count" ? value : round2(value)]),
+  // Rounds amounts only: names, types and counts pass through unchanged.
+  const finish = (values: Record<string, unknown>) => Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [
+      key,
+      typeof value !== "number" || key.endsWith("_count") || key === "branch_count" || key === "organization_id" ? value : round2(value),
+    ]),
   );
   return {
     network: finish(network),
     hq: finish(byType.hq),
     franchise: finish(byType.franchise),
     unclassified: finish(byType.unclassified),
-    byOrganization: [...byOrganization.values()].map((entry) => ({ ...entry, ...finish(entry as Record<string, number>) })),
+    byOrganization: [...byOrganization.values()].map((entry) => finish(entry as Record<string, unknown>)),
   };
 }

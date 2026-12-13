@@ -19,7 +19,16 @@ type AuthUser = {
 type MonitorRow = Record<string, any>;
 
 type MonitorPeriod = "daily" | "monthly";
-type MonitorSection = "Performance" | "Collections" | "Channel" | "Risk" | "Income";
+type MonitorSection = "Ownership" | "Performance" | "Collections" | "Channel" | "Risk" | "Income";
+type MonitorPerspective = "network" | "hq" | "franchise";
+
+type MonitorAccess = {
+  allowed: boolean;
+  role: string | null;
+  scopeLevel: string | null;
+  organizationId: number | null;
+  perspectives: MonitorPerspective[];
+};
 type MonitorCardTone = "accent" | "navy" | "gold" | "danger";
 
 type MonitorResponse = {
@@ -43,7 +52,12 @@ type DirectoryResponse = {
     branch_id: number;
     branch_name: string;
     branch_code?: string | null;
+    ownership_type?: string | null;
+    organization_id?: number | null;
+    organization_name?: string | null;
   }>;
+  organizations?: Array<{ id: number; name: string | null; ownership_type: string; branch_count: number }>;
+  unclassifiedBranchCount?: number;
   officers: Array<{
     id: number;
     label: string;
@@ -100,7 +114,44 @@ const timestampFormatter = new Intl.DateTimeFormat("en-KE", {
   timeZone: "Africa/Nairobi",
 });
 
+const ownershipColumns: MonitorPage["tableColumns"] = [
+  { key: "label", label: "Branch", kind: "text" },
+  { key: "ownership_label", label: "Ownership", kind: "text" },
+  { key: "organization_name", label: "Organization", kind: "text" },
+  { key: "disbursed_amount", label: "Disbursed", kind: "money" },
+  { key: "collected_amount", label: "Collected", kind: "money" },
+  { key: "collection_rate", label: "Collection rate", kind: "percent" },
+  { key: "total_income", label: "Income", kind: "money" },
+  { key: "outstanding_balance", label: "Outstanding", kind: "money" },
+  { key: "arrears_amount", label: "Arrears", kind: "money" },
+  { key: "par30_ratio", label: "PAR30", kind: "percent" },
+  { key: "active_borrowers", label: "Active borrowers" },
+  { key: "new_borrowers", label: "New borrowers" },
+];
+
 const pages: MonitorPage[] = [
+  {
+    key: "ownership-monthly",
+    section: "Ownership",
+    label: "HQ vs Franchise",
+    description: "Head Office and franchise performance side by side, with each organization's contribution to the network.",
+    endpoint: "/reports/monitor/ownership-overview",
+    period: "monthly",
+    chartMetric: "disbursed_amount",
+    chartLabel: "Disbursed",
+    tableColumns: ownershipColumns,
+  },
+  {
+    key: "ownership-daily",
+    section: "Ownership",
+    label: "HQ vs Franchise Today",
+    description: "Today's HQ and franchise flows; portfolio, arrears and PAR are as at now.",
+    endpoint: "/reports/monitor/ownership-overview",
+    period: "daily",
+    chartMetric: "disbursed_amount",
+    chartLabel: "Disbursed",
+    tableColumns: ownershipColumns,
+  },
   {
     key: "daily-branch-disbursements",
     section: "Performance",
@@ -351,9 +402,22 @@ const pages: MonitorPage[] = [
   },
 ];
 
+// Credentials live in sessionStorage: they end with the browser tab. Older builds kept
+// them in localStorage, so those copies are removed on load.
+const sessionStore = window.sessionStorage;
+for (const legacyKey of [TOKEN_KEY, REFRESH_TOKEN_KEY, USER_KEY]) localStorage.removeItem(legacyKey);
+
+let unauthorizedHandler: ((message: string) => void) | null = null;
+
+function ownershipLabel(type: unknown, organizationName?: unknown): string {
+  if (type === "hq") return "HQ";
+  if (type === "franchise") return organizationName ? `Franchise · ${String(organizationName)}` : "Franchise";
+  return "Unclassified";
+}
+
 function loadStoredUser(): AuthUser | null {
   try {
-    const value = localStorage.getItem(USER_KEY);
+    const value = sessionStore.getItem(USER_KEY);
     return value ? JSON.parse(value) as AuthUser : null;
   } catch {
     return null;
@@ -487,6 +551,9 @@ function rowLabel(row: MonitorRow): string {
 }
 
 function rowSubLabel(row: MonitorRow, page: MonitorPage): string {
+  if (page.endpoint.includes("ownership-overview")) {
+    return [ownershipLabel(row.ownership_type, row.organization_name), row.branch_code].filter(Boolean).join(" | ");
+  }
   if (page.groupBy === "officer") {
     return row.branch_name ? `Branch ${row.branch_name}` : "Relationship officer";
   }
@@ -529,6 +596,42 @@ function buildSummaryCards(page: MonitorPage, summary: Record<string, any>, rows
   const totalFees = rows.reduce((sum, row) => sum + Number(row.fee_income || 0), 0);
   const highestMetric = rows.reduce((max, row) => Math.max(max, Number(row[page.chartMetric] || 0)), 0);
   const currentCount = Number(summary.total_count ?? summary.repayment_count ?? summary.crb_eligible ?? rows.length);
+
+  if (page.endpoint.includes("ownership-overview")) {
+    const totals = summary.totals || {};
+    const network = totals.network || {};
+    const hq = totals.hq || {};
+    const franchise = totals.franchise || {};
+    const reconciliation = summary.reconciliation || {};
+    return [
+      {
+        label: "Network disbursed",
+        value: money(network.disbursed_amount),
+        detail: `Outstanding ${money(network.outstanding_balance)} · PAR30 ${Number(network.par30_ratio || 0).toFixed(1)}%`,
+        tone: "navy",
+      },
+      {
+        label: "HQ disbursed",
+        value: money(hq.disbursed_amount),
+        detail: `${Number(summary.shares?.hq_disbursed || 0).toFixed(1)}% of network · collected ${money(hq.collected_amount)}`,
+        tone: "accent",
+      },
+      {
+        label: "Franchise disbursed",
+        value: money(franchise.disbursed_amount),
+        detail: `${Number(summary.shares?.franchise_disbursed || 0).toFixed(1)}% of network · collected ${money(franchise.collected_amount)}`,
+        tone: "gold",
+      },
+      {
+        label: "Reconciliation",
+        value: reconciliation.ok ? "Balanced" : "Check",
+        detail: reconciliation.ok
+          ? "HQ + franchise + unclassified = network = source loans"
+          : "Grouped totals differ from source totals; see the ownership table",
+        tone: reconciliation.ok ? "accent" : "danger",
+      },
+    ];
+  }
 
   if (page.endpoint.includes("collection-rate")) {
     const rate = Number(summary.collection_rate || 0);
@@ -680,7 +783,7 @@ function buildSummaryCards(page: MonitorPage, summary: Record<string, any>, rows
 }
 
 async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = localStorage.getItem(TOKEN_KEY);
+  const token = sessionStore.getItem(TOKEN_KEY);
   const headers = new Headers(options.headers || {});
   headers.set("Content-Type", "application/json");
   headers.set("X-Tenant-ID", getTenantId());
@@ -689,6 +792,11 @@ async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T
   }
 
   const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  if (response.status === 401 && !path.startsWith("/auth/login")) {
+    const message = "Your session has ended. Sign in again.";
+    unauthorizedHandler?.(message);
+    throw new Error(message);
+  }
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
     throw new Error(String(payload?.message || `Request failed with ${response.status}`));
@@ -697,13 +805,17 @@ async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T
 }
 
 async function apiDownload(path: string): Promise<void> {
-  const token = localStorage.getItem(TOKEN_KEY);
+  const token = sessionStore.getItem(TOKEN_KEY);
   const response = await fetch(`${API_BASE}${path}`, {
     headers: {
       Authorization: token ? `Bearer ${token}` : "",
       "X-Tenant-ID": getTenantId(),
     },
   });
+  if (response.status === 401) {
+    unauthorizedHandler?.("Your session has ended. Sign in again.");
+    throw new Error("Your session has ended. Sign in again.");
+  }
   if (!response.ok) {
     throw new Error(`Download failed with ${response.status}`);
   }
@@ -725,8 +837,12 @@ function queryPath(
   branchId: string,
   officerId: string,
   format?: string,
+  perspective: MonitorPerspective = "network",
+  organizationId = "all",
 ): string {
   const params = new URLSearchParams();
+  if (perspective !== "network") params.set("ownership", perspective);
+  if (organizationId !== "all") params.set("organizationId", organizationId);
   params.set("period", page.period);
   params.set("dateFrom", dateBoundaryIso(dateFrom, "start"));
   params.set("dateTo", dateBoundaryIso(dateTo, "end"));
@@ -789,7 +905,7 @@ function SectionedNav({
   );
 }
 
-function LoginView({ onLogin }: { onLogin: (user: AuthUser, token: string, refreshToken?: string) => void }) {
+function LoginView({ onLogin, notice }: { onLogin: (user: AuthUser, token: string, refreshToken?: string) => void; notice?: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [tenantId, setTenantIdInput] = useState(getTenantId());
@@ -822,7 +938,7 @@ function LoginView({ onLogin }: { onLogin: (user: AuthUser, token: string, refre
         </div>
         <div className="login-brand-copy">
           <h1>Afriserve Monitor</h1>
-          <p>Daily and monthly branch intelligence tuned to the Nairobi business day.</p>
+          <p>HQ, franchise and network performance, tuned to the Nairobi business day. Access is limited to authorised monitoring staff.</p>
           <ul className="login-points">
             <li>Branch, RO, collections, income, risk, and channel performance in one surface.</li>
             <li>Operational branch visibility only, with report windows anchored to business time.</li>
@@ -861,7 +977,7 @@ function LoginView({ onLogin }: { onLogin: (user: AuthUser, token: string, refre
             autoComplete="current-password"
           />
         </label>
-        {error && <p className="form-error">{error}</p>}
+        {(error || notice) && <p className="form-error" role="alert">{error || notice}</p>}
         <button type="submit" disabled={isSubmitting} className="primary-button">
           {isSubmitting ? "Signing in..." : "Continue"}
         </button>
@@ -1056,8 +1172,125 @@ function MonitorTable({
   );
 }
 
+function OwnershipPanel({ summary, onSelectOrganization }: {
+  summary: Record<string, any>;
+  onSelectOrganization: (organizationId: string) => void;
+}) {
+  const totals = summary.totals || {};
+  const groups: Array<{ key: string; label: string; values: Record<string, any> }> = [
+    { key: "network", label: "Entire network", values: totals.network || {} },
+    { key: "hq", label: "HQ operations", values: totals.hq || {} },
+    { key: "franchise", label: "Franchise operations", values: totals.franchise || {} },
+  ];
+  if (Number(totals.unclassified?.branch_count || 0) > 0) {
+    groups.push({ key: "unclassified", label: "Unclassified (awaiting review)", values: totals.unclassified });
+  }
+  const organizations: Array<Record<string, any>> = summary.organizations || [];
+  const reconciliation = summary.reconciliation || {};
+  return (
+    <section className="ownership-panel" aria-label="HQ and franchise contributions">
+      <div className="panel-header">
+        <div>
+          <h2>HQ vs Franchise</h2>
+          <p>Flows are for the selected window; outstanding, arrears and PAR30 are as at now.</p>
+        </div>
+      </div>
+      <div className="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Operations</th>
+              <th>Branches</th>
+              <th>Disbursed</th>
+              <th>Collected</th>
+              <th>Collection rate</th>
+              <th>Income</th>
+              <th>Outstanding</th>
+              <th>Arrears</th>
+              <th>PAR30</th>
+              <th>Active borrowers</th>
+            </tr>
+          </thead>
+          <tbody>
+            {groups.map((group) => (
+              <tr key={group.key} className={group.key === "network" ? "row-total" : undefined}>
+                <td><span className={`ownership-chip ownership-${group.key}`}>{group.label}</span></td>
+                <td>{group.key === "network" ? Number(summary.rows || 0) : Number(group.values.branch_count || 0)}</td>
+                <td>{money(group.values.disbursed_amount)}</td>
+                <td>{money(group.values.collected_amount)}</td>
+                <td>{group.values.collection_rate === null || group.values.collection_rate === undefined ? "—" : `${Number(group.values.collection_rate).toFixed(1)}%`}</td>
+                <td>{money(group.values.total_income)}</td>
+                <td>{money(group.values.outstanding_balance)}</td>
+                <td>{money(group.values.arrears_amount)}</td>
+                <td>{`${Number(group.values.par30_ratio || 0).toFixed(1)}%`}</td>
+                <td>{Number(group.values.active_borrowers || 0)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {organizations.length > 0 && (
+        <>
+          <h3 className="ownership-subhead">Organizations ranked by disbursement</h3>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Organization</th>
+                  <th>Branches</th>
+                  <th>Disbursed</th>
+                  <th>Share</th>
+                  <th>Collection rate</th>
+                  <th>Outstanding</th>
+                  <th>PAR30</th>
+                  <th>Income</th>
+                </tr>
+              </thead>
+              <tbody>
+                {organizations.map((organization, index) => (
+                  <tr key={organization.organization_id}>
+                    <td>{index + 1}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => onSelectOrganization(String(organization.organization_id))}
+                        title="Show only this organization"
+                      >
+                        {organization.organization_name || `Organization ${organization.organization_id}`}
+                      </button>
+                      <span className={`ownership-chip ownership-${organization.ownership_type}`}>{ownershipLabel(organization.ownership_type)}</span>
+                    </td>
+                    <td>{Number(organization.branch_count || 0)}</td>
+                    <td>{money(organization.disbursed_amount)}</td>
+                    <td>{`${Number(organization.share_of_network_disbursed || 0).toFixed(1)}%`}</td>
+                    <td>{organization.collection_rate === null || organization.collection_rate === undefined ? "—" : `${Number(organization.collection_rate).toFixed(1)}%`}</td>
+                    <td>{money(organization.outstanding_balance)}</td>
+                    <td>{`${Number(organization.par30_ratio || 0).toFixed(1)}%`}</td>
+                    <td>{money(organization.total_income)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      <p className={`reconciliation-line ${reconciliation.ok ? "ok" : "warn"}`}>
+        {reconciliation.ok
+          ? "Reconciled: HQ, franchise and unclassified add up to the network, and the network matches the source loans and repayments."
+          : `Reconciliation check failed: ${(reconciliation.checks || []).filter((check: any) => !check.ok).map((check: any) => `${check.metric} differs by ${money(check.difference)}`).join("; ") || "parts do not add up"}.`}
+      </p>
+    </section>
+  );
+}
+
 function App() {
-  const [token, setToken] = useState(localStorage.getItem(TOKEN_KEY));
+  const [token, setToken] = useState(sessionStore.getItem(TOKEN_KEY));
+  const [access, setAccess] = useState<MonitorAccess | null>(null);
+  const [loginNotice, setLoginNotice] = useState("");
+  const [perspective, setPerspective] = useState<MonitorPerspective>("network");
+  const [organizationId, setOrganizationId] = useState("all");
   const [user, setUser] = useState<AuthUser | null>(loadStoredUser());
   const [selectedKey, setSelectedKey] = useState(pages[0].key);
   const selectedPage = pages.find((page) => page.key === selectedKey) || pages[0];
@@ -1118,6 +1351,49 @@ function App() {
     };
   }, [selectedPage.period]);
 
+  function clearSession(notice = "") {
+    sessionStore.removeItem(TOKEN_KEY);
+    sessionStore.removeItem(REFRESH_TOKEN_KEY);
+    sessionStore.removeItem(USER_KEY);
+    setToken(null);
+    setUser(null);
+    setAccess(null);
+    setDirectory(null);
+    setReport(null);
+    setLoginNotice(notice);
+  }
+
+  useEffect(() => {
+    unauthorizedHandler = (message: string) => clearSession(message);
+    return () => {
+      unauthorizedHandler = null;
+    };
+  });
+
+  // The Monitor is for authorised monitoring staff only. The APIs enforce this on
+  // every request; checking once after sign-in gives a clear message instead of
+  // empty pages.
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    apiRequest<MonitorAccess>("/reports/monitor/access")
+      .then((payload) => {
+        if (!cancelled) setAccess(payload);
+      })
+      .catch((requestError) => {
+        if (cancelled) return;
+        const message = requestError instanceof Error ? requestError.message : "";
+        if (/forbidden|permission|not linked|scope/i.test(message)) {
+          clearSession("This account does not have access to the Monitor. Ask an administrator for Monitor access.");
+        } else {
+          setError(message || "Unable to confirm Monitor access.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
   useEffect(() => {
     if (!token) return;
     apiRequest<DirectoryResponse>("/reports/monitor/branches")
@@ -1125,11 +1401,37 @@ function App() {
       .catch((requestError) => setError(requestError instanceof Error ? requestError.message : "Unable to load monitor directory."));
   }, [token]);
 
+  const visibleBranches = useMemo(() => {
+    const branches = directory?.branches || [];
+    return branches.filter((branch) => {
+      if (organizationId !== "all") return String(branch.organization_id || "") === organizationId;
+      if (perspective === "network") return true;
+      return branch.ownership_type === perspective;
+    });
+  }, [directory?.branches, perspective, organizationId]);
+
+  const visibleOrganizations = useMemo(() => (
+    (directory?.organizations || []).filter((organization) => perspective === "network" || organization.ownership_type === perspective)
+  ), [directory?.organizations, perspective]);
+
+  useEffect(() => {
+    if (branchId !== "all" && !visibleBranches.some((branch) => String(branch.id) === branchId)) {
+      setBranchId("all");
+    }
+  }, [branchId, visibleBranches]);
+
+  useEffect(() => {
+    if (organizationId !== "all" && !visibleOrganizations.some((organization) => String(organization.id) === organizationId)) {
+      setOrganizationId("all");
+    }
+  }, [organizationId, visibleOrganizations]);
+
   const visibleOfficers = useMemo(() => {
-    const officers = directory?.officers || [];
+    const visibleBranchIds = new Set(visibleBranches.map((branch) => String(branch.id)));
+    const officers = (directory?.officers || []).filter((officer) => visibleBranchIds.has(String(officer.branch_id || "")));
     if (branchId === "all") return officers;
     return officers.filter((officer) => String(officer.branch_id || "") === branchId);
-  }, [branchId, directory?.officers]);
+  }, [branchId, directory?.officers, visibleBranches]);
 
   useEffect(() => {
     if (officerId === "all") return;
@@ -1139,14 +1441,14 @@ function App() {
   }, [officerId, visibleOfficers]);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || !access) return;
     if (dateFrom > dateTo) return;
     const controller = new AbortController();
     setIsLoading(true);
     setError("");
 
     apiRequest<MonitorResponse>(
-      queryPath(selectedPage, dateFrom, dateTo, branchId, officerId),
+      queryPath(selectedPage, dateFrom, dateTo, branchId, officerId, undefined, perspective, organizationId),
       { signal: controller.signal },
     )
       .then((payload) => {
@@ -1161,22 +1463,25 @@ function App() {
       .finally(() => setIsLoading(false));
 
     return () => controller.abort();
-  }, [token, selectedPage, dateFrom, dateTo, branchId, officerId, refreshNonce]);
+  }, [token, access, selectedPage, dateFrom, dateTo, branchId, officerId, perspective, organizationId, refreshNonce]);
 
   function handleLogin(nextUser: AuthUser, nextToken: string, refreshToken?: string) {
-    localStorage.setItem(TOKEN_KEY, nextToken);
-    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
-    if (refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+    sessionStore.setItem(TOKEN_KEY, nextToken);
+    sessionStore.setItem(USER_KEY, JSON.stringify(nextUser));
+    if (refreshToken) sessionStore.setItem(REFRESH_TOKEN_KEY, refreshToken);
+    setLoginNotice("");
     setToken(nextToken);
     setUser(nextUser);
   }
 
-  function logout() {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(REFRESH_TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-    setToken(null);
-    setUser(null);
+  async function logout() {
+    // Revoke the session on the server, then forget it locally either way.
+    try {
+      await apiRequest("/auth/logout", { method: "POST" });
+    } catch {
+      // A session that has already ended cannot be revoked twice.
+    }
+    clearSession("You have signed out.");
   }
 
   function resetWindow() {
@@ -1190,20 +1495,26 @@ function App() {
   }
 
   async function download(format: "csv" | "pdf" | "xlsx") {
-    await apiDownload(queryPath(selectedPage, dateFrom, dateTo, branchId, officerId, format));
+    await apiDownload(queryPath(selectedPage, dateFrom, dateTo, branchId, officerId, format, perspective, organizationId));
   }
 
   if (!token || !user) {
-    return <LoginView onLogin={handleLogin} />;
+    return <LoginView onLogin={handleLogin} notice={loginNotice} />;
   }
 
-  const rows = report?.rows || [];
+  const rows = (report?.rows || []).map((row) => (
+    row.ownership_type ? { ...row, ownership_label: ownershipLabel(row.ownership_type, row.organization_name) } : row
+  ));
+  const perspectives: MonitorPerspective[] = access?.perspectives?.length ? access.perspectives : ["network"];
+  const perspectiveLabel = organizationId !== "all"
+    ? (visibleOrganizations.find((organization) => String(organization.id) === organizationId)?.name || "Selected organization")
+    : perspective === "hq" ? "HQ only" : perspective === "franchise" ? "Franchise only" : "Entire network";
   const summary = report?.summary || {};
   const summaryCards = buildSummaryCards(selectedPage, summary, rows);
   const dateRangeError = dateFrom > dateTo ? "The start date must be on or before the end date." : "";
   const branchLabel = branchId === "all"
-    ? `All ${directory?.branches.length || 0} visible branches`
-    : (directory?.branches.find((branch) => String(branch.id) === branchId)?.branch_name || "Selected branch");
+    ? `All ${visibleBranches.length} visible branches`
+    : (visibleBranches.find((branch) => String(branch.id) === branchId)?.branch_name || "Selected branch");
   const officerLabel = officerId === "all"
     ? `All ${visibleOfficers.length || 0} visible ROs`
     : (visibleOfficers.find((officer) => String(officer.id) === officerId)?.officer_name || "Selected RO");
@@ -1231,7 +1542,7 @@ function App() {
 
         <SectionedNav selectedKey={selectedPage.key} onChange={setSelectedKey} />
 
-        <button type="button" className="logout-nav" onClick={logout}>Log out</button>
+        <button type="button" className="logout-nav" onClick={() => void logout()}>Log out</button>
       </aside>
 
       <section className="content">
@@ -1246,6 +1557,7 @@ function App() {
               </span>
               <span className="hero-chip">{formatWindowLabel(selectedPage.period, dateFrom, dateTo)}</span>
               <span className="hero-chip">Nairobi business time</span>
+              <span className={`hero-chip ownership-${organizationId !== "all" ? "franchise" : perspective}`}>{perspectiveLabel}</span>
             </div>
             <div className="hero-metrics" aria-label="Current monitor scope">
               <div>
@@ -1254,7 +1566,7 @@ function App() {
               </div>
               <div>
                 <span>Visible branches</span>
-                <strong>{directory?.branches.length || 0}</strong>
+                <strong>{visibleBranches.length}</strong>
               </div>
               <div>
                 <span>Visible ROs</span>
@@ -1291,6 +1603,33 @@ function App() {
 
           <div className="filters">
             <label>
+              Ownership
+              <select
+                value={perspective}
+                onChange={(event) => {
+                  setPerspective(event.target.value as MonitorPerspective);
+                  setOrganizationId("all");
+                }}
+              >
+                <option value="network">Entire network</option>
+                {perspectives.includes("hq") && <option value="hq">HQ only</option>}
+                {perspectives.includes("franchise") && <option value="franchise">Franchise only</option>}
+              </select>
+            </label>
+            {visibleOrganizations.length > 1 && (
+              <label>
+                Organization
+                <select value={organizationId} onChange={(event) => setOrganizationId(event.target.value)}>
+                  <option value="all">All organizations</option>
+                  {visibleOrganizations.map((organization) => (
+                    <option key={organization.id} value={organization.id}>
+                      {`${organization.name || `Organization ${organization.id}`} (${ownershipLabel(organization.ownership_type)})`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>
               From
               <input type="date" value={dateFrom} max={dateTo} onChange={(event) => setDateFrom(event.target.value)} />
             </label>
@@ -1302,8 +1641,10 @@ function App() {
               Branch
               <select value={branchId} onChange={(event) => setBranchId(event.target.value)}>
                 <option value="all">All branches</option>
-                {(directory?.branches || []).map((branch) => (
-                  <option key={branch.id} value={branch.id}>{branch.branch_name || branch.label}</option>
+                {visibleBranches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {`${branch.branch_name || branch.label} · ${ownershipLabel(branch.ownership_type, branch.organization_name)}`}
+                  </option>
                 ))}
               </select>
             </label>
@@ -1320,6 +1661,10 @@ function App() {
 
           <div className="filter-footer">
             <span>Operational branches and assigned officers only</span>
+            <span>Ownership: {perspectiveLabel}</span>
+            {Number(directory?.unclassifiedBranchCount || 0) > 0 && perspective !== "network" && (
+              <span>{`${directory?.unclassifiedBranchCount} unclassified branch(es) are left out of HQ-only and franchise-only views until an administrator sets their owner`}</span>
+            )}
             <span>Branch scope: {branchLabel}</span>
             <span>RO scope: {officerLabel}</span>
             <span>Next reset: {timestampFormatter.format(nextBusinessBoundary(selectedPage.period))}</span>
@@ -1337,6 +1682,16 @@ function App() {
         </section>
 
         {(dateRangeError || error) && <p className="banner-error">{dateRangeError || error}</p>}
+
+        {selectedPage.endpoint.includes("ownership-overview") && report?.summary && !isLoading && (
+          <OwnershipPanel
+            summary={report.summary}
+            onSelectOrganization={(nextOrganizationId) => {
+              setPerspective("network");
+              setOrganizationId(nextOrganizationId);
+            }}
+          />
+        )}
 
         <section className="analysis-grid">
           {isLoading && canRunActions

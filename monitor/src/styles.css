@@ -1141,3 +1141,100 @@ tbody tr:hover {
     box-shadow: none;
   }
 }
+
+/* ── HQ / franchise ownership (2026-12-13) ─────────────────────────────── */
+.ownership-panel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--panel, #fff);
+  border: 1px solid var(--line, rgba(15, 23, 42, 0.1));
+  min-width: 0;
+}
+
+.ownership-panel .table-wrap {
+  overflow-x: auto;
+}
+
+.ownership-panel table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ownership-panel th,
+.ownership-panel td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--line, rgba(15, 23, 42, 0.08));
+  white-space: nowrap;
+}
+
+.ownership-panel .row-total td {
+  font-weight: 700;
+}
+
+.ownership-subhead {
+  margin: 4px 0 0;
+  font-size: 15px;
+}
+
+.ownership-chip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(100, 116, 139, 0.14);
+  color: #475569;
+}
+
+.ownership-chip.ownership-hq,
+.hero-chip.ownership-hq {
+  background: rgba(37, 99, 235, 0.14);
+  color: #1d4ed8;
+}
+
+.ownership-chip.ownership-franchise,
+.hero-chip.ownership-franchise {
+  background: rgba(13, 148, 136, 0.14);
+  color: #0f766e;
+}
+
+.ownership-chip.ownership-unclassified {
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+}
+
+.ownership-chip.ownership-network {
+  margin-left: 0;
+  background: rgba(15, 23, 42, 0.08);
+  color: inherit;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.reconciliation-line {
+  margin: 0;
+  font-size: 12px;
+}
+
+.reconciliation-line.ok {
+  color: #0f766e;
+}
+
+.reconciliation-line.warn {
+  color: #b91c1c;
+  font-weight: 600;
+}

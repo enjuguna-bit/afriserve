@@ -39,6 +39,7 @@ function assertIsoTimestamp(value: unknown) {
 
 function createHarness() {
   const routes = {
+    get: new Map<string, Handler[]>(),
     post: new Map<string, Handler[]>(),
     patch: new Map<string, Handler[]>(),
     put: new Map<string, Handler[]>(),
@@ -46,6 +47,7 @@ function createHarness() {
   };
 
   const app = {
+    get: (path: string, ...handlers: Handler[]) => routes.get.set(path, handlers),
     post: (path: string, ...handlers: Handler[]) => routes.post.set(path, handlers),
     patch: (path: string, ...handlers: Handler[]) => routes.patch.set(path, handlers),
     put: (path: string, ...handlers: Handler[]) => routes.put.set(path, handlers),
@@ -109,6 +111,9 @@ function registerBranchRoutesForTest(runCalls: SqlCall[], getCalls: SqlCall[] = 
       if (compactSql(sql).includes("COUNT(*) AS total FROM users")) {
         return { total: 0 };
       }
+      if (compactSql(sql).startsWith("SELECT * FROM organizations WHERE tenant_id = ? AND org_type = 'hq'")) {
+        return { id: 9, tenant_id: params[0], org_type: "hq", name: "Head Office", code: "HQ", is_active: 1 };
+      }
       return null;
     },
     all: async () => [],
@@ -146,11 +151,17 @@ test("branch create uses query-parameter timestamps so it remains Postgres compa
   const insertBranch = runCalls.find((call) => compactSql(call.sql).startsWith("INSERT INTO branches"));
   assert.ok(insertBranch);
   assert.doesNotMatch(insertBranch.sql, /strftime/i);
-  assert.match(compactSql(insertBranch.sql), /VALUES \(\?, \?, \?, \?, \?, \?, \?, \?, \?, 1, \?, \?\)/);
+  assert.match(compactSql(insertBranch.sql), /VALUES \(\?, \?, \?, \?, \?, \?, \?, \?, \?, 1, \?, \?, \?, \?, \?\)/);
   assert.equal(insertBranch.params[0], "tenant-live");
-  assert.equal(insertBranch.params.length, 11);
-  assert.equal(insertBranch.params[9], insertBranch.params[10]);
-  assertIsoTimestamp(insertBranch.params[9]);
+  assert.equal(insertBranch.params.length, 14);
+  // Ownership (2026-12-13): a branch created through the HQ workflow belongs to the
+  // tenant's Head Office organization and records who created it.
+  assert.deepEqual(insertBranch.params.slice(9, 12), [9, "hq_workflow", 7]);
+  assert.equal(insertBranch.params[12], insertBranch.params[13]);
+  assertIsoTimestamp(insertBranch.params[12]);
+  const ownershipEvent = runCalls.find((call) => compactSql(call.sql).startsWith("INSERT INTO branch_ownership_events"));
+  assert.ok(ownershipEvent, "branch creation writes an ownership history row");
+  assert.doesNotMatch(ownershipEvent.sql, /strftime/i);
 });
 
 test("branch update and deactivation also avoid SQLite-only timestamp SQL", async () => {

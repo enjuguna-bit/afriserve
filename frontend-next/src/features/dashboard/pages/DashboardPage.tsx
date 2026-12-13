@@ -21,6 +21,7 @@ import {
 import { listPendingApprovalLoans } from '../../../services/loanService'
 import styles from './DashboardPage.module.css'
 import { DashboardMetricCard, type DashboardFilterParams } from '../components/DashboardMetricCard'
+import { branchOptionLabel } from '../../../utils/ownership'
 
 const DashboardScaffoldPanels = lazy(() => import('../components/DashboardScaffoldPanels').then((module) => ({ default: module.DashboardScaffoldPanels })))
 const BUSINESS_TIME_ZONE = 'Africa/Nairobi'
@@ -33,6 +34,8 @@ type DashboardFilterOptionsPayload = {
     name: string
     code?: string | null
     scopeType?: string | null
+    ownershipType?: string | null
+    organizationName?: string | null
   }>
   agents?: Array<{
     id: number | string
@@ -1095,7 +1098,7 @@ export function DashboardPage() {
                     onChange={(event) => switchInvestorDashboardContext(event.target.value)}
                   >
                     {offices.map((entry) => (
-                      <option key={entry.id} value={entry.id}>{entry.name}</option>
+                      <option key={entry.id} value={entry.id}>{branchOptionLabel(entry)}</option>
                     ))}
                   </select>
                 </label>
@@ -1605,7 +1608,7 @@ export function DashboardPage() {
                   <option value="">Select office...</option>
                   {offices.map((entry) => (
                     <option key={entry.id} value={entry.id}>
-                      {entry.code ? `${entry.code} - ${entry.name}` : entry.name}
+                      {branchOptionLabel(entry, { withCode: true })}
                     </option>
                   ))}
                 </select>

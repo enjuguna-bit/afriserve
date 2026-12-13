@@ -20,6 +20,41 @@ export type BranchRecord = {
   is_active: number
   created_at?: string
   updated_at?: string
+  /** HQ / franchise ownership (2026-12-13). */
+  organization_id?: number | null
+  organization_name?: string | null
+  organization_code?: string | null
+  ownership_type?: OwnershipType
+  ownership_source?: string | null
+}
+
+export type OwnershipType = 'hq' | 'franchise' | 'unclassified'
+
+export type OrganizationRecord = {
+  id: number
+  org_type: 'hq' | 'franchise'
+  name: string
+  code: string
+  investor_name?: string | null
+  contact_phone?: string | null
+  contact_email?: string | null
+  is_active: number
+  branch_count?: number
+  active_branch_count?: number
+  linked_user_count?: number
+}
+
+export type OwnershipReviewRow = {
+  branch_id: number
+  branch_name: string
+  branch_code: string | null
+  is_active: number
+  region_name: string | null
+  loan_count: number
+  client_count: number
+  assigned_investor_count: number
+  assigned_partner_count: number
+  investor_capital_count: number
 }
 
 export type BranchesPagedResponse = {

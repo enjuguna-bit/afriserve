@@ -7,6 +7,7 @@ import { getReportByPath, getReportFilterOptions } from '../../../services/repor
 import { queryKeys } from '../../../services/queryKeys'
 import { useToastStore } from '../../../store/toastStore'
 import styles from './ReportsPage.module.css'
+import { branchOptionLabel } from '../../../utils/ownership'
 
 const ReportResultsPanel = lazy(() => import('../components/ReportResultsPanel').then((module) => ({ default: module.ReportResultsPanel })))
 const ReportExportActions = lazy(() => import('../components/ReportExportActions').then((module) => ({ default: module.ReportExportActions })))
@@ -28,6 +29,8 @@ type ReportFilterOptionsPayload = {
     regionId?: number | null
     regionName?: string | null
     scopeType?: string | null
+    ownershipType?: string | null
+    organizationName?: string | null
   }>
   agents?: Array<{
     id: number | string
@@ -658,7 +661,7 @@ export function ReportsPage() {
               <option value="">{filterUi.officePlaceholder || 'Select office...'}</option>
               {offices.map((entry) => (
                 <option key={entry.id} value={entry.id}>
-                  {entry.code ? `${entry.code} - ${entry.name}` : entry.name}
+                  {branchOptionLabel(entry, { withCode: true })}
                 </option>
               ))}
             </select>

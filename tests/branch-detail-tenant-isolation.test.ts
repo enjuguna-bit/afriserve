@@ -52,7 +52,9 @@ test("branch detail statistics keep loan, client, and arrears counts in the acti
   await runWithTenant("tenant-a", () => handler({ params: { id: "4" }, user: { sub: 1 } }, res, () => undefined));
 
   assert.equal(res.statusCode, 200);
-  assert.equal(calls.length, 3);
+  // Three statistics queries plus the ownership lookup (2026-12-13); every one is tenant-scoped.
+  assert.equal(calls.length, 4);
+  assert.ok(calls.some((call) => /left join organizations/.test(compact(call.sql))));
   for (const call of calls) {
     assert.match(compact(call.sql), /tenant_id\s*=\s*\?/);
     assert.ok(call.params.includes("tenant-a"));
