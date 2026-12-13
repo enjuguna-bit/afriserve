@@ -193,6 +193,7 @@ replay_*.log
 !/webapp-src/**/*.ts
 !/android-customer-app/app/src/**/*.xml
 !/android-loan-officer-app/app/src/**/*.xml
+!/android-stakeholder-app/app/src/**/*.xml
 !/android-customer-app/app/src/**/*.kt
 !/android-loan-officer-app/app/src/**/*.kt
 !/android-customer-app/*.gradle.kts
@@ -206,4 +207,8 @@ replay_*.log
 !/android-customer-app/app/src/main/java/com/afriserve/customer/data/
 !/android-customer-app/app/src/main/java/com/afriserve/customer/data/**
 !/android-loan-officer-app/app/src/main/res/**/*.png
+!/android-customer-app/app/src/main/res/**/*.png
+!/android-stakeholder-app/app/src/main/res/**/*.png
+!/android-stakeholder-app/app/src/main/java/com/afriserve/stakeholder/data/
+!/android-stakeholder-app/app/src/main/java/com/afriserve/stakeholder/data/**
 .neon
