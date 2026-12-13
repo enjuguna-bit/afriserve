@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 import jwt from "jsonwebtoken";
-import { startServer, api, loginAsAdmin } from "./integration-helpers.js";
+import { startServer, api, loginAsAdmin, isPostgresTestMode } from "./integration-helpers.js";
 test("password complexity blocks weak create-user and change-password payloads", async () => {
   const { baseUrl, stop } = await startServer();
 
@@ -86,7 +86,7 @@ test("access and refresh tokens honor JWT_SECRETS when JWT_SECRET is blank", asy
   }
 });
 
-test("jwt secret rotation accepts legacy tokens only while previous secrets remain configured", async () => {
+test("jwt secret rotation accepts legacy tokens only while previous secrets remain configured", { skip: isPostgresTestMode }, async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "afriserve-jwt-rotation-"));
   const dbPath = path.join(tempRoot, "rotation.db");
   const previousSecret = "rotation-secret-old";
@@ -151,7 +151,7 @@ test("jwt secret rotation accepts legacy tokens only while previous secrets rema
   }
 });
 
-test("audit_logs table is append-only via database triggers", async () => {
+test("audit_logs table is append-only via database triggers", { skip: isPostgresTestMode }, async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "afriserve-audit-immutability-"));
   const dbPath = path.join(tempRoot, "audit.db");
   const { baseUrl, stop } = await startServer({
@@ -308,7 +308,7 @@ test("access tokens omit permissions claims while auth responses still expose re
   }
 });
 
-test("trusted proxy mode records forwarded client IP in audit logs", async () => {
+test("trusted proxy mode records forwarded client IP in audit logs", { skip: isPostgresTestMode }, async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "afriserve-trust-proxy-"));
   const dbPath = path.join(tempRoot, "trust-proxy.db");
   const forwardedIp = "203.0.113.77";
@@ -405,7 +405,7 @@ test("openapi endpoints are available and include auth refresh contract", async 
   }
 });
 
-test("schema migrations are tracked in schema_migrations table", async () => {
+test("schema migrations are tracked in schema_migrations table", { skip: isPostgresTestMode }, async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "afriserve-schema-migrations-"));
   const dbPath = path.join(tempRoot, "migrations.db");
   const { stop } = await startServer({

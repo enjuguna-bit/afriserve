@@ -557,6 +557,9 @@ function translateSql(sql: string): string {
     /GROUP_CONCAT\(\s*((?:[^()]+|\([^()]*\))+?)\s*\)/gi,
     (_match, expression) => translateGroupConcatExpression(expression),
   );
+  // "? IS NULL" leaves PostgreSQL unable to infer the parameter's type (42P18).
+  // A null test does not depend on the type, so give it text.
+  translated = translated.replace(/\?(\s+IS\s+(?:NOT\s+)?NULL\b)/gi, "CAST(? AS TEXT)$1");
   translated = translated.replace(/\s+COLLATE\s+NOCASE\b/gi, "");
   translated = translated.replace(/INSERT\s+OR\s+IGNORE\s+INTO/gi, "INSERT INTO");
   translated = translated.replace(/\bAUTOINCREMENT\b/gi, "");

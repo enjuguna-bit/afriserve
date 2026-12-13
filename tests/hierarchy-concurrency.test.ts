@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import test from "node:test";
-import { startServer, api, loginAsAdmin } from "./integration-helpers.js";
+import { startServer, api, loginAsAdmin, isPostgresTestMode } from "./integration-helpers.js";
 
-test("concurrent branch and staff administration preserves tenant hierarchy integrity", async () => {
+test("concurrent branch and staff administration preserves tenant hierarchy integrity", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   assert.ok(dbFilePath);
 

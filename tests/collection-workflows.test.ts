@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
-import { startServer, api, loginAsAdmin, approveLoan, createHighRiskReviewerToken } from "./integration-helpers.js";
+import { startServer, api, loginAsAdmin, approveLoan, createHighRiskReviewerToken, isPostgresTestMode } from "./integration-helpers.js";
 test("collection actions support create, update lifecycle, and status filtering", async () => {
   const { baseUrl, stop } = await startServer();
 
@@ -124,7 +124,7 @@ test("collection actions support create, update lifecycle, and status filtering"
   }
 });
 
-test("collection action updates cannot cross tenant boundaries", async () => {
+test("collection action updates cannot cross tenant boundaries", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
 
   try {
@@ -177,7 +177,7 @@ test("collection action updates cannot cross tenant boundaries", async () => {
   }
 });
 
-test("collection actions cannot link an installment from another tenant", async () => {
+test("collection actions cannot link an installment from another tenant", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
 
   try {
@@ -225,7 +225,7 @@ test("collection actions cannot link an installment from another tenant", async 
   }
 });
 
-test("recovery assignments are tenant and branch scoped and audited", async () => {
+test("recovery assignments are tenant and branch scoped and audited", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
 
   try {

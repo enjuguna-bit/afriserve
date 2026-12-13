@@ -7,8 +7,7 @@ import {
   loginAsAdmin,
   createHighRiskReviewerToken,
   approveLoan,
-  submitAndReviewHighRiskRequest,
-} from "./integration-helpers.js";
+  submitAndReviewHighRiskRequest, isPostgresTestMode } from "./integration-helpers.js";
 
 function uniqueSuffix() {
   return `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
@@ -257,7 +256,7 @@ test("income statement, daily collections, write-offs, and portfolio report retu
   }
 });
 
-test("daily and summary collections classify overdue recoveries separately from today's dues", async () => {
+test("daily and summary collections classify overdue recoveries separately from today's dues", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
   let db: Database.Database | null = null;

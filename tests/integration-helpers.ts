@@ -14,6 +14,12 @@ const repoRoot =
     ? path.resolve(currentDir, "..", "..")
     : path.resolve(currentDir, "..");
 
+// True when the suite runs against PostgreSQL (TEST_DB_CLIENT / DB_CLIENT).
+// Tests that read or edit the server's SQLite file directly skip themselves then.
+export const isPostgresTestMode = String(
+  process.env.TEST_DB_CLIENT || process.env.DB_CLIENT || "",
+).trim().toLowerCase() === "postgres";
+
 export function wait(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

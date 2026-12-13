@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { startServer } from "./integration-helpers.js";
+import { startServer, isPostgresTestMode } from "./integration-helpers.js";
 /**
  * @param {Database.Database} db
  * @param {string} indexName
@@ -14,7 +14,7 @@ function getIndexColumns(db, indexName) {
   return db.prepare(`PRAGMA index_info('${indexName}')`).all().map((row) => String(row.name));
 }
 
-test("schema provisions report query optimization indexes", async () => {
+test("schema provisions report query optimization indexes", { skip: isPostgresTestMode }, async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "afriserve-report-indexes-"));
   const dbPath = path.join(tempRoot, "report-indexes.db");
 

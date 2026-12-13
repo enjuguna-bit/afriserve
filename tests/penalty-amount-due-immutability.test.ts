@@ -12,9 +12,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
-import { startServer, api, loginAsAdmin, approveLoan, createHighRiskReviewerToken } from "./integration-helpers.js";
+import { startServer, api, loginAsAdmin, approveLoan, createHighRiskReviewerToken, isPostgresTestMode } from "./integration-helpers.js";
 
-test("penalty accrual writes penalty_amount_accrued but never mutates amount_due", async () => {
+test("penalty accrual writes penalty_amount_accrued but never mutates amount_due", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
 
   try {
@@ -157,7 +157,7 @@ test("penalty accrual writes penalty_amount_accrued but never mutates amount_due
   }
 });
 
-test("repayment after penalty accrual uses amount_due (not amount_due+penalty) to compute schedule totals", async () => {
+test("repayment after penalty accrual uses amount_due (not amount_due+penalty) to compute schedule totals", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
 
   try {

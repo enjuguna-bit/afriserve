@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
-import { api, approveLoan, loginAsAdmin, startServer } from "./integration-helpers.js";
+import { api, approveLoan, loginAsAdmin, startServer, isPostgresTestMode } from "./integration-helpers.js";
 
 function uniqueSuffix() {
   return `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
@@ -72,7 +72,7 @@ async function createApprovedLoan({
   };
 }
 
-test("legacy dues, arrears, and disbursment exports match the expected template headers and field mappings", async () => {
+test("legacy dues, arrears, and disbursment exports match the expected template headers and field mappings", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 

@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import fs from "node:fs/promises";
-import { startServer, api, loginAsAdmin } from "./integration-helpers.js";
+import { startServer, api, loginAsAdmin, isPostgresTestMode } from "./integration-helpers.js";
 
-test("startup repairs legacy sqlite schema for loan guarantors and mobile money workbench", async () => {
+test("startup repairs legacy sqlite schema for loan guarantors and mobile money workbench", { skip: isPostgresTestMode }, async () => {
   const dbPath = `.runtime/test-dbs/sqlite-compat-${Date.now()}.sqlite`;
   const initialServer = await startServer({
     envOverrides: {
@@ -191,7 +191,7 @@ test("startup repairs legacy sqlite schema for loan guarantors and mobile money 
   ]);
 });
 
-test("startup tolerates legacy accounting business-date rows without colliding on normalization", async () => {
+test("startup tolerates legacy accounting business-date rows without colliding on normalization", { skip: isPostgresTestMode }, async () => {
   const dbPath = `.runtime/test-dbs/sqlite-compat-accounting-${Date.now()}.sqlite`;
   const initialServer = await startServer({
     envOverrides: {

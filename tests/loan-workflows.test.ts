@@ -9,8 +9,7 @@ import {
   ensureClientLoanOnboarding,
   createHighRiskReviewerToken,
   approveLoan,
-  submitAndReviewHighRiskRequest,
-} from "./integration-helpers.js";
+  submitAndReviewHighRiskRequest, isPostgresTestMode } from "./integration-helpers.js";
 test("loan approval and disbursement are separated into distinct actions", async () => {
   const { baseUrl, stop } = await startServer();
 
@@ -280,7 +279,7 @@ test("concurrent partial disbursements cannot exceed approved principal", async 
   }
 });
 
-test("loan lifecycle events remain available against legacy repayments schema", async () => {
+test("loan lifecycle events remain available against legacy repayments schema", { skip: isPostgresTestMode }, async () => {
   const dbPath = `.runtime/test-dbs/legacy-lifecycle-${Date.now()}.sqlite`;
   const initialServer = await startServer({
     envOverrides: {
@@ -383,7 +382,7 @@ test("loan lifecycle events remain available against legacy repayments schema", 
   }
 });
 
-test("startup backfills missing loan contract versions for existing loans", async () => {
+test("startup backfills missing loan contract versions for existing loans", { skip: isPostgresTestMode }, async () => {
   const dbPath = `.runtime/test-dbs/contract-backfill-${Date.now()}.sqlite`;
   const initialServer = await startServer({
     envOverrides: {
@@ -861,7 +860,7 @@ test("repayment allocation is oldest-first and schedule reflects installment pro
   }
 });
 
-test("repayment waterfall clears penalties before scheduled installments", async () => {
+test("repayment waterfall clears penalties before scheduled installments", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
 
   try {
@@ -1095,7 +1094,7 @@ test("repayment idempotency key prevents sequential and concurrent duplicate ret
   }
 });
 
-test("repayment rolls back financial writes when its audit record cannot be committed", async () => {
+test("repayment rolls back financial writes when its audit record cannot be committed", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath, getLogs } = await startServer();
 
   try {
@@ -1169,7 +1168,7 @@ test("repayment rolls back financial writes when its audit record cannot be comm
   }
 });
 
-test("overpayment is accepted and excess is captured as an advance credit memo", async () => {
+test("overpayment is accepted and excess is captured as an advance credit memo", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
 
   try {
@@ -2260,7 +2259,7 @@ test("loan origination blocks concurrent active or restructured loans per client
   }
 });
 
-test("disbursement rechecks concurrent-loan policy after applications were approved", async () => {
+test("disbursement rechecks concurrent-loan policy after applications were approved", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
 
   try {
@@ -2384,7 +2383,7 @@ test("loan origination allows concurrent active loans when ALLOW_CONCURRENT_LOAN
   }
 });
 
-test("loan origination requires an explicit or inherited branch assignment", async () => {
+test("loan origination requires an explicit or inherited branch assignment", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
 
   try {

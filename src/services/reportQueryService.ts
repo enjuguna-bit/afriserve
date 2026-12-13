@@ -1042,7 +1042,7 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
               u.id                                    AS officer_id,
               u.full_name                             AS officer_name,
               u.email                                 AS officer_email,
-              COALESCE(u.branch_id, l.branch_id)     AS branch_id,
+              COALESCE(u.branch_id, MIN(l.branch_id)) AS branch_id,
               COUNT(DISTINCT CASE WHEN l.disbursed_at IS NOT NULL
                 AND (? IS NULL OR datetime(l.disbursed_at) >= datetime(?))
                 AND (? IS NULL OR datetime(l.disbursed_at) <= datetime(?))
@@ -1074,7 +1074,7 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
             WHERE u.role = 'loan_officer'
               AND u.tenant_id = ?
               ${officerClause}
-            GROUP BY u.id
+            GROUP BY u.id, u.full_name, u.email, u.branch_id
             ORDER BY u.full_name ASC
           `,
           [

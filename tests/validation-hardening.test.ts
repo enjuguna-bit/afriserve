@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { startServer, api, loginAsAdmin } from "./integration-helpers.js";
+import { startServer, api, loginAsAdmin, isPostgresTestMode } from "./integration-helpers.js";
 import {
   changePasswordSchema,
   createLoanSchema,
@@ -156,7 +156,7 @@ test("client KRA PIN validation enforces expected format on create and update", 
   }
 });
 
-test("client collateral failures return exact error text and requestId in non-production mode", async () => {
+test("client collateral failures return exact error text and requestId in non-production mode", { skip: isPostgresTestMode }, async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "afriserve-collateral-error-"));
   const dbPath = path.join(tempRoot, "collateral-error.db");
   const { baseUrl, stop } = await startServer({

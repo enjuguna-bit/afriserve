@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
-import { api, loginAsAdmin, startServer } from "./integration-helpers.js";
+import { api, loginAsAdmin, startServer, isPostgresTestMode } from "./integration-helpers.js";
 import { SqliteLoanRepository } from "../src/infrastructure/repositories/SqliteLoanRepository.js";
 import { ApproveLoanHandler } from "../src/application/loan/handlers/ApproveLoanHandler.js";
 import { OutboxEventBus } from "../src/infrastructure/events/OutboxEventBus.js";
@@ -51,7 +51,7 @@ function createSqliteAdapters(database: Database.Database) {
   };
 }
 
-test("ApproveLoanHandler persists approval state and publishes the LoanApproved event through the sqlite repository", async () => {
+test("ApproveLoanHandler persists approval state and publishes the LoanApproved event through the sqlite repository", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
 
   let database: Database.Database | null = null;

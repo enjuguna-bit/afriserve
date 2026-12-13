@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
-import { api, loginAsAdmin, startServer } from "./integration-helpers.js";
+import { api, loginAsAdmin, startServer, isPostgresTestMode } from "./integration-helpers.js";
 
-test("creating a loan writes the loan.application.submitted outbox event on the live route", async () => {
+test("creating a loan writes the loan.application.submitted outbox event on the live route", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
 
   try {
@@ -64,7 +64,7 @@ test("creating a loan writes the loan.application.submitted outbox event on the 
   }
 });
 
-test("creating a loan leaves customer security unselected while preserving contract versioning", async () => {
+test("creating a loan leaves customer security unselected while preserving contract versioning", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
 
   try {

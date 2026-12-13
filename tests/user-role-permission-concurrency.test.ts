@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import test from "node:test";
-import { startServer, api, loginAsAdmin } from "./integration-helpers.js";
+import { startServer, api, loginAsAdmin, isPostgresTestMode } from "./integration-helpers.js";
 
-test("concurrent role and permission updates both persist atomically", async () => {
+test("concurrent role and permission updates both persist atomically", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   assert.ok(dbFilePath);
   const suffix = Date.now().toString();

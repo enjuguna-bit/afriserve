@@ -1,9 +1,9 @@
 import Database from "better-sqlite3";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { api, loginAsAdmin, startServer } from "./integration-helpers.js";
+import { api, loginAsAdmin, startServer, isPostgresTestMode } from "./integration-helpers.js";
 
-test("granting a custom permission revokes stale tokens and persists a domain event", async () => {
+test("granting a custom permission revokes stale tokens and persists a domain event", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
 
@@ -162,7 +162,7 @@ test("permission catalog endpoint returns live permission metadata for IT admini
   }
 });
 
-test("custom permission routes do not cross tenant boundaries", async () => {
+test("custom permission routes do not cross tenant boundaries", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
 

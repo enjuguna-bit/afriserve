@@ -37,105 +37,107 @@ test("Postgres RLS — skips gracefully when not running against Postgres", { sk
   assert.ok(true, "Skipped: DB_CLIENT is not 'postgres' or DATABASE_URL is not set.");
 });
 
-test("Postgres RLS — tenant isolation: each tenant sees only their own rows", { skip: !IS_POSTGRES }, async () => {
-  // Dynamic import so pg is not resolved in environments where it's unavailable
+// The app connects as a role that is neither superuser nor BYPASSRLS; CI's
+// DATABASE_URL is the postgres superuser, which RLS never applies to. Run the
+// checks as a temporary restricted role, with app.tenant_id set per session.
+async function withRestrictedClient(
+  work: (client: import("pg").Client) => Promise<void>,
+): Promise<void> {
   const pg = await import("pg");
-  const client = new pg.Client({ connectionString: DATABASE_URL });
-  await client.connect();
-
-  let clientIdA: number | null = null;
-  let clientIdB: number | null = null;
-
+  const crypto = await import("node:crypto");
+  const admin = new pg.Client({ connectionString: DATABASE_URL });
+  const roleName = `${RUN_ID}_${crypto.randomBytes(3).toString("hex")}_app`;
+  const rolePassword = crypto.randomBytes(24).toString("hex");
+  let roleCreated = false;
+  await admin.connect();
   try {
-    // ── Insert tenant A row ───────────────────────────────────────────────
-    await client.query("SET LOCAL app.tenant_id = $1", [TENANT_A]);
+    await admin.query(`CREATE ROLE "${roleName}" LOGIN PASSWORD '${rolePassword}' NOSUPERUSER NOBYPASSRLS`);
+    roleCreated = true;
+    await admin.query(`GRANT USAGE ON SCHEMA public TO "${roleName}"`);
+    await admin.query(`GRANT SELECT, INSERT, DELETE ON clients TO "${roleName}"`);
+    await admin.query(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "${roleName}"`);
+
+    const url = new URL(DATABASE_URL);
+    url.username = roleName;
+    url.password = rolePassword;
+    const client = new pg.Client({ connectionString: url.toString() });
+    await client.connect();
+    try {
+      await work(client);
+    } finally {
+      await client.end();
+    }
+  } finally {
+    // Remove any rows left by a failed run, then the role (superuser bypasses RLS here).
+    await admin.query("DELETE FROM clients WHERE tenant_id IN ($1, $2)", [TENANT_A, TENANT_B]);
+    if (roleCreated) {
+      await admin.query(`REVOKE ALL ON clients FROM "${roleName}"`);
+      await admin.query(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM "${roleName}"`);
+      await admin.query(`REVOKE USAGE ON SCHEMA public FROM "${roleName}"`);
+      await admin.query(`DROP ROLE IF EXISTS "${roleName}"`);
+    }
+    await admin.end();
+  }
+}
+
+const setTenant = (client: import("pg").Client, tenantId: string) =>
+  client.query("SELECT set_config('app.tenant_id', $1, false)", [tenantId]);
+
+test("Postgres RLS — tenant isolation: each tenant sees only their own rows", { skip: !IS_POSTGRES }, async () => {
+  await withRestrictedClient(async (client) => {
+    await setTenant(client, TENANT_A);
     const insertA = await client.query<{ id: number }>(
       `INSERT INTO clients (tenant_id, full_name, created_at, updated_at)
          VALUES ($1, $2, NOW(), NOW()) RETURNING id`,
       [TENANT_A, `RLS Test Client A (${RUN_ID})`],
     );
-    clientIdA = insertA.rows[0].id;
+    const clientIdA = insertA.rows[0].id;
 
-    // ── Insert tenant B row ───────────────────────────────────────────────
-    await client.query("SET LOCAL app.tenant_id = $1", [TENANT_B]);
+    await setTenant(client, TENANT_B);
     const insertB = await client.query<{ id: number }>(
       `INSERT INTO clients (tenant_id, full_name, created_at, updated_at)
          VALUES ($1, $2, NOW(), NOW()) RETURNING id`,
       [TENANT_B, `RLS Test Client B (${RUN_ID})`],
     );
-    clientIdB = insertB.rows[0].id;
-
-    assert.ok(clientIdA, "Tenant A client ID should be set");
-    assert.ok(clientIdB, "Tenant B client ID should be set");
+    const clientIdB = insertB.rows[0].id;
     assert.notEqual(clientIdA, clientIdB, "Each tenant should get a distinct row");
 
-    // ── Verify tenant A isolation ─────────────────────────────────────────
-    await client.query("SET LOCAL app.tenant_id = $1", [TENANT_A]);
-    const visibleToA = await client.query<{ id: number }>(
-      "SELECT id FROM clients WHERE id = ANY($1::int[])",
-      [[clientIdA, clientIdB]],
-    );
-    assert.equal(visibleToA.rowCount, 1, "Tenant A should see exactly 1 row");
-    assert.equal(visibleToA.rows[0].id, clientIdA, "Tenant A should see their own row");
+    const ids = [clientIdA, clientIdB];
+    await setTenant(client, TENANT_A);
+    const visibleToA = await client.query<{ id: number }>("SELECT id FROM clients WHERE id = ANY($1::int[])", [ids]);
+    assert.deepEqual(visibleToA.rows.map((row) => row.id), [clientIdA], "Tenant A should see only its own row");
 
-    // ── Verify tenant B isolation ─────────────────────────────────────────
-    await client.query("SET LOCAL app.tenant_id = $1", [TENANT_B]);
-    const visibleToB = await client.query<{ id: number }>(
-      "SELECT id FROM clients WHERE id = ANY($1::int[])",
-      [[clientIdA, clientIdB]],
-    );
-    assert.equal(visibleToB.rowCount, 1, "Tenant B should see exactly 1 row");
-    assert.equal(visibleToB.rows[0].id, clientIdB, "Tenant B should see their own row");
+    await setTenant(client, TENANT_B);
+    const visibleToB = await client.query<{ id: number }>("SELECT id FROM clients WHERE id = ANY($1::int[])", [ids]);
+    assert.deepEqual(visibleToB.rows.map((row) => row.id), [clientIdB], "Tenant B should see only its own row");
 
-    // ── Verify no-tenant session sees 0 rows ──────────────────────────────
-    // current_setting('app.tenant_id', true) returns NULL when the variable
-    // is not set; the RLS policy NULL = NULL evaluates to false → 0 rows.
+    // No tenant set: current_setting('app.tenant_id', true) is NULL or '' and
+    // matches no row.
     await client.query("RESET app.tenant_id");
-    const visibleToNone = await client.query<{ id: number }>(
-      "SELECT id FROM clients WHERE id = ANY($1::int[])",
-      [[clientIdA, clientIdB]],
-    );
-    assert.equal(visibleToNone.rowCount, 0,
-      "A session with no tenant_id set should see 0 rows via RLS");
+    const visibleToNone = await client.query("SELECT id FROM clients WHERE id = ANY($1::int[])", [ids]);
+    assert.equal(visibleToNone.rowCount, 0, "A session with no tenant_id set should see 0 rows via RLS");
 
-  } finally {
-    // ── Cleanup — delete rows respecting RLS ─────────────────────────────
-    if (clientIdA !== null) {
-      await client.query("SET LOCAL app.tenant_id = $1", [TENANT_A]);
-      await client.query("DELETE FROM clients WHERE id = $1 AND tenant_id = $2",
-        [clientIdA, TENANT_A]);
-    }
-    if (clientIdB !== null) {
-      await client.query("SET LOCAL app.tenant_id = $1", [TENANT_B]);
-      await client.query("DELETE FROM clients WHERE id = $1 AND tenant_id = $2",
-        [clientIdB, TENANT_B]);
-    }
-    await client.query("RESET app.tenant_id");
-    await client.end();
-  }
+    // Deletes respect the boundary too: tenant A cannot remove tenant B's row.
+    await setTenant(client, TENANT_A);
+    const crossDelete = await client.query("DELETE FROM clients WHERE id = $1", [clientIdB]);
+    assert.equal(crossDelete.rowCount, 0, "Tenant A must not delete tenant B's row");
+  });
 });
 
 test("Postgres RLS — cross-tenant write guard: cannot insert row for wrong tenant", { skip: !IS_POSTGRES }, async () => {
-  const pg = await import("pg");
-  const client = new pg.Client({ connectionString: DATABASE_URL });
-  await client.connect();
-
-  try {
-    // Session is set to TENANT_A but we try to INSERT a row with TENANT_B's tenant_id.
-    // The WITH CHECK clause of the RLS policy must reject this.
-    await client.query("SET LOCAL app.tenant_id = $1", [TENANT_A]);
+  await withRestrictedClient(async (client) => {
+    // Session is TENANT_A; inserting a TENANT_B row must fail the policy's WITH CHECK.
+    await setTenant(client, TENANT_A);
     await assert.rejects(
       () => client.query(
         `INSERT INTO clients (tenant_id, full_name, created_at, updated_at)
            VALUES ($1, 'Cross-tenant write attempt', NOW(), NOW())`,
         [TENANT_B],
       ),
+      /row-level security/,
       "Writing a row for a different tenant_id than the session variable should be rejected by RLS",
     );
-  } finally {
-    await client.query("RESET app.tenant_id");
-    await client.end();
-  }
+  });
 });
 
 test("Prisma raw queries receive the active tenant context on the RLS connection", { skip: !IS_POSTGRES }, async () => {

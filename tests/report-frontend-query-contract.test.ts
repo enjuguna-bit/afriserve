@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import Database from "better-sqlite3";
-import { api, approveLoan, loginAsAdmin, startServer, createHighRiskReviewerToken } from "./integration-helpers.js";
+import { api, approveLoan, loginAsAdmin, startServer, createHighRiskReviewerToken, isPostgresTestMode } from "./integration-helpers.js";
 
 
 function uniqueSuffix() {
@@ -203,7 +203,7 @@ test("portfolio report honors frontend branch and report date query filters", as
   }
 });
 
-test("customer report branch breakdown does not expose other tenant branches", async () => {
+test("customer report branch breakdown does not expose other tenant branches", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
 
   try {
@@ -260,7 +260,7 @@ test("customer report branch breakdown does not expose other tenant branches", a
   }
 });
 
-test("portfolio report accepts multiple officer ids for subset filtering", async () => {
+test("portfolio report accepts multiple officer ids for subset filtering", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 
@@ -358,7 +358,7 @@ test("portfolio report accepts multiple officer ids for subset filtering", async
   }
 });
 
-test("dues report returns all unpaid installments for loans with a scheduled due inside the selected window", async () => {
+test("dues report returns all unpaid installments for loans with a scheduled due inside the selected window", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 
@@ -485,7 +485,7 @@ test("dues report returns all unpaid installments for loans with a scheduled due
   }
 });
 
-test("dues report matches installments by calendar date instead of timestamp precision", async () => {
+test("dues report matches installments by calendar date instead of timestamp precision", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 
@@ -558,7 +558,7 @@ test("dues report matches installments by calendar date instead of timestamp pre
   }
 });
 
-test("dues report exposes fixed scheduled dues separately from remaining unpaid dues", async () => {
+test("dues report exposes fixed scheduled dues separately from remaining unpaid dues", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 
@@ -638,7 +638,7 @@ test("dues report exposes fixed scheduled dues separately from remaining unpaid 
   }
 });
 
-test("dues report honors Nairobi business-day boundaries for dashboard windows", async () => {
+test("dues report honors Nairobi business-day boundaries for dashboard windows", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 
@@ -717,7 +717,7 @@ test("dues report honors Nairobi business-day boundaries for dashboard windows",
   }
 });
 
-test("arrears report uses snapshot-date arrears instead of filtering overdue loans by due-date window", async () => {
+test("arrears report uses snapshot-date arrears instead of filtering overdue loans by due-date window", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 
@@ -782,7 +782,7 @@ test("arrears report uses snapshot-date arrears instead of filtering overdue loa
   }
 });
 
-test("arrears report exposes pre-NPL arrears separately from NPL and restructured balances", async () => {
+test("arrears report exposes pre-NPL arrears separately from NPL and restructured balances", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 
@@ -904,7 +904,7 @@ test("arrears report exposes pre-NPL arrears separately from NPL and restructure
   }
 });
 
-test("arrears report maps cumulative PAR 1, PAR 30, PAR 60, PAR 90, and NPL thresholds", async () => {
+test("arrears report maps cumulative PAR 1, PAR 30, PAR 60, PAR 90, and NPL thresholds", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 
@@ -1077,7 +1077,7 @@ test("arrears report maps cumulative PAR 1, PAR 30, PAR 60, PAR 90, and NPL thre
   }
 });
 
-test("capital adequacy report uses cumulative PAR 1, PAR 30, PAR 60, PAR 90, and NPL thresholds", async () => {
+test("capital adequacy report uses cumulative PAR 1, PAR 30, PAR 60, PAR 90, and NPL thresholds", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 
@@ -1236,7 +1236,7 @@ test("capital adequacy report uses cumulative PAR 1, PAR 30, PAR 60, PAR 90, and
   }
 });
 
-test("disbursement report marks repeat loans using prior client disbursement history", async () => {
+test("disbursement report marks repeat loans using prior client disbursement history", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 
@@ -1315,7 +1315,7 @@ test("disbursement report marks repeat loans using prior client disbursement his
   }
 });
 
-test("officer performance counts new and repeat loans from client history instead of fee proxies", async () => {
+test("officer performance counts new and repeat loans from client history instead of fee proxies", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 
@@ -1394,7 +1394,7 @@ test("officer performance counts new and repeat loans from client history instea
   }
 });
 
-test("aging report uses report snapshot date instead of now for overdue buckets", async () => {
+test("aging report uses report snapshot date instead of now for overdue buckets", { skip: isPostgresTestMode }, async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
   const suffix = uniqueSuffix();
 
