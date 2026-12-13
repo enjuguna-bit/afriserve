@@ -101,8 +101,17 @@ function fromMoneyCents(value: number): number {
   return Number((value / 100).toFixed(2));
 }
 
+// PostgreSQL returns timestamp columns as Date objects; String(date) gives a
+// locale string PostgreSQL cannot parse back, so use ISO text instead.
+function toTimestampText(value: unknown): string {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? "" : value.toISOString();
+  }
+  return String(value || "").trim();
+}
+
 function toBusinessDateKey(value: unknown): string | null {
-  const normalizedValue = String(value || "").trim();
+  const normalizedValue = toTimestampText(value);
   if (!normalizedValue) {
     return null;
   }
@@ -180,14 +189,14 @@ export async function loadRepaymentCollectionEvents({
     return [];
   }
 
-  const replayCutoff = String(
-    dateTo
-      || targetRepayments
+  const replayCutoff = toTimestampText(dateTo)
+    || toTimestampText(
+      targetRepayments
         .slice()
         .reverse()
-        .find((row) => String(row.paid_at || "").trim())?.paid_at
-      || new Date().toISOString(),
-  );
+        .find((row) => toTimestampText(row.paid_at))?.paid_at,
+    )
+    || new Date().toISOString();
   const idPlaceholders = buildIdPlaceholders(loanIds);
 
   const replayRepayments = (await all(
@@ -231,7 +240,7 @@ export async function loadRepaymentCollectionEvents({
     existing.push({
       installmentId: Number(row.installment_id || 0),
       installmentNumber: Number(row.installment_number || 0),
-      dueDate: String(row.due_date || "").trim() || null,
+      dueDate: toTimestampText(row.due_date) || null,
       dueDateKey: toBusinessDateKey(row.due_date),
       remainingCents: Math.max(0, toMoneyCents(row.amount_due)),
     });

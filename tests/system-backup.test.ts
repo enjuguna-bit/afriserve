@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { wait, startServer, api, loginAsAdmin } from "./integration-helpers.js";
+import { wait, startServer, api, loginAsAdmin, isPostgresTestMode } from "./integration-helpers.js";
 test("manual backup endpoint reports disabled strategy by default", async () => {
   const { baseUrl, stop } = await startServer();
 
@@ -43,6 +43,14 @@ test("manual backup endpoint creates backup files when strategy is enabled", asy
       method: "POST",
       token: adminToken,
     });
+
+    if (isPostgresTestMode) {
+      // File backups copy the SQLite database; on PostgreSQL the provider's
+      // point-in-time recovery is the backup, and the endpoint says so.
+      assert.equal(backupResponse.status, 409);
+      assert.equal(backupResponse.data.reason, "backup_unsupported_for_db_client");
+      return;
+    }
 
     assert.equal(backupResponse.status, 201);
     assert.equal(typeof backupResponse.data.backupPath, "string");

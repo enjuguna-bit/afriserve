@@ -1,4 +1,5 @@
 import { getCurrentTenantId } from "../../utils/tenantStore.js";
+import { getConfiguredDbClient } from "../../utils/env.js";
 import { parsePaginationQuery, createPagedResponse } from "../../utils/http.js";
 import type { AuthSessionUser } from "../../types/auth.js";
 import type { ClientHierarchyServiceLike, RouteRegistrar } from "../../types/routeDeps.js";
@@ -73,7 +74,13 @@ function registerLoanCollateralRoutes(options: LoanCollateralRouteOptions) {
       return;
     }
     try {
-      const columns = await all(`PRAGMA table_info(${tableName})`);
+      // PRAGMA is SQLite-only; PostgreSQL lists columns in information_schema.
+      const columns = getConfiguredDbClient() === "postgres"
+        ? await all(
+          "SELECT column_name AS name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ?",
+          [tableName],
+        )
+        : await all(`PRAGMA table_info(${tableName})`);
       const hasTenantId = columns.some((column) => String(column.name || "").toLowerCase() === "tenant_id");
       if (!hasTenantId) {
         throw createTenantIsolationError(tableName);
