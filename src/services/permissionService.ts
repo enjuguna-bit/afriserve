@@ -43,6 +43,11 @@ const PERMISSION_DEFINITIONS = [
   { permissionId: "hierarchy.manage", description: "Manage hierarchy assignments and organizational scope" },
   { permissionId: "branch.manage", description: "Manage branches and branch-level configuration" },
   { permissionId: "system.config", description: "Access system configuration and operational controls" },
+  // HQ / franchise ownership (migration 0032, 2026-12-13).
+  { permissionId: "monitor.view", description: "Open the Monitor Tool (HQ, franchise and network performance) within the user's scope" },
+  { permissionId: "organization.manage", description: "Create and edit franchise organizations and link users to an organization" },
+  { permissionId: "branch.ownership.manage", description: "Assign or transfer branch ownership between HQ and franchise organizations" },
+  { permissionId: "organization.branch.create", description: "Create a branch inside an organization the user belongs to" },
 ] as const;
 
 type PermissionCode = typeof PERMISSION_DEFINITIONS[number]["permissionId"];
@@ -55,10 +60,12 @@ const logger = createLogger().child("permissionService");
 
 const ROLE_PERMISSION_MATRIX: Record<string, PermissionCode[]> = {
   admin: [...SUPPORTED_PERMISSION_CODES],
-  ceo: ["user.view", "client.view", "loan.view", "report.view", "report.export", "audit.view"],
+  ceo: ["user.view", "client.view", "loan.view", "report.view", "report.export", "audit.view", "monitor.view"],
   // Investors approve loans (business decision 2026-12-12) and need to see them to do so.
   investor: ["loan.view", "loan.approve", "loan.reject", "loan.approval_limit.manage", "report.view"],
-  partner: ["report.view"],
+  // Investors do not get the central Monitor Tool by default (requirement 2026-12-13);
+  // an administrator can grant monitor.view to an individual investor.
+  partner: ["report.view", "monitor.view"],
   operations_manager: [
     "client.view",
     "client.assign",
@@ -79,6 +86,7 @@ const ROLE_PERMISSION_MATRIX: Record<string, PermissionCode[]> = {
     "mobile_money.reconcile",
     "report.view",
     "audit.view",
+    "monitor.view",
   ],
   finance: [
     "client.view",
@@ -98,9 +106,10 @@ const ROLE_PERMISSION_MATRIX: Record<string, PermissionCode[]> = {
     "mobile_money.reconcile",
     "report.view",
     "report.export",
+    "monitor.view",
   ],
   cashier: ["client.view", "loan.view", "loan.disburse", "collection.record", "report.view"],
-  area_manager: ["client.view", "client.assign", "loan.view", "loan.approve", "loan.approval_limit.manage", "loan.limit.allocate", "report.view"],
+  area_manager: ["client.view", "client.assign", "loan.view", "loan.approve", "loan.approval_limit.manage", "loan.limit.allocate", "report.view", "monitor.view"],
   loan_officer: [
     "client.create",
     "client.view",
@@ -147,6 +156,7 @@ const ROLE_PERMISSION_MATRIX: Record<string, PermissionCode[]> = {
     "mobile_money.reconcile",
     "report.view",
     "audit.view",
+    "monitor.view",
   ],
 };
 

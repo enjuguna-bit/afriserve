@@ -102,8 +102,12 @@ test("every supported role follows its declared branch scope and can sign in", a
       method: "POST",
       body: { email: investor.email, password: "Password@123" },
     });
+    // Ownership rule (2026-12-13): an investor with no organization and no branch
+    // assignment no longer inherits tenant-wide visibility; reports are refused until
+    // an administrator links it to an organization or assigns branches.
     const investorReports = await api(baseUrl, "/api/reports/portfolio", { token: investorLogin.data.token });
-    assert.equal(investorReports.status, 200);
+    assert.equal(investorReports.status, 403, JSON.stringify(investorReports.data));
+    assert.match(String(investorReports.data?.message || ""), /not linked to an organization/);
     const investorClientAccess = await api(baseUrl, "/api/clients", { token: investorLogin.data.token });
     assert.equal(investorClientAccess.status, 403);
 

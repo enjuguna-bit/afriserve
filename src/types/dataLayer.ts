@@ -28,6 +28,9 @@ export interface HierarchyScope {
   branchId: number | null;
   regionId: number | null;
   branchName?: string | null;
+  /** Organization the user is linked to (investor / partner), when any. */
+  organizationId?: number | null;
+  ownershipType?: string | null;
 }
 
 export interface HierarchyServiceOptions {

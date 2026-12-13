@@ -24,6 +24,8 @@ model users {
   branch_id             Int?
   primary_region_id     Int?
   tenant_id             String    @default("default")
+  /// Investor / partner organization link (migration 0032).
+  organization_id       Int?
   created_at            DateTime  @default(now()) @db.Timestamptz(3)
 
   branch                         branches?                         @relation("UserBranch", fields: [branch_id], references: [id], onDelete: SetNull)
@@ -259,6 +261,10 @@ model branches {
   region_id        Int
   tenant_id   String   @default("default")
   is_active        Int      @default(1)
+  /// HQ / franchise ownership (migration 0032). NULL = unclassified, awaiting admin review.
+  organization_id    Int?
+  ownership_source   String?
+  created_by_user_id Int?
   created_at       DateTime @db.Timestamptz(3)
   updated_at       DateTime @db.Timestamptz(3)
 
@@ -1551,4 +1557,41 @@ model loan_overpayment_credits {
   @@index([tenant_id], map: "idx_loan_overpayment_credits_tenant_id")
   @@unique([repayment_id], map: "idx_loan_overpayment_credit_repayment_id")
   @@map("loan_overpayment_credits")
+}
+
+/// HQ and franchise organizations (migration 0032). One 'hq' row per tenant (partial
+/// unique index organizations_one_hq_per_tenant, created by the migration).
+model organizations {
+  id                 Int      @id @default(autoincrement())
+  tenant_id          String   @default("default")
+  org_type           String
+  name               String
+  code               String
+  investor_name      String?
+  contact_phone      String?
+  contact_email      String?
+  is_active          Int      @default(1)
+  created_by_user_id Int?
+  created_at         DateTime @db.Timestamptz(3)
+  updated_at         DateTime @db.Timestamptz(3)
+
+  @@unique([tenant_id, code], map: "organizations_tenant_code_key")
+  @@index([tenant_id, org_type], map: "idx_organizations_tenant_type")
+  @@map("organizations")
+}
+
+/// History of branch ownership assignments and transfers (migration 0032).
+model branch_ownership_events {
+  id                   Int      @id @default(autoincrement())
+  tenant_id            String   @default("default")
+  branch_id            Int
+  from_organization_id Int?
+  to_organization_id   Int
+  source               String
+  reason               String?
+  actor_user_id        Int?
+  created_at           DateTime @db.Timestamptz(3)
+
+  @@index([tenant_id, branch_id], map: "idx_branch_ownership_events_branch")
+  @@map("branch_ownership_events")
 }

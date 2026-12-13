@@ -362,6 +362,24 @@ function createHierarchyService({ get: _get, all: _all, executeTransaction: _exe
     if (tenantBranchIds.length !== normalizedIds.length) {
       throw new ForbiddenScopeError("Assigned branches must belong to the current tenant");
     }
+    // A user linked to an organization (investor / partner) can only be assigned
+    // branches owned by that organization (HQ / franchise separation, 2026-12-13).
+    if (tenantBranchIds.length > 0) {
+      const link = await _get("SELECT organization_id FROM users WHERE id = ? AND tenant_id = ?", [userId, tenantId]);
+      const organizationId = Number(link?.organization_id || 0) || null;
+      if (organizationId) {
+        const outside = await _all(
+          `SELECT id, name FROM branches WHERE tenant_id = ? AND id IN (${tenantBranchIds.map(() => "?").join(", ")})
+             AND (organization_id IS NULL OR organization_id <> ?)`,
+          [tenantId, ...tenantBranchIds, organizationId],
+        );
+        if (outside.length > 0) {
+          throw new ForbiddenScopeError(
+            `These branches belong to another organization: ${outside.map((row) => row.name).join(", ")}`,
+          );
+        }
+      }
+    }
     await prisma.$transaction(async (tx: PrismaTransactionClient) => {
       await tx.area_manager_branch_assignments.deleteMany({ where: { user_id: userId } });
       if (tenantBranchIds.length > 0) {
@@ -481,6 +499,22 @@ function createHierarchyService({ get: _get, all: _all, executeTransaction: _exe
     }
 
     if (branchAssignmentRoles.has(role)) {
+      // HQ / franchise ownership (2026-12-13): investors and partners linked to an
+      // organization only ever see that organization's branches. Branch assignments
+      // can narrow that set but never widen it.
+      const organizationLink = role === "investor" || role === "partner"
+        ? await _get(
+          `SELECT u.organization_id, o.is_active AS organization_active, o.org_type
+           FROM users u
+           LEFT JOIN organizations o ON o.id = u.organization_id AND o.tenant_id = u.tenant_id
+           WHERE u.id = ? AND u.tenant_id = ?`,
+          [Number(scopedUser.sub), tenantId],
+        )
+        : null;
+      const linkedOrganizationId = Number(organizationLink?.organization_id || 0) || null;
+      if (linkedOrganizationId && Number(organizationLink?.organization_active) !== 1) {
+        throw new ForbiddenScopeError("Your organization is inactive");
+      }
       const assignedRows = await prisma.area_manager_branch_assignments.findMany({
         where: {
           user_id: Number(scopedUser.sub),
@@ -507,22 +541,35 @@ function createHierarchyService({ get: _get, all: _all, executeTransaction: _exe
         })
         : [];
 
-      const activeBranchIds = assignedBranches
+      let activeBranchIds = assignedBranches
         .filter((row: any) => Number(row.is_active) === 1)
         .map((row: any) => Number(row.id))
         .filter((id: any) => Number.isInteger(id) && id > 0);
 
+      if (linkedOrganizationId) {
+        const organizationBranches = await _all(
+          "SELECT id, name, region_id, is_active FROM branches WHERE organization_id = ? AND tenant_id = ? AND is_active = 1 ORDER BY id ASC",
+          [linkedOrganizationId, tenantId],
+        );
+        const organizationBranchIds = organizationBranches.map((row) => Number(row.id)).filter((id) => Number.isInteger(id) && id > 0);
+        activeBranchIds = assignedBranchIds.length > 0
+          ? activeBranchIds.filter((id: number) => organizationBranchIds.includes(id))
+          : organizationBranchIds;
+        if (assignedBranchIds.length === 0) {
+          assignedBranches.splice(0, assignedBranches.length, ...organizationBranches as any[]);
+        }
+        if (activeBranchIds.length === 0) {
+          throw new ForbiddenScopeError("Your organization has no active branches you can access yet");
+        }
+      }
+
       if (activeBranchIds.length === 0) {
-        if (assignedBranchIds.length === 0 && getBranchAssignmentRule(role) === "optional_multiple") {
-          const tenantScope: HierarchyScope = {
-            level: "hq",
-            role,
-            branchIds: [],
-            branchId: null,
-            regionId: null,
-          };
-          cacheScope(scopedUser.sub, roleKey, tenantScope);
-          return tenantScope;
+        // Requirement 2026-12-13: investors never inherit tenant-wide (HQ and other
+        // investors') visibility automatically. Before this change an investor with no
+        // branch assignments saw every branch; an administrator now links the investor
+        // to an organization or assigns branches explicitly.
+        if (assignedBranchIds.length === 0 && role === "investor") {
+          throw new ForbiddenScopeError("Your investor account is not linked to an organization or to any branch yet. Ask an administrator to link it.");
         }
         throw new ForbiddenScopeError(`${role} has no active branch assignments`);
       }
@@ -532,7 +579,7 @@ function createHierarchyService({ get: _get, all: _all, executeTransaction: _exe
         throw new ForbiddenScopeError("Area manager assignments must belong to one region");
       }
 
-      const activeBranchRows = assignedBranches.filter((row: any) => Number(row.is_active) === 1);
+      const activeBranchRows = assignedBranches.filter((row: any) => Number(row.is_active) === 1 && activeBranchIds.includes(Number(row.id)));
       const scope: HierarchyScope = role === "area_manager"
         ? {
           level: "region",
@@ -548,6 +595,9 @@ function createHierarchyService({ get: _get, all: _all, executeTransaction: _exe
           branchId: Number(activeBranchIds[0] || 0) || null,
           regionId: regionIds.length === 1 ? Number(regionIds[0]) : null,
           branchName: activeBranchRows.length === 1 ? String(activeBranchRows[0].name || "") || null : null,
+          ...(linkedOrganizationId
+            ? { organizationId: linkedOrganizationId, ownershipType: String(organizationLink?.org_type || "") || null }
+            : {}),
         };
       cacheScope(scopedUser.sub, roleKey, scope);
       return scope;

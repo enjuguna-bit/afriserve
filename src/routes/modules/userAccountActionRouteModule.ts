@@ -158,6 +158,24 @@ function registerUserAccountActionRoutes(options: UserManagementRouteOptions) {
   }
 
   async function replaceBranchAssignmentLinks(userId: number, branchIds: number[]) {
+    // HQ / franchise separation (2026-12-13): a user linked to an organization
+    // (investor / partner) can only be assigned branches that organization owns.
+    if (branchIds.length > 0) {
+      const link = await get("SELECT organization_id FROM users WHERE id = ? AND tenant_id = ?", [userId, getCurrentTenantId()]);
+      const organizationId = Number(link?.organization_id || 0) || null;
+      if (organizationId) {
+        const outside = await all(
+          `SELECT id, name FROM branches WHERE tenant_id = ? AND id IN (${branchIds.map(() => "?").join(", ")})
+             AND (organization_id IS NULL OR organization_id <> ?)`,
+          [getCurrentTenantId(), ...branchIds, organizationId],
+        );
+        if (outside.length > 0) {
+          const error = new Error(`These branches belong to another organization: ${outside.map((row: any) => row.name).join(", ")}`);
+          (error as Error & { status?: number }).status = 409;
+          throw error;
+        }
+      }
+    }
     await run("DELETE FROM area_manager_branch_assignments WHERE user_id = ?", [userId]);
     for (const branchId of branchIds) {
       const inserted = await run(

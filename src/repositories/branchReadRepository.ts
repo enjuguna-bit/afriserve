@@ -18,6 +18,9 @@ interface ListBranchesFilters {
   search?: string;
   regionId?: number;
   isActive?: number;
+  /** HQ / franchise ownership filter (2026-12-13). */
+  ownershipType?: "hq" | "franchise" | "unclassified";
+  organizationId?: number;
   scopeCondition?: ScopeCondition;
   limit: number;
   offset: number;
@@ -60,6 +63,15 @@ function createBranchReadRepository(deps: BranchReadRepositoryDeps) {
       where.addEquals("b.is_active", Number(filters.isActive));
     }
 
+    if (filters.ownershipType === "unclassified") {
+      where.addClause("b.organization_id IS NULL");
+    } else if (filters.ownershipType) {
+      where.addClause("b.organization_id IN (SELECT fo.id FROM organizations fo WHERE fo.tenant_id = b.tenant_id AND fo.org_type = ?)", [filters.ownershipType]);
+    }
+    if (Number.isInteger(filters.organizationId) && Number(filters.organizationId) > 0) {
+      where.addEquals("b.organization_id", Number(filters.organizationId));
+    }
+
     if (filters.scopeCondition?.sql) {
       where.addCondition(filters.scopeCondition);
     }
@@ -85,9 +97,15 @@ function createBranchReadRepository(deps: BranchReadRepositoryDeps) {
           b.created_at,
           b.updated_at,
           r.name AS region_name,
-          r.code AS region_code
+          r.code AS region_code,
+          b.ownership_source,
+          o.id AS organization_id,
+          o.name AS organization_name,
+          o.code AS organization_code,
+          COALESCE(o.org_type, 'unclassified') AS ownership_type
         FROM branches b
         INNER JOIN regions r ON r.id = b.region_id
+        LEFT JOIN organizations o ON o.id = b.organization_id AND o.tenant_id = b.tenant_id
         ${whereSql}
         ORDER BY ${sortColumn} ${sortOrder}, b.id DESC
         LIMIT ? OFFSET ?

@@ -40,6 +40,10 @@ interface ReportFilterOfficeOption {
   regionId?: number | null;
   regionName?: string | null;
   scopeType: "overall" | "region" | "branch";
+  /** HQ / franchise ownership of a branch option (2026-12-13). */
+  ownershipType?: string | null;
+  organizationId?: number | null;
+  organizationName?: string | null;
 }
 
 interface ReportFilterAgentOption {
@@ -530,9 +534,13 @@ function registerReportRoutes(app: RouteRegistrar, deps: ReportRouteDeps) {
               b.name AS branch_name,
               b.code AS branch_code,
               b.region_id,
-              r.name AS region_name
+              r.name AS region_name,
+              own_o.id AS organization_id,
+              own_o.name AS organization_name,
+              COALESCE(own_o.org_type, 'unclassified') AS ownership_type
             FROM branches b
             INNER JOIN regions r ON r.id = b.region_id
+            LEFT JOIN organizations own_o ON own_o.id = b.organization_id AND own_o.tenant_id = b.tenant_id
             ${officeWhereBuilder.buildWhere()}
             ORDER BY r.name ASC, b.name ASC
           `,
@@ -661,6 +669,9 @@ function registerReportRoutes(app: RouteRegistrar, deps: ReportRouteDeps) {
               regionId: Number(row.region_id || 0),
               regionName: row.region_name ? String(row.region_name) : null,
               scopeType: "branch" as const,
+              ownershipType: String(row.ownership_type || "unclassified"),
+              organizationId: Number(row.organization_id || 0) || null,
+              organizationName: row.organization_name ? String(row.organization_name) : null,
             })),
           ];
         } else if (userRole === "area_manager") {
@@ -687,6 +698,9 @@ function registerReportRoutes(app: RouteRegistrar, deps: ReportRouteDeps) {
             regionId: Number(row.region_id || 0),
             regionName: row.region_name ? String(row.region_name) : null,
             scopeType: "branch",
+            ownershipType: String(row.ownership_type || "unclassified"),
+            organizationId: Number(row.organization_id || 0) || null,
+            organizationName: row.organization_name ? String(row.organization_name) : null,
           }));
         }
 

@@ -1,5 +1,34 @@
-﻿import type { BranchManagementRouteOptions } from "./branchManagementRouteTypes.js";
+import type { BranchManagementRouteOptions } from "./branchManagementRouteTypes.js";
 import { getCurrentTenantId } from "../../utils/tenantStore.js";
+import { requireAnyPermission } from "../../middleware/permissions.js";
+import { createOrganizationService, OrganizationError } from "../../services/organizationService.js";
+import { z } from "zod";
+
+/**
+ * Branch ownership (HQ / franchise, 2026-12-13) is never set from a request body on the
+ * ordinary create/edit endpoints. HQ creation always yields an HQ branch; franchise
+ * branches are created through POST /api/organizations/:id/branches; transfers go
+ * through POST /api/branches/:id/ownership (admin, audited).
+ */
+const OWNERSHIP_BODY_FIELDS = [
+  "organizationId", "organization_id", "ownershipType", "ownership_type", "ownership",
+  "ownershipSource", "ownership_source", "investorId", "investor_id", "ownerOrganizationId",
+];
+
+function rejectOwnershipFields(body: unknown, res: any, hint: string): boolean {
+  if (!body || typeof body !== "object") return false;
+  const present = OWNERSHIP_BODY_FIELDS.filter((field) => Object.prototype.hasOwnProperty.call(body, field));
+  if (present.length === 0) return false;
+  res.status(400).json({
+    message: `Branch ownership cannot be set or changed here (${present.join(", ")}). ${hint}`,
+  });
+  return true;
+}
+
+const changeOwnershipSchema = z.object({
+  organizationId: z.number().int().positive(),
+  reason: z.string().trim().min(5).max(500),
+});
 
 function currentTimestampIso() {
   return new Date().toISOString();
@@ -90,8 +119,21 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
     return conflictingUserIds.sort((left, right) => left - right);
   }
 
-  app.post("/api/branches", authenticate, authorize("admin"), async (req, res, next) => {
-    try {
+  const organizationService = createOrganizationService({ get, all, run });
+
+  function sendOrganizationError(error: unknown, res: any, next: any) {
+    if (error instanceof OrganizationError) {
+      res.status(error.status).json({ message: error.message });
+      return;
+    }
+    next(error);
+  }
+
+  async function createBranchRecord(
+    req: any,
+    res: any,
+    ownership: { organizationId: number; source: "hq_workflow" | "organization_workflow" },
+  ) {
       const payload = createBranchSchema.parse(req.body);
       const region = await hierarchyService.getRegionById(payload.regionId);
       if (!region || Number(region.is_active) !== 1) {
@@ -116,10 +158,13 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
               contact_email,
               region_id,
               is_active,
+              organization_id,
+              ownership_source,
+              created_by_user_id,
               created_at,
               updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)
           `,
           [
             getCurrentTenantId(),
@@ -131,16 +176,30 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
             payload.contactPhone || null,
             payload.contactEmail || null,
             payload.regionId,
+            ownership.organizationId,
+            ownership.source,
+            Number(req.user.sub) || null,
             createdAt,
             createdAt,
           ],
+        );
+        await run(
+          `INSERT INTO branch_ownership_events (tenant_id, branch_id, from_organization_id, to_organization_id, source, reason, actor_user_id, created_at)
+           VALUES (?, ?, NULL, ?, ?, ?, ?, ?)`,
+          [getCurrentTenantId(), insert.lastID, ownership.organizationId, ownership.source, "Branch created", Number(req.user.sub) || null, createdAt],
         );
         await writeAuditLog({
           userId: req.user.sub,
           action: "branch.created",
           targetType: "branch",
           targetId: insert.lastID,
-          details: JSON.stringify({ code, regionId: payload.regionId, name: payload.name }),
+          details: JSON.stringify({
+            code,
+            regionId: payload.regionId,
+            name: payload.name,
+            organizationId: ownership.organizationId,
+            ownershipSource: ownership.source,
+          }),
           ipAddress: req.ip,
         });
       });
@@ -158,14 +217,154 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
       });
       await invalidateReportCaches();
 
-      res.status(201).json(createdBranch);
+      const createdOwnership = await organizationService.getBranchOwnership(Number(insert.lastID));
+      res.status(201).json({
+        ...(createdBranch || {}),
+        organization_id: createdOwnership?.organization_id ?? null,
+        organization_name: createdOwnership?.organization_name ?? null,
+        organization_code: createdOwnership?.organization_code ?? null,
+        ownership_type: createdOwnership?.ownership_type || "unclassified",
+        ownership_source: createdOwnership?.ownership_source ?? null,
+      });
+  }
+
+  // HQ branch-creation workflow: the creator is Head Office, so the branch is HQ-owned.
+  app.post("/api/branches", authenticate, authorize("admin"), async (req, res, next) => {
+    try {
+      if (rejectOwnershipFields(req.body, res, "Branches created here belong to Head Office; create franchise branches from the organization (POST /api/organizations/:id/branches).")) {
+        return;
+      }
+      const hq = await organizationService.ensureHqOrganization();
+      await createBranchRecord(req, res, { organizationId: Number(hq.id), source: "hq_workflow" });
     } catch (error) {
-      next(error);
+      sendOrganizationError(error, res, next);
     }
   });
 
+  // Organization branch-creation workflow: ownership comes from the organization in
+  // the URL. Admins may create in any organization; anyone else holding
+  // organization.branch.create only inside the organization they are linked to.
+  app.post(
+    "/api/organizations/:id/branches",
+    authenticate,
+    requireAnyPermission("organization.branch.create"),
+    async (req, res, next) => {
+      try {
+        const organizationId = parseId(req.params.id);
+        if (!organizationId) {
+          res.status(400).json({ message: "Invalid organization id" });
+          return;
+        }
+        if (rejectOwnershipFields(req.body, res, "The branch belongs to the organization in the URL.")) {
+          return;
+        }
+        const organization = await organizationService.getOrganization(organizationId);
+        if (!organization) {
+          res.status(404).json({ message: "Organization not found" });
+          return;
+        }
+        if (Number(organization.is_active) !== 1) {
+          res.status(400).json({ message: "Organization is inactive" });
+          return;
+        }
+        const scope = await hierarchyService.resolveHierarchyScope(req.user);
+        if (scope?.level !== "hq") {
+          const userOrganizationId = await organizationService.getUserOrganizationId(Number(req.user.sub));
+          if (userOrganizationId !== organizationId) {
+            res.status(403).json({ message: "Forbidden: you can only create branches in your own organization" });
+            return;
+          }
+        }
+        await createBranchRecord(req, res, {
+          organizationId,
+          source: organization.org_type === "hq" ? "hq_workflow" : "organization_workflow",
+        });
+      } catch (error) {
+        sendOrganizationError(error, res, next);
+      }
+    },
+  );
+
+  // Ownership assignment / transfer: admin only, reason required, history + audit log
+  // written in the same transaction as the change.
+  app.post(
+    "/api/branches/:id/ownership",
+    authenticate,
+    requireAnyPermission("branch.ownership.manage"),
+    async (req, res, next) => {
+      try {
+        const branchId = parseId(req.params.id);
+        if (!branchId) {
+          res.status(400).json({ message: "Invalid branch id" });
+          return;
+        }
+        const payload = changeOwnershipSchema.parse(req.body);
+        let result: Awaited<ReturnType<typeof organizationService.assignBranchOwnership>> | null = null;
+        await executeTransaction(async () => {
+          const current = await organizationService.getBranchOwnership(branchId);
+          result = await organizationService.assignBranchOwnership({
+            branchId,
+            organizationId: payload.organizationId,
+            source: current?.organization_id ? "admin_transfer" : "admin_assignment",
+            reason: payload.reason,
+            actorUserId: Number(req.user.sub) || null,
+          });
+          await writeAuditLog({
+            userId: req.user.sub,
+            action: current?.organization_id ? "branch.ownership.transferred" : "branch.ownership.assigned",
+            targetType: "branch",
+            targetId: branchId,
+            details: JSON.stringify({ ...result, reason: payload.reason }),
+            ipAddress: req.ip,
+          });
+        });
+        hierarchyService.invalidateHierarchyCaches();
+        await publishHierarchyEvent({
+          eventType: "hierarchy.branch.ownership_changed",
+          scopeLevel: "branch",
+          branchId,
+          actorUserId: req.user.sub,
+          details: { ...(result || {}), reason: payload.reason },
+        });
+        await invalidateReportCaches();
+        res.status(200).json({
+          ...(result || {}),
+          branch: await organizationService.getBranchOwnership(branchId),
+        });
+      } catch (error) {
+        sendOrganizationError(error, res, next);
+      }
+    },
+  );
+
+  app.get(
+    "/api/branches/:id/ownership-history",
+    authenticate,
+    requireAnyPermission("branch.ownership.manage", "organization.manage"),
+    async (req, res, next) => {
+      try {
+        const branchId = parseId(req.params.id);
+        if (!branchId) {
+          res.status(400).json({ message: "Invalid branch id" });
+          return;
+        }
+        const ownership = await organizationService.getBranchOwnership(branchId);
+        if (!ownership) {
+          res.status(404).json({ message: "Branch not found" });
+          return;
+        }
+        res.status(200).json({ ownership, events: await organizationService.listOwnershipHistory(branchId) });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
   app.patch("/api/branches/:id", authenticate, authorize("admin"), async (req, res, next) => {
     try {
+      if (rejectOwnershipFields(req.body, res, "Use POST /api/branches/:id/ownership (administrators, reason required).")) {
+        return;
+      }
       const branchId = parseId(req.params.id);
       if (!branchId) {
         res.status(400).json({ message: "Invalid branch id" });
@@ -353,6 +552,9 @@ function registerBranchMutationRoutes(options: BranchManagementRouteOptions) {
 
   app.put("/api/branches/:id", authenticate, authorize("admin"), async (req, res, next) => {
     try {
+      if (rejectOwnershipFields(req.body, res, "Use POST /api/branches/:id/ownership (administrators, reason required).")) {
+        return;
+      }
       const branchId = parseId(req.params.id);
       if (!branchId) {
         res.status(400).json({ message: "Invalid branch id" });

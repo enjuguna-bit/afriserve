@@ -30,6 +30,7 @@ import { registerStatementIntelligenceRoutes } from "../routes/statementIntellig
 import { registerLocationRoutes } from "../routes/locationRoutes.js";
 import { registerCapitalRoutes } from "../routes/capitalRoutes.js";
 import { registerTenantRoutes } from "../routes/tenantRoutes.js";
+import { registerOrganizationRoutes } from "../routes/organizationRoutes.js";
 import { createTenantRegistryMiddleware } from "../middleware/tenantRegistry.js";
 
 type AppRouteDeps = Record<string, unknown>;
@@ -117,6 +118,7 @@ function createApp(options: CreateAppOptions) {
   registerLoanRoutes(app, routeDeps as unknown as Parameters<typeof registerLoanRoutes>[1]);
   registerCollectionRoutes(app, routeDeps as unknown as Parameters<typeof registerCollectionRoutes>[1]);
   registerBranchRoutes(app, routeDeps as unknown as Parameters<typeof registerBranchRoutes>[1]);
+  registerOrganizationRoutes(app, routeDeps as unknown as Parameters<typeof registerOrganizationRoutes>[1]);
   registerReportRoutes(app, routeDeps as unknown as Parameters<typeof registerReportRoutes>[1]);
   registerSimplifiedReportingRoutes(app, routeDeps as unknown as Parameters<typeof registerSimplifiedReportingRoutes>[1]);
   registerStatementIntelligenceRoutes(app, routeDeps as unknown as Parameters<typeof registerStatementIntelligenceRoutes>[1]);

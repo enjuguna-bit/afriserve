@@ -81,7 +81,8 @@ test("loan approval roles and finance maker-checker repayment reversals", async 
     const officer = (await createUser(hq, "loan_officer", "officer", { branchId })).session;
     const manager = (await createUser(hq, "branch_manager", "manager", { branchId })).session;
     const areaManager = (await createUser(hq, "area_manager", "area", { branchIds: [branchId] })).session;
-    const investor = (await createUser(hq, "investor", "investor")).session;
+    // Ownership rule (2026-12-13): investors are given their branches explicitly.
+    const investor = (await createUser(hq, "investor", "investor", { branchIds: [branchId] })).session;
     const finance1 = (await createUser(hq, "finance", "finance_one")).session;
     const finance2 = (await createUser(hq, "finance", "finance_two")).session;
     const finance3 = (await createUser(hq, "finance", "finance_three")).session;

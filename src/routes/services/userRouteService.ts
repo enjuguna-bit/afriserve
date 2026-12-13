@@ -81,6 +81,11 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
       primary_region_id: user.primary_region_id || null,
       region_name: user.region_name || null,
       assigned_branch_ids: Array.isArray(user.assigned_branch_ids) ? user.assigned_branch_ids : [],
+      // HQ / franchise ownership (2026-12-13).
+      organization_id: user.organization_id || null,
+      organization_name: user.organization_name || null,
+      organization_type: user.organization_type || null,
+      branch_ownership_type: user.branch_id ? (user.branch_ownership_type || "unclassified") : null,
       created_at: user.created_at,
     };
   }
@@ -91,10 +96,14 @@ function registerUserServiceRoutes(app: RouteRegistrar, deps: UserRouteDeps) {
       `
         SELECT
           u.id, u.full_name, u.email, u.role, u.is_active, u.deactivated_at, u.failed_login_attempts, u.locked_until, u.token_version,
-          u.branch_id, u.primary_region_id, u.created_at, b.name AS branch_name, r.name AS region_name
+          u.branch_id, u.primary_region_id, u.created_at, b.name AS branch_name, r.name AS region_name,
+          u.organization_id, uo.name AS organization_name, uo.org_type AS organization_type,
+          COALESCE(bo.org_type, 'unclassified') AS branch_ownership_type
         FROM users u
         LEFT JOIN branches b ON b.id = u.branch_id AND b.tenant_id = u.tenant_id
         LEFT JOIN regions r ON r.id = COALESCE(u.primary_region_id, b.region_id)
+        LEFT JOIN organizations uo ON uo.id = u.organization_id AND uo.tenant_id = u.tenant_id
+        LEFT JOIN organizations bo ON bo.id = b.organization_id AND bo.tenant_id = b.tenant_id
         WHERE u.id = ? AND u.tenant_id = ?
       `,
       [userId, tenantId],

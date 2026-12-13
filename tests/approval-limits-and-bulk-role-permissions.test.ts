@@ -61,7 +61,9 @@ test("approval limits and bulk role permissions", async () => {
     const managerA = await createUser(hq, "branch_manager", "manager_a", { branchId: branchA });
     const managerB = await createUser(hq, "branch_manager", "manager_b", { branchId: branchB });
     const areaManager = await createUser(hq, "area_manager", "area", { branchIds: [branchA, branchB] });
-    const investor = await createUser(hq, "investor", "investor");
+    // Ownership rule (2026-12-13): an investor sees and approves only the branches it
+    // is linked to or assigned; it no longer inherits tenant-wide access.
+    const investor = await createUser(hq, "investor", "investor", { branchIds });
     const finance = await createUser(hq, "finance", "finance");
     const itUser = await createUser(hq, "it", "it_admin");
 

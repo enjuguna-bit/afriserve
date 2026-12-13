@@ -67,6 +67,8 @@ test("monitor report routes register the independent dashboard API surface", () 
     "/api/reports/monitor/transactions",
     "/api/reports/monitor/crb-status",
     "/api/reports/monitor/branches",
+    "/api/reports/monitor/access",
+    "/api/reports/monitor/ownership-overview",
   ]);
 });
 

@@ -93,7 +93,22 @@ function registerBranchReadRoutes(options: BranchManagementRouteOptions) {
         sortByErrorMessage: "Invalid sortBy. Use one of: id, name, code, town, county, region, createdAt",
       });
 
+      const ownershipRaw = String(req.query.ownership || req.query.ownershipType || "").trim().toLowerCase();
+      if (ownershipRaw && !["hq", "franchise", "unclassified", "network", "all"].includes(ownershipRaw)) {
+        res.status(400).json({ message: "Invalid ownership filter. Use hq, franchise, unclassified or network" });
+        return;
+      }
+      const organizationRaw = String(req.query.organizationId || "").trim();
+      const parsedOrganizationId = organizationRaw ? parseId(organizationRaw) : null;
+      if (organizationRaw && !parsedOrganizationId) {
+        res.status(400).json({ message: "Invalid organizationId filter" });
+        return;
+      }
       const { rows, total } = await branchReadRepository.listBranches({
+        ownershipType: ["hq", "franchise", "unclassified"].includes(ownershipRaw)
+          ? ownershipRaw as "hq" | "franchise" | "unclassified"
+          : undefined,
+        organizationId: parsedOrganizationId || undefined,
         tenantId: getCurrentTenantId(),
         search: search || undefined,
         regionId: parsedRegionId,
@@ -134,11 +149,29 @@ function registerBranchReadRoutes(options: BranchManagementRouteOptions) {
         return;
       }
 
-      const branch = await hierarchyService.getBranchById(branchId, { requireActive: false });
-      if (!branch) {
+      const baseBranch = await hierarchyService.getBranchById(branchId, { requireActive: false });
+      if (!baseBranch) {
         res.status(404).json({ message: "Branch not found" });
         return;
       }
+      // HQ / franchise ownership (2026-12-13), read here rather than in the shared
+      // getBranchById, which also runs inside write transactions.
+      const ownership = await get(
+        `SELECT b.ownership_source, o.id AS organization_id, o.name AS organization_name,
+                o.code AS organization_code, COALESCE(o.org_type, 'unclassified') AS ownership_type
+         FROM branches b
+         LEFT JOIN organizations o ON o.id = b.organization_id AND o.tenant_id = b.tenant_id
+         WHERE b.id = ? AND b.tenant_id = ?`,
+        [branchId, getCurrentTenantId()],
+      );
+      const branch = {
+        ...baseBranch,
+        organization_id: ownership?.organization_id ?? null,
+        organization_name: ownership?.organization_name ?? null,
+        organization_code: ownership?.organization_code ?? null,
+        ownership_type: ownership?.ownership_type || "unclassified",
+        ownership_source: ownership?.ownership_source ?? null,
+      };
 
       const loanStats = await get(
         `

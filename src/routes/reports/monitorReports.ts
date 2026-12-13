@@ -3,6 +3,15 @@ import { notReversedRepaymentSql } from "../../domain/repaymentReversal.js";
 import { getCurrentTenantId } from "../../utils/tenantStore.js";
 import type { RouteRegistrar } from "../../types/routeDeps.js";
 import type { ClientHierarchyServiceLike } from "../../types/routeDeps.js";
+import { requireAnyPermission } from "../../middleware/permissions.js";
+import { businessDateSql, resolveBusinessDateParam, resolveBusinessDayBoundaryIso } from "../../domain/businessDate.js";
+import { PORTFOLIO_RISK_THRESHOLDS } from "../../domain/portfolioRisk.js";
+import {
+  addOwnershipClause,
+  buildOwnershipContributions,
+  createMonitorOwnershipMiddleware,
+  readOwnershipFilter,
+} from "./monitorOwnership.js";
 
 type ReportFormat = "json" | "csv" | "pdf" | "xlsx";
 type MonitorPeriod = "daily" | "monthly";
@@ -52,6 +61,9 @@ interface DimensionRow {
   officer_id?: number | null;
   officer_name?: string | null;
   region_name?: string | null;
+  organization_id?: number | null;
+  organization_name?: string | null;
+  ownership_type?: string;
 }
 
 const BUSINESS_TIME_ZONE_OFFSET_HOURS = 3;
@@ -275,6 +287,7 @@ async function loadBranchDimensions(context: MonitorContext, scope: any, branchF
   const whereBuilder = createSqlWhereBuilder();
   addStructuredBranchClauses(whereBuilder, "b", "r");
   addOperationalBranchClause(whereBuilder, "b", "b.tenant_id");
+  addOwnershipClause(whereBuilder, "b.id", res);
   if (!context.applyScopeAndBranchFilter({
     whereBuilder,
     scope,
@@ -294,9 +307,13 @@ async function loadBranchDimensions(context: MonitorContext, scope: any, branchF
         b.id AS branch_id,
         b.name AS branch_name,
         b.code AS branch_code,
-        r.name AS region_name
+        r.name AS region_name,
+        own_org.id AS organization_id,
+        own_org.name AS organization_name,
+        COALESCE(own_org.org_type, 'unclassified') AS ownership_type
       FROM branches b
       INNER JOIN regions r ON r.id = b.region_id
+      LEFT JOIN organizations own_org ON own_org.id = b.organization_id AND own_org.tenant_id = b.tenant_id
       ${whereBuilder.buildWhere()}
       ORDER BY b.name ASC
     `,
@@ -310,6 +327,9 @@ async function loadBranchDimensions(context: MonitorContext, scope: any, branchF
     branch_name: row.branch_name ? String(row.branch_name) : null,
     branch_code: row.branch_code ? String(row.branch_code) : null,
     region_name: row.region_name ? String(row.region_name) : null,
+    organization_id: Number(row.organization_id || 0) || null,
+    organization_name: row.organization_name ? String(row.organization_name) : null,
+    ownership_type: String(row.ownership_type || "unclassified"),
   }));
 }
 
@@ -325,6 +345,7 @@ async function loadOfficerDimensions(
   whereBuilder.addClause("LOWER(TRIM(u.role)) = 'loan_officer'");
   addStructuredBranchClauses(whereBuilder, "b", "r");
   addOperationalBranchClause(whereBuilder, "b", "u.tenant_id");
+  addOwnershipClause(whereBuilder, "u.branch_id", res);
   if (!context.applyScopeAndBranchFilter({
     whereBuilder,
     scope,
@@ -347,10 +368,14 @@ async function loadOfficerDimensions(
         b.id AS branch_id,
         b.name AS branch_name,
         b.code AS branch_code,
-        r.name AS region_name
+        r.name AS region_name,
+        own_org.id AS organization_id,
+        own_org.name AS organization_name,
+        COALESCE(own_org.org_type, 'unclassified') AS ownership_type
       FROM users u
       INNER JOIN branches b ON b.id = u.branch_id AND b.tenant_id = u.tenant_id
       INNER JOIN regions r ON r.id = b.region_id
+      LEFT JOIN organizations own_org ON own_org.id = b.organization_id AND own_org.tenant_id = b.tenant_id
       ${whereBuilder.buildWhere()}
       ORDER BY u.full_name ASC, u.id ASC
     `,
@@ -366,6 +391,9 @@ async function loadOfficerDimensions(
     branch_name: row.branch_name ? String(row.branch_name) : null,
     branch_code: row.branch_code ? String(row.branch_code) : null,
     region_name: row.region_name ? String(row.region_name) : null,
+    organization_id: Number(row.organization_id || 0) || null,
+    organization_name: row.organization_name ? String(row.organization_name) : null,
+    ownership_type: String(row.ownership_type || "unclassified"),
   }));
 }
 
@@ -418,6 +446,7 @@ function addCommonLoanFilters(
 ): boolean {
   addIdListClause(whereBuilder, "COALESCE(l.officer_id, l.created_by_user_id)", officerIds);
   addLoanStructuredBranchClause(whereBuilder, "l.branch_id");
+  addOwnershipClause(whereBuilder, "l.branch_id", res);
   return context.applyScopeAndBranchFilter({
     whereBuilder,
     scope,
@@ -452,7 +481,38 @@ export function registerMonitorReports(app: RouteRegistrar, context: MonitorCont
     sendTabularExport,
   } = context;
 
-  app.get("/api/reports/monitor/disbursements", authenticate, authorize(...reportRoles), async (req, res, next) => {
+  // Monitor Tool access (2026-12-13): the role must be a reporting role AND hold
+  // monitor.view (investors do not, unless an administrator grants it). The
+  // ownership middleware validates ownership/organizationId for every endpoint, and
+  // branch-grouped amounts get HQ / franchise / unclassified contributions.
+  const monitorOwnership = createMonitorOwnershipMiddleware({
+    get: context.get,
+    parseId,
+    resolveHierarchyScope: (user) => hierarchyService.resolveHierarchyScope(user),
+  });
+  const contributionMetrics: Record<string, string[]> = {
+    "/api/reports/monitor/disbursements": ["total_disbursed", "loan_count", "borrower_count", "outstanding_balance"],
+    "/api/reports/monitor/collection-rate": ["total_due", "total_collected", "repayment_count"],
+    "/api/reports/monitor/income": ["total_income", "interest_income", "penalty_income", "registration_fee_income", "processing_fee_income"],
+  };
+  const attachOwnership = (req: any, res: any, next: any) => {
+    const originalJson = res.json.bind(res);
+    res.json = (payload: any) => {
+      if (res.statusCode < 400 && payload && typeof payload === "object" && !Array.isArray(payload)) {
+        const filter = readOwnershipFilter(res);
+        payload.ownership = filter;
+        const metricKeys = contributionMetrics[req.route?.path || ""];
+        if (metricKeys && payload.groupBy === "branch" && Array.isArray(payload.rows) && payload.summary) {
+          payload.summary.contributions = buildOwnershipContributions(payload.rows, metricKeys);
+        }
+      }
+      return originalJson(payload);
+    };
+    next();
+  };
+  const monitorGuards = [authorize(...reportRoles), requireAnyPermission("monitor.view"), monitorOwnership, attachOwnership];
+
+  app.get("/api/reports/monitor/disbursements", authenticate, ...monitorGuards, async (req: any, res: any, next: any) => {
     try {
       const scope = await hierarchyService.resolveHierarchyScope(req.user);
       const format = resolveFormat(req.query.format, res);
@@ -544,7 +604,7 @@ export function registerMonitorReports(app: RouteRegistrar, context: MonitorCont
     }
   });
 
-  app.get("/api/reports/monitor/collection-rate", authenticate, authorize(...reportRoles), async (req, res, next) => {
+  app.get("/api/reports/monitor/collection-rate", authenticate, ...monitorGuards, async (req: any, res: any, next: any) => {
     try {
       const scope = await hierarchyService.resolveHierarchyScope(req.user);
       const format = resolveFormat(req.query.format, res);
@@ -684,7 +744,7 @@ export function registerMonitorReports(app: RouteRegistrar, context: MonitorCont
     }
   });
 
-  app.get("/api/reports/monitor/income", authenticate, authorize(...reportRoles), async (req, res, next) => {
+  app.get("/api/reports/monitor/income", authenticate, ...monitorGuards, async (req: any, res: any, next: any) => {
     try {
       const scope = await hierarchyService.resolveHierarchyScope(req.user);
       const format = resolveFormat(req.query.format, res);
@@ -814,7 +874,7 @@ export function registerMonitorReports(app: RouteRegistrar, context: MonitorCont
     }
   });
 
-  app.get("/api/reports/monitor/transactions", authenticate, authorize(...reportRoles), async (req, res, next) => {
+  app.get("/api/reports/monitor/transactions", authenticate, ...monitorGuards, async (req: any, res: any, next: any) => {
     try {
       const scope = await hierarchyService.resolveHierarchyScope(req.user);
       const format = resolveFormat(req.query.format, res);
@@ -946,7 +1006,7 @@ export function registerMonitorReports(app: RouteRegistrar, context: MonitorCont
     }
   });
 
-  app.get("/api/reports/monitor/crb-status", authenticate, authorize(...reportRoles), async (req, res, next) => {
+  app.get("/api/reports/monitor/crb-status", authenticate, ...monitorGuards, async (req: any, res: any, next: any) => {
     try {
       const scope = await hierarchyService.resolveHierarchyScope(req.user);
       const format = resolveFormat(req.query.format, res);
@@ -1071,7 +1131,7 @@ export function registerMonitorReports(app: RouteRegistrar, context: MonitorCont
     }
   });
 
-  app.get("/api/reports/monitor/branches", authenticate, authorize(...reportRoles), async (req, res, next) => {
+  app.get("/api/reports/monitor/branches", authenticate, ...monitorGuards, async (req: any, res: any, next: any) => {
     try {
       const scope = await hierarchyService.resolveHierarchyScope(req.user);
       const branchFilter = parseId(req.query.branchId);
@@ -1084,10 +1144,282 @@ export function registerMonitorReports(app: RouteRegistrar, context: MonitorCont
       const officers = await loadOfficerDimensions(context, scope, branchFilter, null, res);
       if (!officers) return;
 
+      const organizations = new Map<number, { id: number; name: string | null; ownership_type: string; branch_count: number }>();
+      for (const branch of branches) {
+        const organizationId = Number(branch.organization_id || 0);
+        if (!organizationId) continue;
+        const entry = organizations.get(organizationId)
+          || { id: organizationId, name: branch.organization_name || null, ownership_type: String(branch.ownership_type), branch_count: 0 };
+        entry.branch_count += 1;
+        organizations.set(organizationId, entry);
+      }
       res.status(200).json({
         tenantId: getCurrentTenantId(),
         branches,
         officers,
+        organizations: [...organizations.values()].sort((left, right) =>
+          (left.ownership_type === "hq" ? 0 : 1) - (right.ownership_type === "hq" ? 0 : 1)
+          || String(left.name || "").localeCompare(String(right.name || ""))),
+        unclassifiedBranchCount: branches.filter((branch) => branch.ownership_type === "unclassified").length,
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  // Who am I in the Monitor Tool? Lets the Monitor app refuse a login that has no
+  // monitor.view before showing any page (the APIs enforce it regardless).
+  app.get("/api/reports/monitor/access", authenticate, ...monitorGuards, async (req: any, res: any, next: any) => {
+    try {
+      const scope = await hierarchyService.resolveHierarchyScope(req.user);
+      res.status(200).json({
+        allowed: true,
+        tenantId: getCurrentTenantId(),
+        role: scope?.role || req.user?.role || null,
+        scopeLevel: scope?.level || null,
+        organizationId: scope?.organizationId || null,
+        perspectives: scope?.level === "hq" ? ["network", "hq", "franchise"] : ["network"],
+      });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  /**
+   * HQ vs franchise vs network overview (requirement 2026-12-13). One row per visible
+   * branch with the window's flows (disbursements, collections, dues, income, new
+   * borrowers) and the current portfolio (outstanding, arrears, PAR30, active
+   * borrowers), rolled up into HQ / franchise / unclassified / per-organization totals.
+   * The response carries a reconciliation of the grouped totals against ungrouped
+   * queries run with the same filters.
+   */
+  app.get("/api/reports/monitor/ownership-overview", authenticate, ...monitorGuards, async (req: any, res: any, next: any) => {
+    try {
+      const scope = await hierarchyService.resolveHierarchyScope(req.user);
+      const format = resolveFormat(req.query.format, res);
+      if (!format) return;
+      const window = resolveMonitorWindow(req, res, parseDateParam);
+      if (!window) return;
+      const branchFilter = parseId(req.query.branchId);
+      if (req.query.branchId && branchFilter === null) {
+        res.status(400).json({ message: "Invalid branchId filter." });
+        return;
+      }
+      const officerIds = resolveOfficerFilter(req.query.officerIds, req.query.officerId, parseId, res);
+      if (officerIds === undefined) return;
+
+      const dimensions = await loadBranchDimensions(context, scope, branchFilter, res);
+      if (!dimensions) return;
+
+      const asOf = resolveBusinessDayBoundaryIso(new Date(), "end");
+      const businessAsOfDate = resolveBusinessDateParam(asOf) ?? asOf.slice(0, 10);
+
+      const builder = (configure: (whereBuilder: ReturnType<typeof createSqlWhereBuilder>) => void) => {
+        const whereBuilder = createSqlWhereBuilder();
+        configure(whereBuilder);
+        return addCommonLoanFilters(context, whereBuilder, scope, branchFilter, officerIds, res) ? whereBuilder : null;
+      };
+      const disbursedWhere = builder((wb) => {
+        wb.addClause("l.disbursed_at IS NOT NULL");
+        wb.addDateRange("l.disbursed_at", window.dateFrom, window.dateTo);
+      });
+      const collectedWhere = builder((wb) => {
+        wb.addDateRange("r.paid_at", window.dateFrom, window.dateTo);
+        wb.addClause(notReversedRepaymentSql("r"));
+      });
+      const dueWhere = builder((wb) => {
+        wb.addDateRange("i.due_date", window.dateFrom, window.dateTo);
+      });
+      const portfolioWhere = builder((wb) => {
+        wb.addClause("l.disbursed_at IS NOT NULL");
+        wb.addClause("l.status IN ('active', 'restructured', 'overdue')");
+      });
+      const arrearsWhere = builder((wb) => {
+        wb.addClause("l.status IN ('active', 'restructured', 'overdue')");
+        wb.addClause("LOWER(COALESCE(li.status, '')) <> 'paid'");
+        wb.addClause(`${businessDateSql("li.due_date")} < date(?)`, [businessAsOfDate]);
+      });
+      if (!disbursedWhere || !collectedWhere || !dueWhere || !portfolioWhere || !arrearsWhere) return;
+
+      const disbursedSelect = `
+        COUNT(l.id) AS disbursed_count,
+        COALESCE(SUM(l.principal), 0) AS disbursed_amount,
+        COALESCE(SUM(l.registration_fee), 0) + COALESCE(SUM(l.processing_fee), 0) AS fee_income,
+        COUNT(DISTINCT CASE WHEN NOT EXISTS (
+          SELECT 1 FROM loans first_l
+          WHERE first_l.client_id = l.client_id AND first_l.tenant_id = l.tenant_id
+            AND first_l.disbursed_at IS NOT NULL AND first_l.disbursed_at < l.disbursed_at
+        ) THEN l.client_id END) AS new_borrowers`;
+      const collectedSelect = `
+        COUNT(r.id) AS repayment_count,
+        COALESCE(SUM(r.amount), 0) AS collected_amount,
+        COALESCE(SUM(r.interest_amount), 0) AS interest_income,
+        COALESCE(SUM(r.penalty_amount), 0) AS penalty_income`;
+      const portfolioSelect = `
+        COUNT(l.id) AS active_loans,
+        COUNT(DISTINCT l.client_id) AS active_borrowers,
+        COALESCE(SUM(l.balance), 0) AS outstanding_balance`;
+
+      const [disbursedRows, collectedRows, dueRows, portfolioRows, arrearsLoanRows, independent] = await Promise.all([
+        context.all(`SELECT l.branch_id AS branch_id, ${disbursedSelect} FROM loans l ${disbursedWhere.buildWhere()} GROUP BY l.branch_id`, disbursedWhere.getParams()),
+        context.all(`SELECT l.branch_id AS branch_id, ${collectedSelect} FROM repayments r INNER JOIN loans l ON l.id = r.loan_id ${collectedWhere.buildWhere()} GROUP BY l.branch_id`, collectedWhere.getParams()),
+        context.all(`SELECT l.branch_id AS branch_id, COALESCE(SUM(i.amount_due), 0) AS due_amount FROM loan_installments i INNER JOIN loans l ON l.id = i.loan_id ${dueWhere.buildWhere()} GROUP BY l.branch_id`, dueWhere.getParams()),
+        context.all(`SELECT l.branch_id AS branch_id, ${portfolioSelect} FROM loans l ${portfolioWhere.buildWhere()} GROUP BY l.branch_id`, portfolioWhere.getParams()),
+        context.all(
+          `
+            SELECT
+              l.id AS loan_id,
+              l.branch_id AS branch_id,
+              COALESCE(l.balance, 0) AS balance,
+              COALESCE(SUM(CASE WHEN COALESCE(li.amount_due, 0) - COALESCE(li.amount_paid, 0) > 0
+                THEN COALESCE(li.amount_due, 0) - COALESCE(li.amount_paid, 0) ELSE 0 END), 0) AS arrears_amount,
+              MAX(CAST((julianday(date(?)) - julianday(${businessDateSql("li.due_date")})) AS INTEGER)) AS max_dpd
+            FROM loan_installments li
+            INNER JOIN loans l ON l.id = li.loan_id
+            ${arrearsWhere.buildWhere()}
+            GROUP BY l.id, l.branch_id, l.balance
+          `,
+          [businessAsOfDate, ...arrearsWhere.getParams()],
+        ),
+        Promise.all([
+          context.get(`SELECT COALESCE(SUM(l.principal), 0) AS total FROM loans l ${disbursedWhere.buildWhere()}`, disbursedWhere.getParams()),
+          context.get(`SELECT COALESCE(SUM(r.amount), 0) AS total FROM repayments r INNER JOIN loans l ON l.id = r.loan_id ${collectedWhere.buildWhere()}`, collectedWhere.getParams()),
+          context.get(`SELECT COALESCE(SUM(l.balance), 0) AS total FROM loans l ${portfolioWhere.buildWhere()}`, portfolioWhere.getParams()),
+        ]),
+      ]);
+
+      const byBranch = (list: Array<Record<string, any>>) => new Map(list.map((row) => [Number(row.branch_id || 0), row]));
+      const disbursedBy = byBranch(disbursedRows);
+      const collectedBy = byBranch(collectedRows);
+      const dueBy = byBranch(dueRows);
+      const portfolioBy = byBranch(portfolioRows);
+      const riskBy = new Map<number, { arrears_amount: number; arrears_loans: number; par30_balance: number }>();
+      for (const loan of arrearsLoanRows) {
+        const branchId = Number(loan.branch_id || 0);
+        const entry = riskBy.get(branchId) || { arrears_amount: 0, arrears_loans: 0, par30_balance: 0 };
+        const arrears = toNumber(loan.arrears_amount);
+        if (arrears > 0) {
+          entry.arrears_amount += arrears;
+          entry.arrears_loans += 1;
+        }
+        if (toNumber(loan.max_dpd) >= PORTFOLIO_RISK_THRESHOLDS.par30) {
+          entry.par30_balance += toNumber(loan.balance);
+        }
+        riskBy.set(branchId, entry);
+      }
+
+      const metricKeys = [
+        "disbursed_amount", "disbursed_count", "new_borrowers", "collected_amount", "repayment_count",
+        "due_amount", "interest_income", "penalty_income", "fee_income", "total_income",
+        "outstanding_balance", "active_loans", "active_borrowers", "arrears_amount", "arrears_loans", "par30_balance",
+      ];
+      const withRates = (values: Record<string, any>): Record<string, any> => ({
+        ...values,
+        collection_rate: toNumber(values.due_amount) > 0 ? roundPercent((toNumber(values.collected_amount) / toNumber(values.due_amount)) * 100) : null,
+        par30_ratio: toNumber(values.outstanding_balance) > 0 ? roundPercent((toNumber(values.par30_balance) / toNumber(values.outstanding_balance)) * 100) : 0,
+      });
+
+      const rows = dimensions.map((dimension) => {
+        const id = Number(dimension.branch_id || dimension.id);
+        const disbursed = disbursedBy.get(id) || {};
+        const collected = collectedBy.get(id) || {};
+        const risk = riskBy.get(id) || { arrears_amount: 0, arrears_loans: 0, par30_balance: 0 };
+        const portfolio = portfolioBy.get(id) || {};
+        const interest = toNumber(collected.interest_income);
+        const penalty = toNumber(collected.penalty_income);
+        const fees = toNumber(disbursed.fee_income);
+        return withRates({
+          ...dimension,
+          disbursed_amount: roundMoney(disbursed.disbursed_amount),
+          disbursed_count: toNumber(disbursed.disbursed_count),
+          new_borrowers: toNumber(disbursed.new_borrowers),
+          collected_amount: roundMoney(collected.collected_amount),
+          repayment_count: toNumber(collected.repayment_count),
+          due_amount: roundMoney(dueBy.get(id)?.due_amount),
+          interest_income: roundMoney(interest),
+          penalty_income: roundMoney(penalty),
+          fee_income: roundMoney(fees),
+          total_income: roundMoney(interest + penalty + fees),
+          outstanding_balance: roundMoney(portfolio.outstanding_balance),
+          active_loans: toNumber(portfolio.active_loans),
+          active_borrowers: toNumber(portfolio.active_borrowers),
+          arrears_amount: roundMoney(risk.arrears_amount),
+          arrears_loans: risk.arrears_loans,
+          par30_balance: roundMoney(risk.par30_balance),
+        });
+      });
+      rows.sort((left, right) => String(left.label || "").localeCompare(String(right.label || "")));
+
+      const contributions = buildOwnershipContributions(rows, metricKeys);
+      const totals = {
+        network: withRates(contributions.network),
+        hq: withRates(contributions.hq),
+        franchise: withRates(contributions.franchise),
+        unclassified: withRates(contributions.unclassified),
+      };
+      const share = (part: number, whole: number) => (whole > 0 ? roundPercent((part / whole) * 100) : 0);
+      const organizations = contributions.byOrganization
+        .map((entry) => withRates(entry))
+        .map((entry): Record<string, any> => ({
+          ...entry,
+          share_of_network_disbursed: share(toNumber(entry.disbursed_amount), toNumber(totals.network.disbursed_amount)),
+          share_of_network_outstanding: share(toNumber(entry.outstanding_balance), toNumber(totals.network.outstanding_balance)),
+        }))
+        .sort((left, right) => toNumber(right.disbursed_amount) - toNumber(left.disbursed_amount));
+
+      const [independentDisbursed, independentCollected, independentOutstanding] = independent;
+      const reconciliationChecks = [
+        { metric: "disbursed_amount", grouped: toNumber(totals.network.disbursed_amount), independent: roundMoney(independentDisbursed?.total) },
+        { metric: "collected_amount", grouped: toNumber(totals.network.collected_amount), independent: roundMoney(independentCollected?.total) },
+        { metric: "outstanding_balance", grouped: toNumber(totals.network.outstanding_balance), independent: roundMoney(independentOutstanding?.total) },
+      ].map((check) => ({
+        ...check,
+        difference: roundMoney(check.grouped - check.independent),
+        ok: Math.abs(check.grouped - check.independent) < 0.01,
+      }));
+      const partsCheck = metricKeys.every((key) => Math.abs(
+        toNumber((contributions.network as Record<string, any>)[key])
+        - toNumber((contributions.hq as Record<string, any>)[key])
+        - toNumber((contributions.franchise as Record<string, any>)[key])
+        - toNumber((contributions.unclassified as Record<string, any>)[key]),
+      ) < 0.01);
+
+      if (format !== "json") {
+        sendTabularExport(res, {
+          format,
+          filenameBase: `monitor-${window.period}-ownership-overview`,
+          title: `Monitor ownership overview (${readOwnershipFilter(res).perspective})`,
+          headers: [
+            "label", "ownership_type", "organization_name", "disbursed_amount", "disbursed_count", "collected_amount",
+            "due_amount", "collection_rate", "total_income", "outstanding_balance", "arrears_amount", "par30_balance",
+            "par30_ratio", "active_borrowers", "new_borrowers",
+          ],
+          rows,
+        });
+        return;
+      }
+
+      res.status(200).json({
+        period: window,
+        groupBy: "branch",
+        snapshotAt: asOf,
+        summary: {
+          rows: rows.length,
+          totals,
+          organizations,
+          shares: {
+            hq_disbursed: share(toNumber(totals.hq.disbursed_amount), toNumber(totals.network.disbursed_amount)),
+            franchise_disbursed: share(toNumber(totals.franchise.disbursed_amount), toNumber(totals.network.disbursed_amount)),
+            hq_outstanding: share(toNumber(totals.hq.outstanding_balance), toNumber(totals.network.outstanding_balance)),
+            franchise_outstanding: share(toNumber(totals.franchise.outstanding_balance), toNumber(totals.network.outstanding_balance)),
+          },
+          reconciliation: {
+            ok: reconciliationChecks.every((check) => check.ok) && partsCheck,
+            partsAddUp: partsCheck,
+            checks: reconciliationChecks,
+          },
+        },
+        rows,
       });
     } catch (error) {
       next(error);
