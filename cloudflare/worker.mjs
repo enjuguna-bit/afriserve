@@ -195,8 +195,17 @@ export class AfriserveApi extends DurableObject {
   }
 }
 
+// Where the single API instance (and so its container) is created. The hint
+// only applies when the Durable Object is first created; it keeps the app next
+// to its database (Neon, AWS eu-central-1) instead of wherever the first
+// request happened to come from. Override with CONTAINER_LOCATION_HINT.
+const DEFAULT_LOCATION_HINT = "weur";
+
 export default {
   fetch(request, env) {
-    return env.API_CONTAINER.getByName(API_INSTANCE_NAME).fetch(request);
+    const namespace = env.API_CONTAINER;
+    const locationHint = String(env.CONTAINER_LOCATION_HINT || DEFAULT_LOCATION_HINT).trim();
+    const stub = namespace.get(namespace.idFromName(API_INSTANCE_NAME), locationHint ? { locationHint } : undefined);
+    return stub.fetch(request);
   },
 };

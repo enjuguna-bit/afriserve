@@ -72,6 +72,8 @@ After adding them, run **Deploy Cloudflare** from the repository's Actions tab. 
 - The container uses Cloudflare's `basic` instance size and a single Durable Object instance. Increase the size or introduce an explicit pool only after reviewing measured load and ensuring shared state is in PostgreSQL, Redis, and R2.
 - Cloudflare Containers do not guarantee an instance will remain running. Background intervals pause after the container sleeps or is stopped; the API re-runs its startup reconciliation when it starts again. Work that requires strict schedules or uninterrupted consumers should run on an always-on worker service or be moved to a managed queue/cron design.
 - The 10-minute inactivity timeout avoids keeping an instance warm around the clock. Container memory and disk are billed while the instance is active, in addition to Workers and Durable Objects usage.
+- The API instance is created with the Durable Object location hint `weur` (Western Europe), next to a database in AWS eu-central-1. Set `CONTAINER_LOCATION_HINT` (for example `enam`, `apac`, `afr`) to match where your database lives. The hint applies only when the instance is first created; it cannot move an existing one.
+- Interactive database transactions allow 15 s (`PRISMA_TRANSACTION_TIMEOUT_MS`) and wait up to 5 s for a connection (`PRISMA_TRANSACTION_MAX_WAIT_MS`). Keep the app and database close: every statement is a network round trip, and repayments run many in one transaction.
 - If `CORS_ORIGINS` is unset, the Worker uses the first requested hostname as the allowed same-origin host for the bundled dashboard. Set it in `wrangler.jsonc` to a comma-separated list of exact HTTPS origins when the app uses a custom domain or more than one hostname.
 
 ## References
