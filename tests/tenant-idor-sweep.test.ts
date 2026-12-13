@@ -134,7 +134,16 @@ test("tenant B admin cannot read or mutate tenant A records by manipulating IDs"
     const statusCounts: Record<string, number> = {};
     const leaks: string[] = [];
     const detailExposed: string[] = [];
-    for (const route of routes) {
+    // Customer-app routes (/api/customer/...) accept only customer tokens, so a staff
+    // session must get 401 there; they are checked apart from the staff sweep below.
+    // Customer-to-customer isolation is covered in tests/customer-app.test.ts.
+    const customerRoutes = routes.filter((route) => route.startsWith("/api/customer/"));
+    for (const route of customerRoutes) {
+      const res = await api(baseUrl, route.replace(":id", idFor(route)), asB);
+      assert.equal(res.status, 401, `customer route ${route} must refuse a staff token, got ${res.status}`);
+    }
+
+    for (const route of routes.filter((candidate) => !candidate.startsWith("/api/customer/"))) {
       const url = route
         .replace(":roleKey", "admin")
         .replace(/:(refreshId|versionId)/g, "1")

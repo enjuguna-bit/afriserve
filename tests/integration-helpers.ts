@@ -73,7 +73,23 @@ async function waitForServer(baseUrl: string, timeoutMs = 15000) {
   throw new Error("Server failed to become healthy within timeout");
 }
 
-export async function startServer({ envOverrides = {} as any } = {}) {
+// Test files run in parallel. findFreePort releases its port before the child binds
+// it, so another file's server can take the port first; /health would then answer
+// from the wrong server. startServerOnce detects that (its own child never logs
+// server.started on the port) and startServer retries on a fresh port.
+class PortRaceError extends Error {}
+
+export async function startServer(options: { envOverrides?: any } = {}) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await startServerOnce(options);
+    } catch (error) {
+      if (!(error instanceof PortRaceError) || attempt >= 4) throw error;
+    }
+  }
+}
+
+async function startServerOnce({ envOverrides = {} as any } = {}) {
   const port = await findFreePort();
   const cwd = repoRoot;
   const defaultSqliteDbPath = path.join(cwd, "data", "microfinance.db");
@@ -226,6 +242,28 @@ export async function startServer({ envOverrides = {} as any } = {}) {
       await new Promise<void>((resolve) => resetWebhookServer!.close(() => resolve()));
     }
     throw new Error(`${error.message}\nStartup logs:\n${startupLogs}`);
+  }
+
+  // Confirm the healthy server is our child, not another test file's server on a reused port.
+  const ownStartMarker = new RegExp(`"message":"server\\.started","port":${port}\\b`);
+  const ownStartDeadline = Date.now() + 5000;
+  while (!ownStartMarker.test(startupLogs) && child.exitCode === null && Date.now() < ownStartDeadline) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  // Our child exiting without logging server.started means it lost the port.
+  // (If info logs are switched off and the child is still running, carry on.)
+  if (!ownStartMarker.test(startupLogs) && child.exitCode !== null) {
+    if (resetWebhookServer?.listening) {
+      await new Promise<void>((resolve) => resetWebhookServer!.close(() => resolve()));
+    }
+    if (shouldCleanupDbFile && dbFilePath) {
+      await Promise.all([
+        fs.rm(dbFilePath, { force: true }),
+        fs.rm(`${dbFilePath}-wal`, { force: true }),
+        fs.rm(`${dbFilePath}-shm`, { force: true }),
+      ]);
+    }
+    throw new PortRaceError(`Port ${port} was answered by another server; retrying.\nStartup logs:\n${startupLogs}`);
   }
 
   if (!usePostgres && dbFilePath) {
