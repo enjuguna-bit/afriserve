@@ -5,7 +5,6 @@ import { startServer, api, loginAsAdmin } from "./integration-helpers.js";
 
 test("branch creation, tenant isolation, assignment, archival, and reactivation stay consistent", async () => {
   const { baseUrl, stop, dbFilePath } = await startServer();
-  assert.ok(dbFilePath);
 
   try {
     const adminToken = await loginAsAdmin(baseUrl);
@@ -240,39 +239,42 @@ test("branch creation, tenant isolation, assignment, archival, and reactivation 
     const hiddenForeignBranch = await api(baseUrl, `/api/branches/${tenantBBranchId}`, { token: adminToken });
     assert.equal(hiddenForeignBranch.status, 404);
 
-    const integrityDb = new Database(dbFilePath);
-    try {
-      const integrityErrors = integrityDb.pragma("foreign_key_check");
-      assert.equal(integrityErrors.length, 0);
-      const partialUser = integrityDb.prepare(
-        "SELECT id FROM users WHERE email = ? AND tenant_id = 'default'",
-      ).get("foreign.branch.investor@example.com");
-      assert.equal(partialUser, undefined);
-      const auditRows = integrityDb.prepare(`
-        SELECT action FROM audit_logs
-        WHERE tenant_id = 'default' AND target_type = 'branch' AND target_id = ?
-      `).all(branchId) as Array<{ action: string }>;
-      assert.ok(auditRows.some((row) => row.action === "branch.created"));
-      assert.ok(auditRows.some((row) => row.action === "branch.updated"));
-      assert.ok(auditRows.some((row) => row.action === "branch.activated"));
-      const branchUpdateDetails = integrityDb.prepare(`
-        SELECT details FROM audit_logs
-        WHERE tenant_id = 'default' AND target_type = 'branch' AND target_id = ? AND action = 'branch.updated'
-      `).all(branchId) as Array<{ details: string }>;
-      const townUpdate = branchUpdateDetails
-        .map((row) => JSON.parse(row.details || "{}"))
-        .find((details) => details.town === "Westlands");
-      assert.equal(townUpdate?.previousValues?.town, "Nairobi");
-      const rejectedAssignmentDetails = integrityDb.prepare(`
-        SELECT details FROM audit_logs WHERE tenant_id = 'default' AND action = 'user.branch_assignment.rejected'
-      `).all() as Array<{ details: string }>;
-      assert.ok(rejectedAssignmentDetails.some((row) => row.details.includes(String(tenantBBranchId))));
-      const tenantAudit = integrityDb.prepare(`
-        SELECT details FROM audit_logs WHERE tenant_id = 'default' AND action = 'tenant.created'
-      `).all() as Array<{ details: string }>;
-      assert.ok(tenantAudit.some((row) => row.details.includes(tenantBId)));
-    } finally {
-      integrityDb.close();
+    // Direct SQLite integrity checks: only when the run uses a SQLite file (DB_PATH).
+    if (dbFilePath) {
+      const integrityDb = new Database(dbFilePath);
+      try {
+        const integrityErrors = integrityDb.pragma("foreign_key_check");
+        assert.equal(integrityErrors.length, 0);
+        const partialUser = integrityDb.prepare(
+          "SELECT id FROM users WHERE email = ? AND tenant_id = 'default'",
+        ).get("foreign.branch.investor@example.com");
+        assert.equal(partialUser, undefined);
+        const auditRows = integrityDb.prepare(`
+          SELECT action FROM audit_logs
+          WHERE tenant_id = 'default' AND target_type = 'branch' AND target_id = ?
+        `).all(branchId) as Array<{ action: string }>;
+        assert.ok(auditRows.some((row) => row.action === "branch.created"));
+        assert.ok(auditRows.some((row) => row.action === "branch.updated"));
+        assert.ok(auditRows.some((row) => row.action === "branch.activated"));
+        const branchUpdateDetails = integrityDb.prepare(`
+          SELECT details FROM audit_logs
+          WHERE tenant_id = 'default' AND target_type = 'branch' AND target_id = ? AND action = 'branch.updated'
+        `).all(branchId) as Array<{ details: string }>;
+        const townUpdate = branchUpdateDetails
+          .map((row) => JSON.parse(row.details || "{}"))
+          .find((details) => details.town === "Westlands");
+        assert.equal(townUpdate?.previousValues?.town, "Nairobi");
+        const rejectedAssignmentDetails = integrityDb.prepare(`
+          SELECT details FROM audit_logs WHERE tenant_id = 'default' AND action = 'user.branch_assignment.rejected'
+        `).all() as Array<{ details: string }>;
+        assert.ok(rejectedAssignmentDetails.some((row) => row.details.includes(String(tenantBBranchId))));
+        const tenantAudit = integrityDb.prepare(`
+          SELECT details FROM audit_logs WHERE tenant_id = 'default' AND action = 'tenant.created'
+        `).all() as Array<{ details: string }>;
+        assert.ok(tenantAudit.some((row) => row.details.includes(tenantBId)));
+      } finally {
+        integrityDb.close();
+      }
     }
   } finally {
     await stop();

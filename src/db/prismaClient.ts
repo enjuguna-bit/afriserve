@@ -454,6 +454,22 @@ type PrismaTransactionClient =
   SqlitePrismaNamespace.TransactionClient
   & PostgresPrismaNamespace.TransactionClient;
 
+/**
+ * A timestamp to bind into a `$executeRaw` / `$queryRaw` tagged template.
+ *
+ * Prisma binds a JS string as a `text` parameter, which PostgreSQL refuses to
+ * store in a timestamptz column (42804), and binds a JS Date on SQLite as an
+ * integer of milliseconds. The two columns therefore need different values:
+ * a Date on PostgreSQL, the ISO-8601 string the SQLite data already uses.
+ */
+function sqlTimestamp(value: Date | string = new Date()): Date | string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new TypeError(`sqlTimestamp: invalid timestamp ${String(value)}`);
+  }
+  return configuredDbClient === "postgres" ? date : date.toISOString();
+}
+
 export type {
   PrismaClientLike,
   PrismaTransactionClient,
@@ -462,4 +478,5 @@ export type {
 export {
   Prisma,
   prisma,
+  sqlTimestamp,
 };

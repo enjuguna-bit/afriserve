@@ -78,7 +78,8 @@ test("email normalization is enforced and login is case-insensitive", async () =
   }
 });
 
-test("cached privileged sessions refresh authorization state before admin-only actions", async () => {
+// Reads and edits the SQLite file at DB_PATH directly: SQLite-only by design.
+test("cached privileged sessions refresh authorization state before admin-only actions", { skip: isPostgresTestMode }, async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "afriserve-auth-refresh-"));
   const dbPath = path.join(tempRoot, "auth-refresh.db");
   const { baseUrl, stop } = await startServer({
@@ -265,7 +266,8 @@ test("user administration routes do not cross tenant boundaries by raw user id",
   }
 });
 
-test("default admin seeding can be disabled for empty databases", async () => {
+// Inspects the SQLite file at DB_PATH directly: SQLite-only by design.
+test("default admin seeding can be disabled for empty databases", { skip: isPostgresTestMode }, async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "afriserve-no-default-admin-"));
   const dbPath = path.join(tempRoot, "no-default-admin.db");
   const { baseUrl, stop } = await startServer({
@@ -545,21 +547,23 @@ test("password reset requests store tenant-scoped reset rows for non-default ten
     });
     assert.equal(resetRequest.status, 200);
 
-    assert.ok(dbFilePath);
-    const database = new Database(dbFilePath, { readonly: true });
-    try {
-      const latestReset = database.prepare(`
-        SELECT tenant_id, user_id
-        FROM password_resets
-        ORDER BY id DESC
-        LIMIT 1
-      `).get() as { tenant_id: string; user_id: number } | undefined;
+    // Reads password_resets from the SQLite file directly: SQLite runs only.
+    if (dbFilePath) {
+      const database = new Database(dbFilePath, { readonly: true });
+      try {
+        const latestReset = database.prepare(`
+          SELECT tenant_id, user_id
+          FROM password_resets
+          ORDER BY id DESC
+          LIMIT 1
+        `).get() as { tenant_id: string; user_id: number } | undefined;
 
-      assert.ok(latestReset);
-      assert.equal(String(latestReset?.tenant_id || ""), "tenant_b");
-      assert.equal(Number(latestReset?.user_id || 0), tenantBUserId);
-    } finally {
-      database.close();
+        assert.ok(latestReset);
+        assert.equal(String(latestReset?.tenant_id || ""), "tenant_b");
+        assert.equal(Number(latestReset?.user_id || 0), tenantBUserId);
+      } finally {
+        database.close();
+      }
     }
   } finally {
     await stop();

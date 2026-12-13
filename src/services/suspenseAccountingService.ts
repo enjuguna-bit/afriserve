@@ -124,15 +124,18 @@ function createSuspenseAccountingService(options: SuspenseAccountingServiceOptio
       `
           SELECT id, lock_type
           FROM gl_period_locks
-          WHERE LOWER(TRIM(COALESCE(status, ''))) = 'locked'
+          WHERE tenant_id = ?
+            AND LOWER(TRIM(COALESCE(status, ''))) = 'locked'
             AND (
-              (LOWER(TRIM(COALESCE(lock_type, ''))) = 'eod' AND lock_date = ?) OR
-              (LOWER(TRIM(COALESCE(lock_type, ''))) = 'eom' AND lock_date LIKE ?) OR
-              (LOWER(TRIM(COALESCE(lock_type, ''))) = 'eoy' AND lock_date LIKE ?)
+              (LOWER(TRIM(COALESCE(lock_type, ''))) = 'eod' AND CAST(lock_date AS TEXT) LIKE ?) OR
+              (LOWER(TRIM(COALESCE(lock_type, ''))) = 'eom' AND CAST(lock_date AS TEXT) LIKE ?) OR
+              (LOWER(TRIM(COALESCE(lock_type, ''))) = 'eoy' AND CAST(lock_date AS TEXT) LIKE ?)
             )
           LIMIT 1
         `,
-      [postingDateOnly, `${postingDateOnly.slice(0, 7)}%`, `${postingDateOnly.slice(0, 4)}%`],
+      // Same text-prefix comparison as generalLedgerService.findActivePeriodLockTx:
+      // lock_date is TEXT on SQLite and timestamptz on PostgreSQL, where LIKE needs text.
+      [getCurrentTenantId(), `${postingDateOnly}%`, `${postingDateOnly.slice(0, 7)}%`, `${postingDateOnly.slice(0, 4)}%`],
     );
     if (periodLock) {
       throw new DomainConflictError(`General ledger posting date is locked by ${periodLock?.lock_type || 'period'} close`);

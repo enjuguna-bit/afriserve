@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Pool } from "pg";
+import { Pool, types as pgTypes } from "pg";
 import type { DbRunResult, DbTransactionContext, DbTransactionOptions, DbTransactionWork } from "../types/dataLayer.js";
 import type { DbPoolSnapshot } from "../types/observability.js";
 import { observeDbQuery, registerDbPoolSnapshotProvider } from "../observability/metricsRegistry.js";
@@ -10,6 +10,25 @@ import { getCurrentTenantId } from "../utils/tenantStore.js";
 
 const dbClient = "postgres";
 const currentDir = path.dirname(fileURLToPath(import.meta.url));
+
+// node-postgres returns NUMERIC and INT8 (COUNT(*), SUM of integers) as strings,
+// while the SQLite driver returns numbers. Services, API responses and the UIs
+// were written against numbers, so parse both here, keeping the original text
+// only when a value cannot be represented exactly.
+const PG_INT8_OID = 20;
+const PG_NUMERIC_OID = 1700;
+pgTypes.setTypeParser(PG_INT8_OID, (value: string) => {
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : value;
+});
+pgTypes.setTypeParser(PG_NUMERIC_OID, (value: string) => {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    return value;
+  }
+  const digits = value.replace(/^-/, "").replace(".", "").replace(/^0+/, "").replace(/0+$/, "");
+  return digits.length <= 15 ? parsed : value;
+});
 const migrationsDirectory = path.join(currentDir, "..", "migrations");
 const defaultBackupDir = "";
 const backupFileExtension = "";

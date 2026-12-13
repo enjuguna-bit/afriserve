@@ -745,9 +745,12 @@ function createClientProfileRefreshService(deps: {
     return canEditRefresh(user, refreshRow);
   }
 
-  async function loadRefresh(refreshId: number) {
+  // Pass `executor` (the transaction) when reading a row the same transaction has
+  // just written: on PostgreSQL the shared pool runs on another connection and
+  // cannot see uncommitted rows.
+  async function loadRefresh(refreshId: number, executor: { get: DbGetLike } = { get }) {
     const tenantId = getTenantId();
-    return get(
+    return executor.get(
       `
         SELECT
           r.*,
@@ -1322,7 +1325,7 @@ function createClientProfileRefreshService(deps: {
         },
       });
 
-      const refreshRow = await loadRefresh(refreshId);
+      const refreshRow = await loadRefresh(refreshId, tx);
       return {
         status: 201 as const,
         body: {

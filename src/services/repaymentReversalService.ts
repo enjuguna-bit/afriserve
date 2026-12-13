@@ -25,7 +25,7 @@
  *     settled the receivable). An overpayment credit must still be unused.
  */
 import { Decimal } from "decimal.js";
-import { prisma, type PrismaTransactionClient } from "../db/prismaClient.js";
+import { prisma, sqlTimestamp, type PrismaTransactionClient } from "../db/prismaClient.js";
 import {
   DomainConflictError,
   DomainValidationError,
@@ -421,7 +421,7 @@ function createRepaymentReversalService(deps: RepaymentReversalServiceDeps) {
       if (overpayment.greaterThan(0)) {
         await tx.$executeRaw`
           UPDATE loan_overpayment_credits
-          SET status = 'reversed', updated_at = ${reviewedAt}
+          SET status = 'reversed', updated_at = ${sqlTimestamp(reviewedAt)}
           WHERE repayment_id = ${repaymentId}
             AND tenant_id = ${tenantId}
             AND status = 'open'

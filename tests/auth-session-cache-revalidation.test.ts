@@ -6,7 +6,12 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { api, startServer, wait } from "./integration-helpers.js";
 
-test("non-privileged sessions are revalidated after the configured cache window", async () => {
+const isPostgresTestMode = String(
+  process.env.TEST_DB_CLIENT || process.env.DB_CLIENT || "",
+).trim().toLowerCase() === "postgres";
+
+// Edits the SQLite file at DB_PATH directly: SQLite-only by design.
+test("non-privileged sessions are revalidated after the configured cache window", { skip: isPostgresTestMode }, async () => {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "afriserve-auth-revalidate-"));
   const dbPath = path.join(tempRoot, "auth-revalidate.db");
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;

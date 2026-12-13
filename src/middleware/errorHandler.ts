@@ -143,7 +143,11 @@ function createErrorHandler({ ZodError, logger = null, metrics = null, errorTrac
       metrics.observeError(500);
     }
     if (logger && typeof logger.error === "function") {
-      logger.error("request.unhandled_error", logContext);
+      // Outside production the response already carries the raw message; log it
+      // too, so server-side failures in test and dev runs are diagnosable.
+      logger.error("request.unhandled_error", isProduction || !(error instanceof Error)
+        ? logContext
+        : { ...logContext, errorName: error.name, errorMessage: error.message.slice(0, 2000) });
     }
     if (errorTracker && typeof errorTracker.captureException === "function") {
       errorTracker.captureException(error, {

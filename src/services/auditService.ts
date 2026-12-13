@@ -1,5 +1,5 @@
 import { run } from "../db/connection.js";
-import type { PrismaTransactionClient } from "../db/prismaClient.js";
+import { sqlTimestamp, type PrismaTransactionClient } from "../db/prismaClient.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
 
 interface WriteAuditLogPayload {
@@ -32,7 +32,7 @@ function createAuditService() {
     if (transactionClient) {
       await transactionClient.$executeRaw`
         INSERT INTO audit_logs (tenant_id, user_id, action, target_type, target_id, details, ip_address, created_at)
-        VALUES (${tenantId}, ${userId}, ${action}, ${targetType}, ${targetId}, ${details}, ${ipAddress}, ${createdAt})
+        VALUES (${tenantId}, ${userId}, ${action}, ${targetType}, ${targetId}, ${details}, ${ipAddress}, ${sqlTimestamp(createdAt)})
       `;
       return;
     }

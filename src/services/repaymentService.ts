@@ -3,7 +3,7 @@ import type { HierarchyServiceLike } from "../types/serviceContracts.js";
 import type { LoggerLike } from "../types/runtime.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
 import { getSafeErrorType } from "../utils/logRedaction.js";
-import { prisma, type PrismaTransactionClient } from "../db/prismaClient.js";
+import { prisma, sqlTimestamp, type PrismaTransactionClient } from "../db/prismaClient.js";
 import { Decimal } from "decimal.js";
 import {
   DomainValidationError,
@@ -397,8 +397,8 @@ function createRepaymentService(deps: RepaymentServiceDeps) {
             ${loanId},
             ${clientIdempotencyKey},
             ${repaymentAmountNumber},
-            ${new Date().toISOString()},
-            ${new Date().toISOString()}
+            ${sqlTimestamp()},
+            ${sqlTimestamp()}
           )
           ON CONFLICT (loan_id, client_idempotency_key) DO NOTHING
         `;
@@ -578,8 +578,8 @@ function createRepaymentService(deps: RepaymentServiceDeps) {
             ${overpaymentAmountNumber},
             ${"open"},
             ${payload.note || "Overpayment captured as advance credit"},
-            ${new Date().toISOString()},
-            ${new Date().toISOString()}
+            ${sqlTimestamp()},
+            ${sqlTimestamp()}
           )
         `;
         const overpaymentRows = await tx.$queryRaw<Array<{ id: number }>>`
@@ -596,7 +596,7 @@ function createRepaymentService(deps: RepaymentServiceDeps) {
         await tx.$executeRaw`
           UPDATE repayment_idempotency_keys
           SET repayment_id = ${Number(repaymentInsert.id || 0)},
-              updated_at = ${new Date().toISOString()}
+              updated_at = ${sqlTimestamp()}
           WHERE loan_id = ${loanId}
             AND client_idempotency_key = ${clientIdempotencyKey}
             AND tenant_id = ${tenantId}
