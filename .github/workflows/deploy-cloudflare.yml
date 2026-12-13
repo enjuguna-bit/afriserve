@@ -63,3 +63,52 @@ jobs:
             npx wrangler secret bulk < "$RUNNER_TEMP/worker-secrets.json"
           fi
           rm -f "$RUNNER_TEMP/worker-secrets.json"
+
+      - name: Check Redis URL from deployment runner
+        continue-on-error: true
+        env:
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+        run: |
+          node --input-type=module -e '
+            import Redis from "ioredis";
+
+            if (!process.env.REDIS_URL) {
+              console.error("REDIS_URL is not configured");
+              process.exit(2);
+            }
+
+            const client = new Redis(process.env.REDIS_URL, {
+              lazyConnect: true,
+              connectTimeout: 5000,
+              maxRetriesPerRequest: 1,
+              retryStrategy: () => null,
+            });
+            let finished = false;
+            const timeout = setTimeout(() => {
+              if (!finished) {
+                finished = true;
+                console.error("REDIS_PROBE_TIMEOUT");
+                client.disconnect();
+                process.exit(1);
+              }
+            }, 10000);
+
+            try {
+              await client.connect();
+              const reply = await client.ping();
+              if (reply !== "PONG") throw new Error("Unexpected Redis PING response");
+              console.log("REDIS_PING_OK");
+            } catch (error) {
+              const message = String(error?.message || "");
+              if (/NOAUTH|WRONGPASS/i.test(message)) {
+                console.error("REDIS_AUTH_REJECTED");
+              } else {
+                console.error(`REDIS_CONNECT_FAILED_${error?.code || error?.name || "UNKNOWN"}`);
+              }
+              process.exitCode = 1;
+            } finally {
+              finished = true;
+              clearTimeout(timeout);
+              client.disconnect();
+            }
+          '
