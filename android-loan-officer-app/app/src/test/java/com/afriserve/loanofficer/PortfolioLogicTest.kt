@@ -6,6 +6,7 @@ import com.afriserve.loanofficer.core.util.parseBusinessDate
 import com.afriserve.loanofficer.data.network.dto.LoanProductDto
 import com.afriserve.loanofficer.presentation.viewmodel.validateApplication
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -64,5 +65,13 @@ class PortfolioLogicTest {
     fun `status codes become readable labels`() {
         assertEquals("Pending approval", humanize("pending_approval"))
         assertEquals("—", humanize(null))
+    }
+
+    @Test
+    fun recommendStaysWithinCustomerLimit() {
+        assertNotNull(com.afriserve.loanofficer.presentation.viewmodel.recommendProblem(7000.0, 6, 6000.0))
+        assertNotNull(com.afriserve.loanofficer.presentation.viewmodel.recommendProblem(null, 6, 6000.0))
+        assertNotNull(com.afriserve.loanofficer.presentation.viewmodel.recommendProblem(5000.0, 0, 6000.0))
+        assertNull(com.afriserve.loanofficer.presentation.viewmodel.recommendProblem(6000.0, 6, 6000.0))
     }
 }

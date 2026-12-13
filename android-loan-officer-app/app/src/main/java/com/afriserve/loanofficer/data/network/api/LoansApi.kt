@@ -1,6 +1,14 @@
 package com.afriserve.loanofficer.data.network.api
 
+import com.afriserve.loanofficer.data.network.dto.AppInviteResponse
 import com.afriserve.loanofficer.data.network.dto.CreateLoanRequest
+import com.afriserve.loanofficer.data.network.dto.CustomerLoanRequestListResponse
+import com.afriserve.loanofficer.data.network.dto.DeclineCustomerRequestBody
+import com.afriserve.loanofficer.data.network.dto.LinkLoanCollateralBody
+import com.afriserve.loanofficer.data.network.dto.LinkLoanGuarantorBody
+import com.afriserve.loanofficer.data.network.dto.RecommendCustomerRequestBody
+import com.afriserve.loanofficer.data.network.dto.RecommendCustomerRequestResponse
+import com.afriserve.loanofficer.data.network.dto.SimpleMessageResponse
 import com.afriserve.loanofficer.data.network.dto.InstallmentDto
 import com.afriserve.loanofficer.data.network.dto.LoanDetailDto
 import com.afriserve.loanofficer.data.network.dto.LoanListResponse
@@ -43,4 +51,30 @@ interface LoansApi {
     /** Submits a loan application; it then waits for approval in the backend. */
     @POST("/api/loans")
     suspend fun createLoan(@Body request: CreateLoanRequest): LoanDetailDto
+
+    /** One-time activation code for the customer app (24 hours, single use). */
+    @POST("/api/clients/{id}/app-invite")
+    suspend fun inviteToCustomerApp(@Path("id") clientId: Long): AppInviteResponse
+
+    /** Repeat-loan requests from the customer app; officers see their own clients. */
+    @GET("/api/customer-loan-requests")
+    suspend fun listCustomerRequests(@Query("status") status: String = "submitted"): CustomerLoanRequestListResponse
+
+    @POST("/api/customer-loan-requests/{id}/recommend")
+    suspend fun recommendCustomerRequest(
+        @Path("id") requestId: Long,
+        @Body body: RecommendCustomerRequestBody,
+    ): RecommendCustomerRequestResponse
+
+    @POST("/api/customer-loan-requests/{id}/decline")
+    suspend fun declineCustomerRequest(
+        @Path("id") requestId: Long,
+        @Body body: DeclineCustomerRequestBody,
+    ): SimpleMessageResponse
+
+    @POST("/api/loans/{id}/guarantors")
+    suspend fun linkGuarantor(@Path("id") loanId: Long, @Body body: LinkLoanGuarantorBody): kotlinx.serialization.json.JsonElement
+
+    @POST("/api/loans/{id}/collaterals")
+    suspend fun linkCollateral(@Path("id") loanId: Long, @Body body: LinkLoanCollateralBody): kotlinx.serialization.json.JsonElement
 }

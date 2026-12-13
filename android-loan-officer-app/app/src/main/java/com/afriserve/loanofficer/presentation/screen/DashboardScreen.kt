@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PendingActions
 import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material.icons.outlined.SyncAlt
 import androidx.compose.material3.AlertDialog
@@ -74,6 +75,7 @@ fun DashboardScreen(
     onBiometricToggled: (Boolean) -> Unit,
     onClearDrafts: () -> Unit,
     biometricAvailable: Boolean,
+    onOpenCustomerRequests: () -> Unit = {},
 ) {
     var showClearDraftsDialog by remember { mutableStateOf(false) }
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -159,6 +161,17 @@ fun DashboardScreen(
                     icon = Icons.Outlined.AccountBalanceWallet,
                     label = "My portfolio",
                     onClick = onOpenPortfolio,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                QuickAction(
+                    icon = Icons.Outlined.Inbox,
+                    label = "Customer loan requests",
+                    onClick = onOpenCustomerRequests,
                     modifier = Modifier.weight(1f),
                 )
             }

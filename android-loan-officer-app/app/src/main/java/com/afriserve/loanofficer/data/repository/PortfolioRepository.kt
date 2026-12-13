@@ -1,5 +1,14 @@
 package com.afriserve.loanofficer.data.repository
 
+import com.afriserve.loanofficer.data.network.dto.AppInviteResponse
+import com.afriserve.loanofficer.data.network.dto.CollateralResponseDto
+import com.afriserve.loanofficer.data.network.dto.CustomerLoanRequestDto
+import com.afriserve.loanofficer.data.network.dto.DeclineCustomerRequestBody
+import com.afriserve.loanofficer.data.network.dto.GuarantorResponseDto
+import com.afriserve.loanofficer.data.network.dto.LinkLoanCollateralBody
+import com.afriserve.loanofficer.data.network.dto.LinkLoanGuarantorBody
+import com.afriserve.loanofficer.data.network.dto.RecommendCustomerRequestBody
+import com.afriserve.loanofficer.data.network.dto.RecommendCustomerRequestResponse
 import com.afriserve.loanofficer.data.network.api.ClientsApi
 import com.afriserve.loanofficer.data.network.api.LoansApi
 import com.afriserve.loanofficer.data.network.dto.ClientDetailResponse
@@ -98,4 +107,44 @@ class PortfolioRepository(
     suspend fun applyForLoan(request: CreateLoanRequest): LoanDetailDto = withContext(Dispatchers.IO) {
         loansApi.createLoan(request)
     }
+
+    suspend fun inviteToCustomerApp(clientId: Long): AppInviteResponse = withContext(Dispatchers.IO) {
+        loansApi.inviteToCustomerApp(clientId)
+    }
+
+    suspend fun customerRequests(): List<CustomerLoanRequestDto> = withContext(Dispatchers.IO) {
+        loansApi.listCustomerRequests().data
+    }
+
+    suspend fun clientSecurity(clientId: Long): ClientSecurity = withContext(Dispatchers.IO) {
+        coroutineScope {
+            val guarantors = async { clientsApi.getClientGuarantors(clientId) }
+            val collaterals = async { clientsApi.getClientCollaterals(clientId) }
+            ClientSecurity(guarantors.await(), collaterals.await())
+        }
+    }
+
+    suspend fun recommendCustomerRequest(
+        requestId: Long,
+        body: RecommendCustomerRequestBody,
+    ): RecommendCustomerRequestResponse = withContext(Dispatchers.IO) {
+        loansApi.recommendCustomerRequest(requestId, body)
+    }
+
+    suspend fun declineCustomerRequest(requestId: Long, note: String) = withContext(Dispatchers.IO) {
+        loansApi.declineCustomerRequest(requestId, DeclineCustomerRequestBody(note))
+    }
+
+    suspend fun linkGuarantor(loanId: Long, guarantorId: Long) = withContext(Dispatchers.IO) {
+        loansApi.linkGuarantor(loanId, LinkLoanGuarantorBody(guarantorId))
+    }
+
+    suspend fun linkCollateral(loanId: Long, collateralAssetId: Long) = withContext(Dispatchers.IO) {
+        loansApi.linkCollateral(loanId, LinkLoanCollateralBody(collateralAssetId))
+    }
 }
+
+data class ClientSecurity(
+    val guarantors: List<GuarantorResponseDto>,
+    val collaterals: List<CollateralResponseDto>,
+)

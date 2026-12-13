@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.PersonSearch
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.RequestQuote
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
@@ -149,6 +150,7 @@ fun ClientDetailScreen(
     onTermChange: (String) -> Unit,
     onPurposeChange: (String) -> Unit,
     onSubmitApplication: () -> Unit,
+    onInviteToApp: (() -> Unit)? = null,
 ) {
     val client = state.data?.client
     Scaffold(
@@ -158,6 +160,13 @@ fun ClientDetailScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    if (client != null && onInviteToApp != null) {
+                        IconButton(onClick = onInviteToApp) {
+                            Icon(Icons.Outlined.PhoneAndroid, contentDescription = "Invite to customer app")
+                        }
                     }
                 },
             )

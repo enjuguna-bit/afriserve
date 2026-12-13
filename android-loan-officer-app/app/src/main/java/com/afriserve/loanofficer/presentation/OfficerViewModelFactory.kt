@@ -9,6 +9,8 @@ import com.afriserve.loanofficer.presentation.viewmodel.DashboardViewModel
 import com.afriserve.loanofficer.presentation.viewmodel.LoginViewModel
 import com.afriserve.loanofficer.presentation.viewmodel.ClientDetailViewModel
 import com.afriserve.loanofficer.presentation.viewmodel.ClientsViewModel
+import com.afriserve.loanofficer.presentation.viewmodel.AppInviteViewModel
+import com.afriserve.loanofficer.presentation.viewmodel.CustomerRequestsViewModel
 import com.afriserve.loanofficer.presentation.viewmodel.LoanDetailViewModel
 import com.afriserve.loanofficer.presentation.viewmodel.PortfolioViewModel
 import com.afriserve.loanofficer.presentation.viewmodel.OnboardingViewModel
@@ -69,6 +71,14 @@ class OfficerViewModelFactory(
                     savedStateHandle = extras.createSavedStateHandle(),
                     repository = appContainer.portfolioRepository,
                 ) as T
+            }
+
+            modelClass.isAssignableFrom(AppInviteViewModel::class.java) -> {
+                AppInviteViewModel(repository = appContainer.portfolioRepository) as T
+            }
+
+            modelClass.isAssignableFrom(CustomerRequestsViewModel::class.java) -> {
+                CustomerRequestsViewModel(repository = appContainer.portfolioRepository) as T
             }
 
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

@@ -13,6 +13,10 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.afriserve.loanofficer.presentation.screen.AppInviteDialog
+import com.afriserve.loanofficer.presentation.screen.CustomerRequestsScreen
+import com.afriserve.loanofficer.presentation.viewmodel.AppInviteViewModel
+import com.afriserve.loanofficer.presentation.viewmodel.CustomerRequestsViewModel
 import com.afriserve.loanofficer.presentation.component.OfflineBanner
 import com.afriserve.loanofficer.presentation.screen.ClientDetailScreen
 import com.afriserve.loanofficer.presentation.screen.ClientsScreen
@@ -76,6 +80,7 @@ private const val CLIENTS_ROUTE = "clients"
 private const val PORTFOLIO_ROUTE = "portfolio"
 private const val CLIENT_ROUTE_PATTERN = "client/{clientId}"
 private const val LOAN_ROUTE_PATTERN = "loan/{loanId}"
+private const val CUSTOMER_REQUESTS_ROUTE = "customer-requests"
 
 private data class TopLevelTab(val route: String, val label: String, val icon: ImageVector)
 
@@ -320,6 +325,7 @@ private fun OfficerApp(
                             onOpenDraft = dashboardViewModel::onOpenDraft,
                             onFindClient = { openTab(CLIENTS_ROUTE) },
                             onOpenPortfolio = { openTab(PORTFOLIO_ROUTE) },
+                            onOpenCustomerRequests = { navController.navigate(CUSTOMER_REQUESTS_ROUTE) },
                             onLogout = dashboardViewModel::onLogout,
                             onBiometricToggled = dashboardViewModel::onBiometricToggled,
                             onClearDrafts = dashboardViewModel::onClearDrafts,
@@ -364,6 +370,10 @@ private fun OfficerApp(
                             factory = viewModelFactory,
                         )
                         val state by clientViewModel.uiState.collectAsStateWithLifecycle()
+                        val inviteViewModel: AppInviteViewModel = viewModel(
+                            viewModelStoreOwner = backStackEntry,
+                            factory = viewModelFactory,
+                        )
                         LaunchedEffect(clientViewModel) {
                             clientViewModel.events.collect { event ->
                                 when (event) {
@@ -383,6 +393,41 @@ private fun OfficerApp(
                             onTermChange = clientViewModel::onTermChange,
                             onPurposeChange = clientViewModel::onPurposeChange,
                             onSubmitApplication = clientViewModel::submitApplication,
+                            onInviteToApp = {
+                                state.data?.client?.id?.let { inviteViewModel.invite(it) }
+                            },
+                        )
+                        val inviteState by inviteViewModel.uiState.collectAsStateWithLifecycle()
+                        AppInviteDialog(
+                            state = inviteState,
+                            clientName = state.data?.client?.fullName,
+                            onDismiss = inviteViewModel::dismiss,
+                        )
+                    }
+                }
+
+                composable(CUSTOMER_REQUESTS_ROUTE) {
+                    guarded {
+                        val requestsViewModel: CustomerRequestsViewModel = viewModel(factory = viewModelFactory)
+                        val requestsState by requestsViewModel.uiState.collectAsStateWithLifecycle()
+                        CustomerRequestsScreen(
+                            state = requestsState,
+                            onBack = { navController.popBackStack() },
+                            onRetry = requestsViewModel::load,
+                            onDismissMessage = requestsViewModel::clearMessage,
+                            onOpenClient = { clientId -> navController.navigate("client/$clientId") },
+                            onRecommend = requestsViewModel::openRecommend,
+                            onDecline = requestsViewModel::openDecline,
+                            onCloseRecommend = requestsViewModel::closeRecommend,
+                            onPrincipal = requestsViewModel::onPrincipal,
+                            onTerm = requestsViewModel::onTerm,
+                            onNote = requestsViewModel::onNote,
+                            onToggleGuarantor = requestsViewModel::toggleGuarantor,
+                            onToggleCollateral = requestsViewModel::toggleCollateral,
+                            onSubmitRecommend = requestsViewModel::submitRecommend,
+                            onCloseDecline = requestsViewModel::closeDecline,
+                            onDeclineNote = requestsViewModel::onDeclineNote,
+                            onSubmitDecline = requestsViewModel::submitDecline,
                         )
                     }
                 }
