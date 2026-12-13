@@ -2,7 +2,9 @@ package com.afriserve.loanofficer.presentation.component
 
 import android.graphics.Rect
 import android.net.Uri
+import androidx.annotation.OptIn
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
@@ -55,6 +57,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 
+// ML Kit needs the camera frame's media image (ImageProxy.image).
+@OptIn(ExperimentalGetImage::class)
 @Composable
 fun FaceLivenessCaptureStudio(
     modifier: Modifier = Modifier,
@@ -199,6 +203,8 @@ fun FaceLivenessCaptureStudio(
     }
 }
 
+// ML Kit needs the camera frame's media image (ImageProxy.image).
+@OptIn(ExperimentalGetImage::class)
 @Composable
 fun DocumentAutoScanStudio(
     modifier: Modifier = Modifier,
