@@ -45,10 +45,11 @@ test("manual backup endpoint creates backup files when strategy is enabled", asy
     });
 
     if (isPostgresTestMode) {
-      // File backups copy the SQLite database; on PostgreSQL the provider's
-      // point-in-time recovery is the backup, and the endpoint says so.
+      // File backups copy the SQLite database. On PostgreSQL bootstrap never enables the
+      // backup job (the provider's point-in-time recovery is the backup), so the endpoint
+      // refuses with backup_disabled even when DB_BACKUP_ENABLED=true.
       assert.equal(backupResponse.status, 409);
-      assert.equal(backupResponse.data.reason, "backup_unsupported_for_db_client");
+      assert.equal(backupResponse.data.reason, "backup_disabled");
       return;
     }
 
