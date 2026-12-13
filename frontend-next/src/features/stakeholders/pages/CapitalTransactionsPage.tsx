@@ -33,7 +33,7 @@ function fmtDate(value: string | null | undefined) {
 // Who can approve / reject
 const APPROVER_ROLES = new Set(['finance', 'admin'])
 // Who can submit deposits and withdrawals
-const SUBMITTER_ROLES = new Set(['investor', 'partner', 'owner', 'ceo', 'admin'])
+const SUBMITTER_ROLES = new Set(['investor', 'partner', 'owner', 'ceo', 'admin', 'finance'])
 
 type TabKey = 'mine' | 'pending' | 'all'
 

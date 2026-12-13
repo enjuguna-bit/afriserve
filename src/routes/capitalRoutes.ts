@@ -20,7 +20,10 @@ interface CapitalRouteContext {
 
 // ── RBAC role sets ─────────────────────────────────────────────────────────────
 
-const SUBMITTER_ROLES = ["investor", "partner", "owner", "ceo", "admin"] as const;
+// Finance submits as well as approves (stakeholder app design, 2026-12-10).
+const SUBMITTER_ROLES = ["investor", "partner", "owner", "ceo", "admin", "finance"] as const;
+// Roles that may submit org-wide (no branch). Investors must name one of their branches.
+const ORG_WIDE_SUBMITTER_ROLES = new Set(["owner", "ceo", "admin", "finance"]);
 const APPROVER_ROLES  = ["finance", "admin"]                              as const;
 const READER_ROLES    = ["investor", "partner", "owner", "ceo", "admin", "finance"] as const;
 
@@ -41,22 +44,47 @@ export function registerCapitalRoutes(app: RouteRegistrar, context: CapitalRoute
     writeAuditLog,
   });
 
-  // ── Resolve branch scope for submitters ────────────────────────────────────
-  // Partners are locked to their own branch_id.
-  // Returns -1 as a "forbidden" sentinel when they request the wrong branch.
-  function resolveSubmitterBranch(
+  // ── Resolve and validate the branch of a capital submission ───────────────
+  // Every requested branch must be active, in this tenant and inside the caller's
+  // hierarchy scope. A malformed branchId is an error, never "org-wide".
+  // Partners are locked to their assigned branch; investors must name one of their
+  // branches; owner/CEO/admin/finance may submit org-wide by omitting branchId.
+  async function resolveSubmissionBranch(
     user: Record<string, any>,
     scope: any,
-    requestedBranchId: number | null,
-  ): number | null | -1 {
+    rawBranchId: unknown,
+  ): Promise<{ branchId: number | null } | { status: number; message: string }> {
     const role = String(user?.role || "").trim().toLowerCase();
-    if (role === "partner") {
-      const partnerBranch = Number(user?.branch_id || scope?.branchId || 0);
-      if (!partnerBranch) return null;
-      if (requestedBranchId && requestedBranchId !== partnerBranch) return -1;
-      return partnerBranch;
+    const hasBranch = rawBranchId !== undefined && rawBranchId !== null && String(rawBranchId).trim() !== "";
+    const requestedBranchId = hasBranch ? parseId(rawBranchId) : null;
+    if (hasBranch && !requestedBranchId) {
+      return { status: 400, message: "Invalid branchId." };
     }
-    return requestedBranchId;
+
+    let branchId: number | null = requestedBranchId;
+    if (role === "partner") {
+      const partnerBranch = Number(user?.branch_id || user?.branchId || scope?.branchId || 0) || null;
+      if (!partnerBranch) {
+        return { status: 403, message: "Your branch assignment is missing. An administrator must restore it." };
+      }
+      if (requestedBranchId && requestedBranchId !== partnerBranch) {
+        return { status: 403, message: "Partners may only submit for their own assigned branch." };
+      }
+      branchId = partnerBranch;
+    } else if (!branchId && !ORG_WIDE_SUBMITTER_ROLES.has(role)) {
+      return { status: 400, message: "Choose one of your branches for this transaction." };
+    }
+
+    if (branchId) {
+      const branch = await hierarchyService.getBranchById(branchId, { requireActive: true });
+      if (!branch) {
+        return { status: 400, message: "Branch not found or inactive." };
+      }
+      if (!hierarchyService.isBranchInScope(scope, branchId)) {
+        return { status: 403, message: "Forbidden: branchId is outside your scope." };
+      }
+    }
+    return { branchId };
   }
 
   // ── GET /api/capital/cashflow-position ─────────────────────────────────────
@@ -135,18 +163,17 @@ export function registerCapitalRoutes(app: RouteRegistrar, context: CapitalRoute
           return;
         }
 
-        const resolvedBranch = resolveSubmitterBranch(
-          req.user, scope, body.branchId ? parseId(body.branchId) : null,
-        );
-        if (resolvedBranch === -1) {
-          res.status(403).json({ message: "Partners may only deposit to their own assigned branch." });
+        const resolution = await resolveSubmissionBranch(req.user, scope, body.branchId);
+        if ("status" in resolution) {
+          res.status(resolution.status).json({ message: resolution.message });
           return;
         }
+        const resolvedBranch = resolution.branchId;
 
         const tx = await capitalService.createDeposit({
           amount,
           currency:          String(body.currency || "KES").toUpperCase(),
-          branchId:          resolvedBranch as number | null,
+          branchId:          resolvedBranch,
           submittedByUserId: Number(req.user.sub || req.user.id),
           submittedByRole:   String(req.user.role || ""),
           reference:         body.reference ? String(body.reference) : null,
@@ -177,24 +204,23 @@ export function registerCapitalRoutes(app: RouteRegistrar, context: CapitalRoute
           return;
         }
 
-        const resolvedBranch = resolveSubmitterBranch(
-          req.user, scope, body.branchId ? parseId(body.branchId) : null,
-        );
-        if (resolvedBranch === -1) {
-          res.status(403).json({ message: "Partners may only withdraw from their own assigned branch." });
+        const resolution = await resolveSubmissionBranch(req.user, scope, body.branchId);
+        if ("status" in resolution) {
+          res.status(resolution.status).json({ message: resolution.message });
           return;
         }
+        const resolvedBranch = resolution.branchId;
 
         const tx       = await capitalService.createWithdrawal({
           amount,
           currency:          String(body.currency || "KES").toUpperCase(),
-          branchId:          resolvedBranch as number | null,
+          branchId:          resolvedBranch,
           submittedByUserId: Number(req.user.sub || req.user.id),
           submittedByRole:   String(req.user.role || ""),
           reference:         body.reference ? String(body.reference) : null,
           note:              body.note      ? String(body.note)      : null,
         });
-        const cashflow = await capitalService.getCashflowPosition(resolvedBranch as number | null);
+        const cashflow = await capitalService.getCashflowPosition(resolvedBranch);
 
         res.status(201).json({
           transaction:            tx,

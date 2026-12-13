@@ -43,7 +43,9 @@ export type ListTransactionsQuery = {
 
 // â”€â”€â”€ RBAC sets â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-const CAPITAL_SUBMITTER_ROLES = new Set(["investor", "partner", "owner", "ceo", "admin"]);
+// Finance submits as well as approves (stakeholder app design, 2026-12-10); maker-checker still
+// applies: see approveTransaction.
+const CAPITAL_SUBMITTER_ROLES = new Set(["investor", "partner", "owner", "ceo", "admin", "finance"]);
 const CAPITAL_APPROVER_ROLES  = new Set(["finance", "admin"]);
 
 // â”€â”€â”€ GL account codes used for capital double-entry â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -229,6 +231,11 @@ export function createCapitalTransactionService(deps: CapitalTransactionServiceD
     if (!tx) throw createHttpError(404, "Capital transaction not found.");
     if (tx.status !== "pending") {
       throw createHttpError(409, `Transaction is already ${tx.status} and cannot be approved.`);
+    }
+    // Maker-checker, as for loans (business decision 2026-12-12): finance and admins can
+    // both submit and approve, so nobody approves a transaction they submitted.
+    if (Number(tx.submitted_by_user_id) === Number(approvedByUserId)) {
+      throw createHttpError(403, "You cannot approve a capital transaction you submitted.");
     }
 
     const amount   = Number(tx.amount);
