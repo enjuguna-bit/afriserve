@@ -4,7 +4,7 @@
   z-index: var(--z-modal);
   display: grid;
   place-items: start center;
-  padding: 72px 18px 24px;
+  padding: 72px var(--sp-6) var(--sp-7);
   background: rgba(4, 10, 18, 0.56);
   backdrop-filter: blur(8px);
 }
@@ -12,9 +12,9 @@
 .panel {
   width: min(760px, 100%);
   display: grid;
-  gap: 18px;
-  padding: 22px;
-  border-radius: 30px;
+  gap: var(--sp-6);
+  padding: var(--sp-6);
+  border-radius: var(--radius-xl);
   border: 1px solid var(--glass-border);
   background:
     radial-gradient(circle at top right, color-mix(in srgb, var(--accent) 14%, transparent), transparent 34%),
@@ -26,13 +26,13 @@
 .header {
   display: flex;
   justify-content: space-between;
-  gap: 14px;
+  gap: var(--sp-5);
   flex-wrap: wrap;
 }
 
 .eyebrow {
-  margin: 0 0 6px;
-  font-size: 0.74rem;
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-xs);
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -42,24 +42,24 @@
   margin: 0;
   color: var(--navy);
   font-family: var(--font-display);
-  font-size: clamp(1.6rem, 4vw, 2.1rem);
+  font-size: var(--fs-2xl);
 }
 
 .subtitle {
-  margin: 6px 0 0;
+  margin: var(--sp-2) 0 0;
   color: var(--text-muted);
 }
 
 .shortcut {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-radius: 16px;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-soft);
   background: color-mix(in srgb, var(--surface-soft) 88%, transparent);
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
 }
 
 .shortcut strong {
@@ -72,10 +72,10 @@
 
 .searchInput {
   width: 100%;
-  min-height: 58px;
-  padding: 0 18px 0 56px;
-  border-radius: 20px;
-  font-size: 1rem;
+  min-height: var(--control-h);
+  padding: 0 var(--sp-6) 0 56px;
+  border-radius: var(--radius-xl);
+  font-size: var(--fs-md);
   background: color-mix(in srgb, var(--glass-surface-strong) 94%, transparent);
 }
 
@@ -91,25 +91,25 @@
 .resultGrid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  gap: var(--sp-5);
   align-items: start;
 }
 
 .section {
   display: grid;
-  gap: 10px;
+  gap: var(--sp-4);
 }
 
 .sectionHeader {
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--sp-4);
   align-items: center;
 }
 
 .sectionTitle {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-muted);
@@ -117,17 +117,17 @@
 
 .resultList {
   display: grid;
-  gap: 10px;
+  gap: var(--sp-4);
 }
 
 .resultButton {
   width: 100%;
   display: grid;
-  gap: 6px;
+  gap: var(--sp-2);
   align-items: start;
   justify-items: start;
-  padding: 14px;
-  border-radius: 20px;
+  padding: var(--sp-5);
+  border-radius: var(--radius-xl);
   border: 1px solid var(--border-soft);
   background: color-mix(in srgb, var(--glass-surface) 88%, transparent);
   color: var(--text);
@@ -142,25 +142,25 @@
 
 .resultMeta {
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
 }
 
 .emptyCopy {
   margin: 0;
-  padding: 14px;
-  border-radius: 18px;
+  padding: var(--sp-5);
+  border-radius: var(--radius-lg);
   background: color-mix(in srgb, var(--surface-soft) 84%, transparent);
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-base);
 }
 
 .footer {
   display: flex;
   justify-content: space-between;
-  gap: 14px;
+  gap: var(--sp-5);
   flex-wrap: wrap;
   color: var(--text-muted);
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
 }
 
 .footer a {

@@ -1,6 +1,6 @@
 .page {
   display: grid;
-  gap: 18px;
+  gap: var(--sp-6);
 }
 
 .hero,
@@ -13,7 +13,7 @@
 .standalonePanel,
 .footerCallout {
   border: 1px solid var(--border);
-  border-radius: 22px;
+  border-radius: var(--radius-xl);
   background: var(--surface-raised, var(--surface));
   box-shadow: 0 14px 34px rgba(15, 23, 42, 0.12);
 }
@@ -21,9 +21,9 @@
 .hero {
   display: flex;
   justify-content: space-between;
-  gap: 18px;
+  gap: var(--sp-6);
   align-items: flex-start;
-  padding: 24px 26px;
+  padding: var(--sp-5) var(--sp-6);
   background:
     radial-gradient(circle at top right, rgba(68, 197, 255, 0.12), transparent 34%),
     radial-gradient(circle at 18% 20%, rgba(88, 214, 166, 0.08), transparent 28%),
@@ -32,13 +32,13 @@
 
 .heroCopy {
   display: grid;
-  gap: 14px;
+  gap: var(--sp-5);
   max-width: 76ch;
 }
 
 .heroTitleRow {
   display: flex;
-  gap: 14px;
+  gap: var(--sp-5);
   align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
@@ -48,7 +48,7 @@
   margin: 0;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: clamp(2rem, 4vw, 3.2rem);
+  font-size: var(--fs-3xl);
   line-height: 1.02;
   letter-spacing: -0.04em;
 }
@@ -56,7 +56,7 @@
 .heroStatusRow {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-3);
 }
 
 .statusChip,
@@ -70,9 +70,9 @@
   align-items: center;
   justify-content: center;
   min-height: 30px;
-  padding: 0 12px;
+  padding: 0 var(--sp-4);
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.03em;
   white-space: nowrap;
@@ -113,14 +113,14 @@
 
 .heroSubtitle {
   margin: 0;
-  font-size: 0.96rem;
+  font-size: var(--fs-base);
   max-width: 72ch;
 }
 
 .heroMetaRow {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-3);
 }
 
 .metaChip {
@@ -131,7 +131,7 @@
 
 .heroActions {
   display: grid;
-  gap: 10px;
+  gap: var(--sp-4);
   min-width: 250px;
   justify-items: stretch;
 }
@@ -152,9 +152,9 @@
 .primaryAction,
 .secondaryAction,
 .tertiaryAction {
-  min-height: 48px;
-  border-radius: 14px;
-  padding: 0 16px;
+  min-height: var(--control-h);
+  border-radius: var(--radius-lg);
+  padding: 0 var(--sp-5);
   font-weight: 700;
 }
 
@@ -199,18 +199,18 @@
 .secondaryActions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--sp-3);
 }
 
 .uploadPanel {
-  padding: 22px 24px;
+  padding: var(--sp-6) var(--sp-7);
   display: grid;
-  gap: 18px;
+  gap: var(--sp-6);
 }
 
 .uploadGrid {
   display: grid;
-  gap: 14px;
+  gap: var(--sp-5);
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(220px, 0.85fr);
 }
 
@@ -220,33 +220,33 @@
 .summaryTableWrap,
 .emptyBlock {
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.03);
 }
 
 .fileCard,
 .accessCard {
-  padding: 16px;
+  padding: var(--sp-5);
   display: grid;
-  gap: 12px;
+  gap: var(--sp-4);
 }
 
 .fileTopRow {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-4);
   align-items: flex-start;
 }
 
 .fileLabelRow {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-3);
   align-items: center;
 }
 
 .fileLabel {
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -256,7 +256,7 @@
 .filePill,
 .filePillAccent {
   min-height: 26px;
-  padding: 0 10px;
+  padding: 0 var(--sp-4);
 }
 
 .filePill {
@@ -275,12 +275,12 @@
 .accessHelper,
 .stepCard p {
   margin: 0;
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
 }
 
 .fileSummary {
   display: grid;
-  gap: 5px;
+  gap: var(--sp-1);
 }
 
 .fileName {
@@ -291,21 +291,21 @@
 
 .fileMeta {
   color: var(--text-dim);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   word-break: break-word;
 }
 
 .fileActions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-3);
 }
 
 .fileButton,
 .fileButtonMuted {
-  min-height: 42px;
-  padding: 0 14px;
-  border-radius: 12px;
+  min-height: var(--control-h);
+  padding: 0 var(--sp-5);
+  border-radius: var(--radius-md);
   cursor: pointer;
   font-weight: 700;
   border: 1px solid var(--border);
@@ -332,8 +332,8 @@
 
 .accessLabel {
   display: block;
-  margin-bottom: 8px;
-  font-size: 0.82rem;
+  margin-bottom: var(--sp-3);
+  font-size: var(--fs-sm);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -342,11 +342,11 @@
 
 .accessCard input,
 .filterField input {
-  min-height: 46px;
+  min-height: var(--control-h);
   width: 100%;
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 0 14px;
+  border-radius: var(--radius-md);
+  padding: 0 var(--sp-5);
   background: rgba(255, 255, 255, 0.03);
   color: var(--text);
   font: inherit;
@@ -360,24 +360,24 @@
 }
 
 .accessHelper {
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
 }
 
 .uploadFooter {
   display: flex;
   justify-content: space-between;
-  gap: 14px;
+  gap: var(--sp-5);
   align-items: center;
   flex-wrap: wrap;
 }
 
 .uploadStatus {
   display: grid;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .uploadStatusLabel {
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.14em;
@@ -385,22 +385,22 @@
 }
 
 .uploadStatusValue {
-  font-size: 0.9rem;
+  font-size: var(--fs-base);
 }
 
 .uploadActions {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-3);
   flex-wrap: wrap;
 }
 
 .errorBanner {
-  padding: 12px 14px;
-  border-radius: 14px;
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--danger-border);
   background: var(--danger-bg);
   color: var(--danger-text);
-  font-size: 0.88rem;
+  font-size: var(--fs-base);
 }
 
 .introPanel,
@@ -410,23 +410,23 @@
 .arrearsPanel,
 .standalonePanel,
 .footerCallout {
-  padding: 22px 24px;
+  padding: var(--sp-6) var(--sp-7);
   display: grid;
-  gap: 18px;
+  gap: var(--sp-6);
 }
 
 .introHeader,
 .panelHeading {
   display: flex;
   justify-content: space-between;
-  gap: 14px;
+  gap: var(--sp-5);
   align-items: flex-start;
   flex-wrap: wrap;
 }
 
 .panelLabel {
-  margin: 0 0 7px;
-  font-size: 0.7rem;
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-xs);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.16em;
@@ -439,13 +439,13 @@
   margin: 0;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 1.28rem;
+  font-size: var(--fs-xl);
   line-height: 1.15;
 }
 
 .panelTools {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-3);
   flex-wrap: wrap;
   justify-content: flex-end;
 }
@@ -458,14 +458,14 @@
 
 .stepGrid {
   display: grid;
-  gap: 12px;
+  gap: var(--sp-4);
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .stepCard {
-  padding: 18px;
+  padding: var(--sp-6);
   display: grid;
-  gap: 10px;
+  gap: var(--sp-4);
 }
 
 .stepNumber {
@@ -475,35 +475,35 @@
   min-height: 28px;
   align-items: center;
   justify-content: center;
-  padding: 0 10px;
+  padding: 0 var(--sp-4);
   border-radius: 999px;
   border: 1px solid rgba(0, 220, 150, 0.18);
   background: rgba(0, 220, 150, 0.08);
   color: var(--text);
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   font-weight: 800;
   letter-spacing: 0.08em;
 }
 
 .stepCard strong {
   color: var(--text);
-  font-size: 0.98rem;
+  font-size: var(--fs-md);
 }
 
 .metricGrid {
   display: grid;
-  gap: 12px;
+  gap: var(--sp-4);
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
 }
 
 .metricCard {
-  padding: 16px;
-  border-radius: 18px;
+  padding: var(--sp-5);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.03);
   text-align: left;
   display: grid;
-  gap: 7px;
+  gap: var(--sp-2);
   cursor: default;
 }
 
@@ -528,7 +528,7 @@
 
 .metricLabel {
   color: var(--text-dim);
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -536,37 +536,37 @@
 
 .metricValue {
   color: var(--text);
-  font-size: 1.45rem;
+  font-size: var(--fs-2xl);
   font-weight: 800;
   line-height: 1.08;
 }
 
 .metricMeta {
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
 }
 
 .overviewPanel,
 .filterPanel,
 .standalonePanel {
-  gap: 16px;
+  gap: var(--sp-5);
 }
 
 .categoryGrid {
   display: grid;
-  gap: 12px;
+  gap: var(--sp-4);
   grid-template-columns: repeat(auto-fit, minmax(186px, 1fr));
 }
 
 .categoryCard {
-  padding: 16px;
-  border-radius: 18px;
+  padding: var(--sp-5);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border);
   background:
     radial-gradient(circle at top right, rgba(255, 255, 255, 0.05), transparent 34%),
     rgba(255, 255, 255, 0.03);
   text-align: left;
   display: grid;
-  gap: 8px;
+  gap: var(--sp-3);
   cursor: pointer;
 }
 
@@ -596,7 +596,7 @@
 
 .categoryCardLabel {
   color: var(--text-dim);
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -604,40 +604,40 @@
 
 .categoryCardValue {
   color: var(--text);
-  font-size: 1.35rem;
+  font-size: var(--fs-xl);
   font-weight: 800;
   line-height: 1.08;
 }
 
 .categoryCardMeta {
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
 }
 
 .filterGrid {
   display: grid;
-  gap: 12px;
+  gap: var(--sp-4);
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 }
 
 .filterField {
   display: grid;
-  gap: 8px;
+  gap: var(--sp-3);
 }
 
 .filterField span,
 .filterToggle span {
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   font-weight: 700;
 }
 
 .filterToggle {
   display: inline-flex;
-  gap: 10px;
+  gap: var(--sp-4);
   align-items: center;
-  min-height: 46px;
-  padding: 0 12px;
-  border-radius: 12px;
+  min-height: var(--control-h);
+  padding: 0 var(--sp-4);
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.03);
 }
@@ -651,20 +651,20 @@
 .categoryPills {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-3);
 }
 
 .categoryPill,
 .categoryPillSecondary {
-  min-height: 38px;
-  padding: 0 12px;
+  min-height: var(--control-h);
+  padding: 0 var(--sp-4);
   border-radius: 999px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.03);
   color: var(--text-muted);
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-3);
   cursor: pointer;
   font-weight: 700;
 }
@@ -673,11 +673,11 @@
   display: inline-flex;
   min-width: 20px;
   justify-content: center;
-  padding: 0 5px;
+  padding: 0 var(--sp-1);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-dim);
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
 }
 
 .categoryPillActive {
@@ -692,7 +692,7 @@
 
 .arrearsPanel {
   display: grid;
-  gap: 16px;
+  gap: var(--sp-5);
 }
 
 .standalonePanel {
@@ -701,13 +701,13 @@
 
 .sectionList {
   display: grid;
-  gap: 14px;
+  gap: var(--sp-5);
 }
 
 .categorySection {
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 22px;
+  border-radius: var(--radius-xl);
   background: var(--surface);
   scroll-margin-top: 16px;
 }
@@ -740,9 +740,9 @@
   width: 100%;
   display: flex;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--sp-5);
   align-items: flex-start;
-  padding: 18px 18px 16px;
+  padding: var(--sp-6) var(--sp-6) var(--sp-5);
   background:
     radial-gradient(circle at top right, rgba(255, 255, 255, 0.05), transparent 32%),
     rgba(255, 255, 255, 0.02);
@@ -757,7 +757,7 @@
 
 .categoryHeading {
   display: flex;
-  gap: 12px;
+  gap: var(--sp-4);
   align-items: flex-start;
   min-width: 240px;
 }
@@ -765,7 +765,7 @@
 .categorySwatch {
   width: 12px;
   height: 12px;
-  margin-top: 7px;
+  margin-top: var(--sp-2);
   border-radius: 999px;
   background: var(--accent);
   box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.03);
@@ -798,35 +798,35 @@
 .categoryTitle {
   margin: 0;
   color: var(--text);
-  font-size: 1.02rem;
+  font-size: var(--fs-md);
   font-weight: 800;
 }
 
 .categorySub {
-  margin: 5px 0 0;
+  margin: var(--sp-1) 0 0;
   max-width: 58ch;
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
 }
 
 .categoryStats {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--sp-4);
   justify-content: flex-end;
 }
 
 .categoryStat {
   min-width: 118px;
-  padding: 10px 12px;
-  border-radius: 14px;
+  padding: var(--sp-4) var(--sp-4);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.03);
   display: grid;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .categoryStatLabel {
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -835,26 +835,26 @@
 
 .categoryStatValue {
   color: var(--text);
-  font-size: 0.95rem;
+  font-size: var(--fs-base);
   font-weight: 800;
 }
 
 .categoryBody {
   display: grid;
-  gap: 14px;
-  padding: 0 18px 18px;
+  gap: var(--sp-5);
+  padding: 0 var(--sp-6) var(--sp-6);
 }
 
 .summaryTableWrap {
-  padding: 16px;
+  padding: var(--sp-5);
   display: grid;
-  gap: 12px;
+  gap: var(--sp-4);
 }
 
 .summaryTableHeader {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-4);
   align-items: flex-start;
   flex-wrap: wrap;
 }
@@ -862,19 +862,19 @@
 .summaryTableHeader h3 {
   margin: 0;
   color: var(--text);
-  font-size: 0.98rem;
+  font-size: var(--fs-md);
   font-weight: 800;
 }
 
 .summaryTableHeader p {
-  margin: 4px 0 0;
-  font-size: 0.84rem;
+  margin: var(--sp-1) 0 0;
+  font-size: var(--fs-sm);
 }
 
 .tableWrap {
   overflow-x: auto;
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.02);
 }
 
@@ -885,10 +885,10 @@
 }
 
 .table th {
-  padding: 12px 14px;
+  padding: var(--table-cell-py) var(--table-cell-px);
   border-bottom: 1px solid var(--border);
   color: var(--text-dim);
-  font-size: 0.69rem;
+  font-size: var(--fs-xs);
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -898,10 +898,10 @@
 }
 
 .table td {
-  padding: 13px 14px;
+  padding: var(--table-cell-py) var(--table-cell-px);
   border-bottom: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 0.87rem;
+  font-size: var(--fs-base);
   vertical-align: top;
 }
 
@@ -922,7 +922,7 @@
 
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   word-break: break-word;
 }
 
@@ -933,8 +933,8 @@
 }
 
 .cellSub {
-  margin-top: 4px;
-  font-size: 0.75rem;
+  margin-top: var(--sp-1);
+  font-size: var(--fs-xs);
 }
 
 .confidenceBadge,
@@ -944,9 +944,9 @@
   align-items: center;
   justify-content: center;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 var(--sp-4);
   border-radius: 999px;
-  font-size: 0.76rem;
+  font-size: var(--fs-xs);
   font-weight: 800;
   white-space: nowrap;
 }
@@ -982,24 +982,24 @@
 }
 
 .inlineNote {
-  padding: 13px 14px;
+  padding: var(--sp-4) var(--sp-5);
   border: 1px dashed var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.02);
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
 }
 
 .emptyBlock {
-  padding: 16px;
+  padding: var(--sp-5);
   color: var(--text-muted);
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   line-height: 1.6;
 }
 
 .footerCallout {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--sp-5);
   align-items: flex-start;
   background:
     radial-gradient(circle at top right, rgba(0, 220, 150, 0.08), transparent 34%),
@@ -1009,7 +1009,7 @@
 .footerActions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-3);
   justify-content: flex-end;
   align-self: center;
 }
@@ -1040,7 +1040,7 @@
   .arrearsPanel,
   .standalonePanel,
   .footerCallout {
-    padding: 20px;
+    padding: var(--sp-6);
   }
 
   .stepGrid,
@@ -1068,7 +1068,7 @@
   }
 
   .heroTitleRow h1 {
-    font-size: 1.95rem;
+    font-size: var(--fs-3xl);
   }
 
   .panelHeading,
@@ -1083,7 +1083,7 @@
   }
 
   .categoryPills {
-    gap: 7px;
+    gap: var(--sp-2);
   }
 
   .categoryPill,

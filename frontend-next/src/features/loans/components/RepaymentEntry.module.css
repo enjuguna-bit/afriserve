@@ -2,10 +2,10 @@
 .receipt {
   max-width: 560px;
   display: grid;
-  gap: 12px;
-  padding: 14px;
+  gap: var(--sp-4);
+  padding: var(--sp-5);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 
@@ -14,24 +14,24 @@
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 12px;
+  gap: var(--sp-4);
   min-width: 0;
 }
 
 .field {
   display: grid;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .field input,
 .field select {
-  min-height: 40px;
+  min-height: var(--control-h);
 }
 
 .summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: var(--sp-3) var(--sp-5);
   color: var(--text-muted);
 }
 
@@ -42,17 +42,17 @@
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-3);
 }
 
 .chips button {
   border: 1px solid var(--border);
   border-radius: 999px;
-  padding: 6px 12px;
+  padding: var(--sp-2) var(--sp-4);
   background: var(--surface-soft, transparent);
   color: var(--text);
   cursor: pointer;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 .chips button:hover {
@@ -62,12 +62,12 @@
 .note {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-base);
 }
 
 .error {
   margin: 0;
-  padding: 10px 12px;
+  padding: var(--sp-4) var(--sp-4);
   border: 1px solid var(--danger-border);
   border-radius: 9px;
   background: var(--danger-bg);
@@ -76,7 +76,7 @@
 
 .blocked {
   margin: 0;
-  padding: 10px 12px;
+  padding: var(--sp-4) var(--sp-4);
   border: 1px dashed var(--border);
   border-radius: 9px;
   color: var(--text-muted);
@@ -84,8 +84,8 @@
 
 .confirm {
   display: grid;
-  gap: 8px;
-  padding: 12px;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
   border: 1px solid var(--accent);
   border-radius: 10px;
 }
@@ -97,14 +97,14 @@
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-3);
   align-items: center;
 }
 
 .actions button,
 .actions a {
-  min-height: 40px;
-  padding: 0 14px;
+  min-height: var(--control-h);
+  padding: 0 var(--sp-5);
   border: 1px solid var(--border);
   border-radius: 9px;
   background: transparent;
@@ -127,7 +127,7 @@
 .receiptGrid {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 6px 16px;
+  gap: var(--sp-2) var(--sp-5);
   margin: 0;
 }
 

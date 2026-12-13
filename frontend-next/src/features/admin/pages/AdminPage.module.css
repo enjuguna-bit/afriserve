@@ -1,35 +1,35 @@
 ﻿.cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-5);
 }
 
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 12px;
+  padding: var(--sp-4);
 }
 
 .label {
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: var(--fs-base);
 }
 
 .value {
-  margin-top: 5px;
-  font-size: 1.2rem;
+  margin-top: var(--sp-1);
+  font-size: var(--fs-lg);
   font-weight: 700;
 }
 
 .toolbar {
-  margin-bottom: 12px;
+  margin-bottom: var(--sp-4);
 }
 
 .createPanel {
-  margin-bottom: 14px;
-  padding: 12px;
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-4);
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
@@ -37,13 +37,13 @@
 
 .createForm {
   display: grid;
-  gap: 10px;
+  gap: var(--sp-4);
 }
 
 .createGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 8px;
+  gap: var(--sp-3);
 }
 
 .createField {
@@ -53,50 +53,50 @@
 
 .fieldLabel {
   display: block;
-  margin-bottom: 4px;
-  font-size: 0.85rem;
+  margin-bottom: var(--sp-1);
+  font-size: var(--fs-sm);
   color: var(--text-muted);
 }
 
 .multiSelect {
   width: 100%;
-  min-height: 140px;
-  padding: 8px 10px;
+  min-height: 112px;
+  padding: var(--sp-3) var(--sp-4);
 }
 
 .assignmentPreview {
-  margin-top: 8px;
+  margin-top: var(--sp-3);
   border: 1px solid var(--border-soft);
   border-radius: 10px;
-  padding: 10px;
+  padding: var(--sp-4);
   background: rgba(12, 22, 40, 0.62);
 }
 
 .assignmentPreviewTitle {
-  font-size: 0.9rem;
+  font-size: var(--fs-base);
   color: var(--text-muted);
 }
 
 .assignmentPreviewList {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
 }
 
 .assignmentPreviewChip {
   display: inline-flex;
   align-items: center;
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-3);
   border-radius: 999px;
   border: 1px solid var(--border-soft);
   background: var(--surface);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
 .createActions {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-3);
   flex-wrap: wrap;
 }
 
@@ -106,7 +106,7 @@
 }
 
 .input {
-  padding: 8px 10px;
+  padding: var(--sp-3) var(--sp-4);
   min-width: 280px;
 }
 
@@ -121,13 +121,13 @@
 .table th,
 .table td {
   text-align: left;
-  padding: 10px;
+  padding: var(--table-cell-py) var(--table-cell-px);
   border-bottom: 1px solid var(--border-soft);
 }
 
 .actionButton,
 .secondaryButton {
-  padding: 6px 10px;
+  padding: var(--sp-2) var(--sp-4);
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
@@ -135,49 +135,49 @@
 }
 
 .permissionsPanel {
-  margin-top: 16px;
-  padding: 12px;
+  margin-top: var(--sp-5);
+  padding: var(--sp-4);
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
 }
 
 .roleEditor {
-  margin-bottom: 14px;
-  padding: 12px;
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-4);
   border: 1px solid var(--border-soft);
   border-radius: 10px;
   background: rgba(12, 22, 40, 0.62);
 }
 
 .roleEditor h3 {
-  margin: 0 0 10px;
+  margin: 0 0 var(--sp-4);
 }
 
 .roleEditorGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
+  gap: var(--sp-4);
 }
 
 .roleEditorActions {
   display: flex;
-  gap: 8px;
-  margin-top: 10px;
+  gap: var(--sp-3);
+  margin-top: var(--sp-4);
   flex-wrap: wrap;
 }
 
 .permissionMeta {
   display: grid;
-  gap: 6px;
-  margin-bottom: 10px;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-4);
 }
 
 .permissionActions {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-3);
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: var(--sp-4);
   flex-wrap: wrap;
 }
 
@@ -186,17 +186,17 @@
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 8px;
+  gap: var(--sp-3);
 }
 
 .permissionItem {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: var(--sp-4);
   border: 1px solid var(--border-soft);
   border-radius: 8px;
-  padding: 8px;
+  padding: var(--sp-3);
 }
 
 .muted {
@@ -204,7 +204,20 @@
 }
 
 .detailText {
-  margin-top: 4px;
+  margin-top: var(--sp-1);
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* Small screens: wide tables scroll horizontally inside themselves (2026-12-13). */
+@media (max-width: 900px) {
+  .table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .table th { white-space: nowrap; }
+}
+
+.createGrid .input { min-width: 0; width: 100%; }

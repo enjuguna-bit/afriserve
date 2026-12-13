@@ -2,40 +2,40 @@
    REPORTS PAGE — dark analytics theme
 ═══════════════════════════════════════════════════════════════════════════ */
 
-.page { display: grid; gap: 16px; }
+.page { display: grid; gap: var(--sp-5); }
 
 /* ── Cards ───────────────────────────────────────────────────────────────── */
 .generatorCard,
 .resultCard {
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
   background:
     radial-gradient(ellipse at top right, rgba(0, 220, 150, 0.05), transparent 40%),
     linear-gradient(160deg, rgba(13, 23, 42, 0.98), rgba(9, 16, 30, 0.95));
   box-shadow: var(--shadow-card);
 }
 
-.generatorCard { padding: 22px 26px 26px; }
+.generatorCard { padding: var(--sp-6) var(--sp-7) var(--sp-7); }
 
 .title {
   margin: 0;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 1.7rem;
+  font-size: var(--fs-2xl);
   font-weight: 700;
 }
 
 /* ── Divider ─────────────────────────────────────────────────────────────── */
 .dividerLabel {
-  margin-top: 22px;
+  margin-top: var(--sp-6);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--sp-4);
   color: var(--text-dim);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  font-size: 0.68rem;
+  font-size: var(--fs-xs);
 }
 
 .dividerLabel::after {
@@ -48,9 +48,9 @@
 /* ── Filter grids ────────────────────────────────────────────────────────── */
 .grid,
 .customRangeGrid {
-  margin-top: 14px;
+  margin-top: var(--sp-5);
   display: grid;
-  gap: 14px;
+  gap: var(--sp-5);
   align-items: start;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
 }
@@ -59,7 +59,7 @@
 .compoundField {
   display: flex;
   align-items: stretch;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.03);
   overflow: hidden;
@@ -74,12 +74,12 @@
 .compoundLabel {
   flex: 0 0 auto;
   min-width: 86px;
-  padding: 11px 14px;
+  padding: var(--sp-4) var(--sp-5);
   display: flex;
   align-items: center;
   color: var(--text-dim);
   font-weight: 600;
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   background: rgba(255, 255, 255, 0.03);
   border-right: 1px solid var(--border);
 }
@@ -87,11 +87,11 @@
 .compoundField select,
 .compoundField input {
   flex: 1 1 auto;
-  min-height: 46px;
+  min-height: var(--control-h);
   border: none;
   background: transparent;
   color: var(--text);
-  padding: 10px 13px;
+  padding: var(--sp-4) var(--sp-4);
   font: inherit;
   font-weight: 500;
   width: 100%;
@@ -108,8 +108,8 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  min-height: 46px;
-  padding: 10px 13px;
+  min-height: var(--control-h);
+  padding: var(--sp-4) var(--sp-4);
   border: none;
   background: transparent;
   color: var(--text);
@@ -126,25 +126,25 @@
   right: 0;
   background: rgba(12, 22, 40, 0.99);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   box-shadow: var(--shadow-float);
   max-height: 230px;
   overflow-y: auto;
   z-index: 100;
-  padding: 6px;
+  padding: var(--sp-2);
   backdrop-filter: blur(20px);
 }
 
 .multiSelectOption {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 9px 11px;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
   cursor: pointer;
   border-radius: 8px;
   transition: background 100ms;
   color: var(--text-muted);
-  font-size: 0.88rem;
+  font-size: var(--fs-base);
 }
 
 .multiSelectOption:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
@@ -157,32 +157,32 @@
   accent-color: var(--accent);
 }
 
-.fieldHint { margin: 5px 0 0 10px; color: var(--text-dim); font-size: 0.78rem; }
+.fieldHint { margin: var(--sp-1) 0 0 var(--sp-4); color: var(--text-dim); font-size: var(--fs-xs); }
 
 .reportDescription {
-  margin: 12px 0 0;
+  margin: var(--sp-4) 0 0;
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-base);
   line-height: 1.5;
-  padding: 12px 16px;
+  padding: var(--sp-4) var(--sp-5);
   background: rgba(255, 255, 255, 0.03);
   border-radius: 10px;
   border: 1px solid var(--border);
 }
 
-.reportHint { margin: 7px 0 0; color: var(--warning-text); font-size: 0.8rem; font-weight: 500; }
+.reportHint { margin: var(--sp-2) 0 0; color: var(--warning-text); font-size: var(--fs-sm); font-weight: 500; }
 
-.generateWrap { margin-top: 22px; display: flex; justify-content: flex-end; }
+.generateWrap { margin-top: var(--sp-6); display: flex; justify-content: flex-end; }
 
 .generateButton {
   min-width: 190px;
-  min-height: 50px;
+  min-height: var(--control-h);
   border: none;
-  border-radius: 13px;
+  border-radius: var(--radius-md);
   background: linear-gradient(135deg, var(--accent-strong), var(--accent));
   color: #001a0d;
   font-weight: 700;
-  font-size: 1rem;
+  font-size: var(--fs-md);
   letter-spacing: 0.02em;
   cursor: pointer;
   transition: filter 130ms ease, transform 130ms ease;
@@ -210,7 +210,7 @@
 
 /* ── Result card ─────────────────────────────────────────────────────────── */
 .resultCard {
-  padding: 22px 26px;
+  padding: var(--sp-6) var(--sp-7);
   display: flex;
   flex-direction: column;
 }
@@ -219,16 +219,16 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 22px;
+  gap: var(--sp-5);
+  margin-bottom: var(--sp-6);
 }
 
 .resultEyebrow {
-  margin: 0 0 5px;
+  margin: 0 0 var(--sp-1);
   color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  font-size: 0.68rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
 }
 
@@ -236,24 +236,24 @@
   margin: 0;
   color: var(--text);
   font-family: var(--font-display);
-  font-size: 1.5rem;
+  font-size: var(--fs-2xl);
   font-weight: 700;
 }
 
-.resultDescription { margin: 7px 0 0; color: var(--text-muted); max-width: 58ch; line-height: 1.5; }
+.resultDescription { margin: var(--sp-2) 0 0; color: var(--text-muted); max-width: 58ch; line-height: 1.5; }
 
 /* ── Export buttons ──────────────────────────────────────────────────────── */
-.exportGroup { display: flex; gap: 8px; }
+.exportGroup { display: flex; gap: var(--sp-3); }
 
 .exportGroup button {
   min-width: 74px;
-  min-height: 40px;
+  min-height: var(--control-h);
   border-radius: 10px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-muted);
   font-weight: 600;
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   cursor: pointer;
   transition: all 120ms ease;
 }
@@ -273,31 +273,31 @@
 /* ── Metric cards ────────────────────────────────────────────────────────── */
 .metricGrid {
   display: grid;
-  gap: 12px;
+  gap: var(--sp-4);
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  margin-bottom: 22px;
+  margin-bottom: var(--sp-6);
 }
 
 .metricCard {
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 15px 17px;
+  border-radius: var(--radius-lg);
+  padding: var(--sp-5) var(--sp-5);
   background: rgba(255, 255, 255, 0.03);
   display: grid;
-  gap: 7px;
+  gap: var(--sp-2);
   transition: border-color 0.15s ease;
 }
 
 .metricCard:hover { border-color: var(--border-accent); }
 
-.metricCard span   { color: var(--text-dim); font-size: 0.8rem; font-weight: 500; }
-.metricCard strong { color: var(--text); font-size: 1.38rem; line-height: 1.1; font-weight: 700; }
+.metricCard span   { color: var(--text-dim); font-size: var(--fs-sm); font-weight: 500; }
+.metricCard strong { color: var(--text); font-size: var(--fs-xl); line-height: 1.1; font-weight: 700; }
 
 /* ── Data table ──────────────────────────────────────────────────────────── */
 .tableContainer {
-  margin-top: 22px;
+  margin-top: var(--sp-6);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.02);
   overflow: hidden;
   box-shadow: var(--shadow-card);
@@ -307,19 +307,19 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 14px 18px;
+  padding: var(--sp-5) var(--sp-6);
   background: rgba(255, 255, 255, 0.02);
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--sp-4);
 }
 
-.tableToolbar h3 { margin: 0; color: var(--text); font-size: 1.05rem; font-weight: 700; }
+.tableToolbar h3 { margin: 0; color: var(--text); font-size: var(--fs-md); font-weight: 700; }
 
 .sortButton {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-3);
   border: none;
   background: transparent;
   color: inherit;
@@ -331,7 +331,7 @@
   padding: 0;
 }
 
-.sortButton span { color: var(--text-dim); font-size: 0.6rem; letter-spacing: 0.12em; }
+.sortButton span { color: var(--text-dim); font-size: var(--fs-xs); letter-spacing: 0.12em; }
 
 .tableSearch {
   display: flex;
@@ -344,18 +344,18 @@
   position: absolute;
   left: 13px;
   color: var(--text-dim);
-  font-size: 0.9rem;
+  font-size: var(--fs-base);
 }
 
 .tableSearch input {
   width: 100%;
-  min-height: 38px;
-  padding: 0 13px 0 38px;
+  min-height: var(--control-h);
+  padding: 0 var(--sp-4) 0 38px;
   border-radius: 9px;
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.04);
   font: inherit;
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   color: var(--text);
 }
 
@@ -370,11 +370,11 @@
 .table { width: 100%; border-collapse: collapse; }
 
 .table th {
-  padding: 13px 18px;
+  padding: var(--table-cell-py) var(--table-cell-px);
   color: var(--text-dim);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  font-size: 0.68rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   text-align: left;
   white-space: nowrap;
@@ -388,9 +388,9 @@
 .table th:hover { color: var(--text); }
 
 .table td {
-  padding: 13px 18px;
+  padding: var(--table-cell-py) var(--table-cell-px);
   color: var(--text-muted);
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
@@ -405,15 +405,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 13px 18px;
+  padding: var(--sp-4) var(--sp-6);
   background: rgba(255, 255, 255, 0.02);
   border-top: 1px solid var(--border);
 }
 
-.pageInfo { font-size: 0.82rem; color: var(--text-dim); }
+.pageInfo { font-size: var(--fs-sm); color: var(--text-dim); }
 .pageInfo strong { color: var(--text); }
 
-.pageControls { display: flex; gap: 6px; }
+.pageControls { display: flex; gap: var(--sp-2); }
 
 .pageBtn {
   min-width: 34px;
@@ -427,7 +427,7 @@
   color: var(--text-muted);
   font-weight: 600;
   cursor: pointer;
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   transition: all 0.14s ease;
 }
 
@@ -445,4 +445,98 @@
   .exportGroup { width: 100%; }
   .exportGroup button { flex: 1 1 0; }
   .tableToolbar { flex-direction: column; align-items: stretch; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   DENSITY LAYER (2026-12-13): the whole generator fits in one compact band.
+   Wide screens: Audience & Scope | Report Configuration side by side.
+   Phones: one column, full-width controls, full-width Generate button.
+═══════════════════════════════════════════════════════════════════════════ */
+.page { gap: var(--sp-5); }
+.generatorCard { padding: var(--sp-5) var(--sp-6); }
+.title { font-size: var(--fs-xl); }
+
+.filterGroups {
+  display: grid;
+  gap: var(--sp-3) var(--sp-6);
+  grid-template-columns: minmax(0, 1fr);
+}
+.filterGroup { min-width: 0; }
+
+.dividerLabel { margin-top: var(--sp-4); }
+
+.grid,
+.customRangeGrid {
+  margin-top: var(--sp-3);
+  gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+.agentField { display: grid; gap: 2px; min-width: 0; }
+
+/* Caption-on-top compound field: label sits inside the box above the value. */
+.compoundField {
+  flex-direction: column;
+  min-width: 0;
+}
+.compoundLabel {
+  min-width: 0;
+  padding: var(--sp-1) var(--sp-4) 0;
+  background: transparent;
+  border-right: none;
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+}
+.compoundField select,
+.compoundField input,
+.multiSelectTrigger {
+  min-height: 30px;
+  padding: 2px var(--sp-4) var(--sp-2);
+  font-size: var(--fs-md);
+  box-shadow: none;
+  text-overflow: ellipsis;
+}
+.multiSelectWrap { width: 100%; }
+.fieldHint { margin: 0 0 0 var(--sp-2); font-size: var(--fs-xs); }
+
+.generateWrap {
+  margin-top: var(--sp-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-5);
+  flex-wrap: wrap;
+}
+.generateInfo { flex: 1 1 320px; min-width: 0; display: grid; gap: var(--sp-1); }
+.reportDescription {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-4);
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+}
+.reportHint { margin: 0; font-size: var(--fs-xs); }
+.generateButton {
+  min-width: 160px;
+  padding: 0 var(--sp-7);
+  box-shadow: 0 3px 12px rgba(0, 220, 150, 0.22);
+}
+
+.resultCard { padding: var(--sp-5) var(--sp-6); }
+.resultHeader { margin-bottom: var(--sp-4); }
+.resultHeader h2 { font-size: var(--fs-xl); }
+.resultDescription { font-size: var(--fs-sm); }
+.exportGroup button { min-width: 60px; border-radius: var(--radius-md); }
+
+@media (min-width: 1200px) {
+  .filterGroups { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .generatorCard, .resultCard { padding: var(--sp-4); }
+  .grid, .customRangeGrid { grid-template-columns: minmax(0, 1fr); }
+  .customRangeGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .generateInfo { flex-basis: 100%; }
+  .generateButton { width: 100%; min-height: 42px; }
 }

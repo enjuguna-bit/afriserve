@@ -5,7 +5,7 @@
   right: 14px;
   z-index: var(--z-toast);
   display: grid;
-  gap: 8px;
+  gap: var(--sp-3);
   width: min(360px, calc(100vw - 28px));
 }
 
@@ -13,11 +13,11 @@
   border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface);
-  padding: 10px 12px;
+  padding: var(--sp-4) var(--sp-4);
   box-shadow: var(--shadow-elev);
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--sp-4);
 }
 
 .success {
@@ -50,7 +50,7 @@
 }
 
 .close {
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
   line-height: 1;
   align-self: flex-start;
   min-width: 24px;

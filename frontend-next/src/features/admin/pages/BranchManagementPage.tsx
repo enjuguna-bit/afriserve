@@ -322,7 +322,7 @@ export function BranchManagementPage() {
                             Assign
                           </button>
                         </div>
-                        <div className={styles.subtle}>{assignedManager ? `Current: ${formatDisplayText(assignedManager.full_name)}` : 'No manager assigned'}</div>
+                        {assignedManager ? <div className={styles.subtle}>{`Current: ${formatDisplayText(assignedManager.full_name)}`}</div> : null}
                       </td>
                       <td>
                         <div className={styles.actions}>

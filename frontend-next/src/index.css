@@ -101,6 +101,59 @@
   --z-sidebar: 40;
   --z-modal:   80;
   --z-toast:   1000;
+
+  /* ── Density design system (2026-12-13) ───────────────────────────────────
+     One scale for type, spacing, radii and control sizes. Page CSS modules use
+     these tokens; adjust density here, not in individual pages. */
+  --fs-xs:   11px;   /* eyebrows, badges, table meta */
+  --fs-sm:   12px;   /* supporting labels, hints */
+  --fs-base: 13px;   /* dense body text, table cells */
+  --fs-md:   14px;   /* default body text, inputs, buttons */
+  --fs-lg:   15px;   /* card headings */
+  --fs-xl:   17px;   /* section headings */
+  --fs-2xl:  20px;   /* page sub-titles, small KPI values */
+  --fs-3xl:  24px;   /* page titles, KPI values */
+  --fs-4xl:  28px;   /* hero KPI values */
+
+  --sp-1: 4px;
+  --sp-2: 6px;
+  --sp-3: 8px;
+  --sp-4: 10px;
+  --sp-5: 12px;
+  --sp-6: 16px;
+  --sp-7: 20px;
+  --sp-8: 24px;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+
+  --control-h:    34px;  /* buttons, inputs, selects */
+  --control-h-sm: 28px;  /* compact toolbar / table buttons */
+  --control-px:   12px;
+  --table-cell-py: 8px;
+  --table-cell-px: 12px;
+  --sidebar-w: 232px;
+}
+
+/* Touch screens: larger targets, 16px inputs so iOS does not zoom on focus. */
+@media (pointer: coarse), (max-width: 640px) {
+  :root {
+    --control-h: 40px;
+    --control-h-sm: 34px;
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --fs-2xl: 18px;
+    --fs-3xl: 21px;
+    --fs-4xl: 24px;
+    --sp-7: 16px;
+    --sp-8: 18px;
+    --table-cell-px: 10px;
+  }
 }
 
 /* ── LIGHT opt-in ───────────────────────────────────────────────────────── */
@@ -186,6 +239,8 @@ html { scroll-behavior: smooth; }
 body {
   background: var(--bg);
   color: var(--text);
+  font-size: var(--fs-md);
+  line-height: 1.45;
   background-image:
     radial-gradient(ellipse at top left,    rgba(0, 220, 150, 0.07), transparent 36%),
     radial-gradient(ellipse at top right,   rgba(75, 156, 245, 0.05), transparent 32%),
@@ -208,21 +263,50 @@ input, select, textarea, button { font: inherit; }
 
 input, select, textarea {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface-soft);
   color: var(--text);
-  padding: 11px 14px;
+  padding: 6px 10px;
+  min-height: var(--control-h);
+  font-size: var(--fs-md);
+  max-width: 100%;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
+input[type='checkbox'], input[type='radio'] {
+  min-height: 0;
+  padding: 0;
+}
+
+textarea { min-height: 64px; }
+
 button {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface-soft);
   color: var(--text);
-  padding: 10px 16px;
+  padding: 0 var(--control-px);
+  min-height: var(--control-h);
+  font-size: var(--fs-md);
+  line-height: 1.2;
   cursor: pointer;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+h1, h2, h3, h4 { line-height: 1.25; }
+/* Type scale: page 24px, section 17px, card 15px. Component classes may override. */
+h1 { font-size: var(--fs-3xl); }
+h2 { font-size: var(--fs-xl); }
+h3 { font-size: var(--fs-lg); }
+h4 { font-size: var(--fs-md); }
+
+table { font-size: var(--fs-base); }
+
+img, svg, video, canvas { max-width: 100%; }
+
+/* Phones: inputs at 16px so iOS Safari does not zoom in on focus. */
+@media (max-width: 640px) {
+  input, select, textarea { font-size: 16px; }
 }
 
 button, input, select, textarea {
@@ -237,6 +321,15 @@ textarea:focus-visible {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Visible keyboard focus for links and other focusable elements too. */
+a:focus-visible,
+[tabindex]:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }
 
 @media (prefers-reduced-motion: reduce) {

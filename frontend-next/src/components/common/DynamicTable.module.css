@@ -1,13 +1,13 @@
 ﻿.shell {
   display: grid;
-  gap: 14px;
+  gap: var(--sp-5);
 }
 
 .tableWrap {
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: 22px;
-  background: rgba(13, 23, 42, 0.98);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
 }
 
 .table {
@@ -19,7 +19,7 @@
 
 .table th,
 .table td {
-  padding: 14px 18px;
+  padding: var(--table-cell-py) var(--table-cell-px);
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: middle;
@@ -29,7 +29,9 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  background: rgba(249, 251, 253, 0.96);
+  background: var(--surface-soft);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
 }
 
 .table tbody tr:last-child td {
@@ -52,7 +54,7 @@
 }
 
 .interactiveRow:hover td {
-  background: rgba(248, 251, 254, 0.92);
+  background: var(--surface-hover, rgba(255, 255, 255, 0.04));
 }
 
 .interactiveRow:focus-visible {
@@ -65,20 +67,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-4);
   flex-wrap: wrap;
 }
 
 .statusBar {
   color: var(--text-muted, #64748b);
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
 }
 
 .statusMeta,
 .pageControls {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-4);
   flex-wrap: wrap;
 }
 
@@ -90,8 +92,8 @@
 .fetchingBadge {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
   border-radius: 999px;
   background: var(--accent-soft);
   color: var(--accent-strong, #0e7a60);
@@ -110,8 +112,8 @@
 
 .pageButton,
 .limitSelect {
-  min-height: 38px;
-  border-radius: 12px;
+  min-height: var(--control-h);
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--surface-soft);
   color: var(--text-muted);
@@ -120,7 +122,7 @@
 
 .pageButton {
   min-width: 42px;
-  padding: 0 14px;
+  padding: 0 var(--sp-5);
   font-weight: 700;
   cursor: pointer;
   transition: all 120ms ease;
@@ -137,37 +139,37 @@
 }
 
 .limitSelect {
-  padding: 0 36px 0 12px;
+  padding: 0 32px 0 var(--sp-4);
 }
 
 .errorState {
   display: grid;
-  gap: 14px;
-  padding: 20px 22px;
+  gap: var(--sp-5);
+  padding: var(--sp-6) var(--sp-6);
   border: 1px solid rgba(248, 113, 113, 0.22);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   background:
     radial-gradient(circle at top right, rgba(248, 113, 113, 0.12), transparent 34%),
-    linear-gradient(180deg, rgba(13, 23, 42, 0.98), rgba(254, 242, 242, 0.94));
+    linear-gradient(180deg, rgba(13, 23, 42, 0.98), rgba(9, 16, 30, 0.95));
 }
 
 .errorHeader {
   display: grid;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .errorEyebrow {
   margin: 0;
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: #b91c1c;
 }
 
 .errorTitle {
   margin: 0;
-  font-size: 1.08rem;
+  font-size: var(--fs-lg);
   color: var(--text);
 }
 
@@ -178,15 +180,15 @@
 
 .errorActions {
   display: flex;
-  gap: 10px;
+  gap: var(--sp-4);
   flex-wrap: wrap;
 }
 
 .primaryAction,
 .secondaryAction {
-  min-height: 42px;
-  padding: 0 16px;
-  border-radius: 14px;
+  min-height: var(--control-h);
+  padding: 0 var(--sp-5);
+  border-radius: var(--radius-lg);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -219,7 +221,7 @@
 @media (max-width: 720px) {
   .table th,
   .table td {
-    padding: 12px 14px;
+    padding: var(--table-cell-py) var(--table-cell-px);
   }
 
   .pagination {

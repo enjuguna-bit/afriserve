@@ -1,14 +1,14 @@
 ﻿.page {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--sp-5);
 }
 
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-4);
   flex-wrap: wrap;
 }
 
@@ -20,21 +20,21 @@
 .toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--sp-4);
   align-items: end;
 }
 
 .inputGroup {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 170px;
 }
 
 .inputGroupWide {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 260px;
   flex: 1;
 }
@@ -42,34 +42,34 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--sp-4);
 }
 
 .gridThree {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--sp-4);
 }
 
 .panel {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface);
-  padding: 14px;
+  padding: var(--sp-5);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sp-4);
 }
 
 .panelTitle {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--fs-md);
 }
 
 .tableWrap {
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 
@@ -83,7 +83,7 @@
 .table td {
   border-bottom: 1px solid var(--border-soft);
   text-align: left;
-  padding: 10px;
+  padding: var(--table-cell-py) var(--table-cell-px);
   vertical-align: top;
 }
 
@@ -98,32 +98,32 @@
 
 .actions {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-3);
   flex-wrap: wrap;
 }
 
 .cards {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--sp-4);
 }
 
 .card {
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface);
-  padding: 12px;
+  padding: var(--sp-4);
 }
 
 .label {
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
 }
 
 .value {
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
   font-weight: 600;
-  margin-top: 4px;
+  margin-top: var(--sp-1);
 }
 
 .badgeActive,
@@ -133,8 +133,8 @@
   display: inline-flex;
   align-items: center;
   border-radius: 999px;
-  padding: 2px 8px;
-  font-size: 0.8rem;
+  padding: 2px var(--sp-3);
+  font-size: var(--fs-sm);
 }
 
 .badgeActive {
@@ -156,9 +156,9 @@
 }
 
 .badgeWarn {
-  background: var(--surface-soft)beb;
+  background: var(--warning-bg);
   color: var(--warning-text);
-  border: 1px solid #f59e0b;
+  border: 1px solid var(--warning-border);
 }
 
 .mono {
@@ -172,7 +172,7 @@
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
 }
 
@@ -189,3 +189,28 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Density & mobile layer (2026-12-13) ───────────────────────────────────── */
+.page { gap: var(--sp-5); }
+.panel { padding: var(--sp-5); gap: var(--sp-4); border-radius: var(--radius-lg); }
+.panelTitle { font-size: var(--fs-lg); }
+.card { padding: var(--sp-4) var(--sp-5); }
+.value { font-size: var(--fs-xl); font-weight: 700; }
+.label { font-size: var(--fs-sm); }
+.inputGroup, .inputGroupWide { gap: var(--sp-1); }
+.inputGroup > span, .inputGroupWide > span, .inputGroup > label, .inputGroupWide > label { font-size: var(--fs-sm); color: var(--text-muted); }
+.table th { font-size: var(--fs-sm); white-space: nowrap; }
+
+@media (max-width: 820px) {
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .panel { padding: var(--sp-4); }
+  .toolbar > *, .inputGroup, .inputGroupWide { min-width: 0; flex: 1 1 100%; }
+  .toolbar button { width: 100%; }
+  .actions > button, .actions > a { flex: 1 1 auto; }
+  .table { min-width: 640px; }
+}
+
+.grid > button, .gridThree > button, .toolbar > button { align-self: end; }

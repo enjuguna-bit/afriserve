@@ -4,7 +4,7 @@
 .shell {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   position: relative;
   background:
     radial-gradient(ellipse at top right, rgba(0, 220, 150, 0.04), transparent 32%),
@@ -12,7 +12,7 @@
     linear-gradient(180deg, var(--bg-mid) 0%, var(--bg-deep) 100%);
 }
 
-.sidebarExpanded  { grid-template-columns: 264px minmax(0, 1fr); }
+.sidebarExpanded  { grid-template-columns: var(--sidebar-w) minmax(0, 1fr); }
 .sidebarCollapsed { grid-template-columns: 0 minmax(0, 1fr); }
 
 .main {
@@ -22,7 +22,10 @@
 }
 
 .content {
-  padding: 16px 20px 28px;
+  max-width: 1920px;
+  width: 100%;
+  overflow-x: clip;
+  padding: var(--sp-5) var(--sp-6) var(--sp-7);
   min-width: 0;
 }
 
@@ -32,7 +35,7 @@
   .shell, .sidebarExpanded, .sidebarCollapsed {
     grid-template-columns: 1fr;
   }
-  .content { padding: 10px 10px 18px; }
+  .content { padding: var(--sp-4) var(--sp-4) var(--sp-6); }
   .backdrop {
     display: block;
     position: fixed;
@@ -43,3 +46,8 @@
     backdrop-filter: blur(4px);
   }
 }
+
+/* Page sections may shrink below their content's min width, so a long label or
+   button row can never widen a page's grid track past the viewport. Wide
+   content (tables) scrolls inside its own container instead. */
+.content > * > * > * { min-width: 0; }

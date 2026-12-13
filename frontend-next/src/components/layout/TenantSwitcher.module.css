@@ -8,17 +8,17 @@
 .trigger {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 46px;
-  padding: 0 14px;
-  border-radius: 16px;
+  gap: var(--sp-2);
+  min-height: var(--control-h);
+  padding: 0 var(--sp-5);
+  border-radius: var(--radius-lg);
   border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--glass-border));
   background:
     radial-gradient(circle at top right, color-mix(in srgb, var(--accent) 10%, transparent), transparent 50%),
     linear-gradient(180deg, color-mix(in srgb, var(--glass-surface-strong) 96%, white), var(--glass-surface));
   color: var(--text);
   font-weight: 700;
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
   cursor: pointer;
   transition: box-shadow 0.15s ease, border-color 0.15s ease;
 }
@@ -66,7 +66,7 @@
   top: calc(100% + 10px);
   width: min(280px, 88vw);
   border: 1px solid var(--glass-border);
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--glass-surface-strong) 98%, white), var(--glass-surface));
   box-shadow: var(--shadow-elev);
@@ -76,9 +76,9 @@
 }
 
 .dropdownHeader {
-  padding: 12px 14px 10px;
+  padding: var(--sp-4) var(--sp-5) var(--sp-4);
   border-bottom: 1px solid var(--border-soft);
-  font-size: 0.76rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -86,9 +86,9 @@
 }
 
 .dropdownLoading {
-  padding: 14px;
+  padding: var(--sp-5);
   color: var(--text-muted);
-  font-size: 0.88rem;
+  font-size: var(--fs-base);
   text-align: center;
 }
 
@@ -96,7 +96,7 @@
 .list {
   list-style: none;
   margin: 0;
-  padding: 6px;
+  padding: var(--sp-2);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -106,9 +106,9 @@
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 10px;
-  border-radius: 14px;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-lg);
   border: 1px solid transparent;
   background: transparent;
   text-align: left;
@@ -147,7 +147,7 @@
 
 .optionId {
   font-weight: 700;
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
   color: var(--navy);
   flex-shrink: 0;
   max-width: 90px;
@@ -159,7 +159,7 @@
 .optionName {
   flex: 1;
   min-width: 0;
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -167,9 +167,9 @@
 }
 
 .optionStatus {
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
-  padding: 2px 7px;
+  padding: 2px var(--sp-2);
   border-radius: 999px;
   background: color-mix(in srgb, var(--danger-bg) 80%, transparent);
   color: var(--danger-text);
@@ -177,7 +177,7 @@
 }
 
 .optionCheck {
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   color: var(--accent-strong);
   flex-shrink: 0;
 }

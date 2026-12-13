@@ -6,8 +6,8 @@
 .sidebar {
   display: grid;
   align-content: start;
-  gap: 10px;
-  padding: 16px 12px 20px;
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-4) var(--sp-6);
   border-right: 1px solid var(--border);
   background:
     radial-gradient(ellipse at top left, rgba(0, 220, 150, 0.06), transparent 38%),
@@ -15,16 +15,22 @@
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.02), var(--shadow-float);
   transition: width 0.22s ease, transform 0.22s ease, padding 0.22s ease;
   overflow: auto;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  overscroll-behavior: contain;
+  grid-auto-rows: max-content;
   backdrop-filter: blur(24px);
 }
 
 /* ─── Brand card ─────────────────────────────────────────────────────────── */
 .brandCard {
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: linear-gradient(160deg, rgba(14, 25, 44, 0.94), rgba(10, 17, 32, 0.88));
   box-shadow: var(--shadow-elev);
-  padding: 14px 14px 12px;
+  padding: var(--sp-5) var(--sp-5) var(--sp-4);
   overflow: hidden;
   position: relative;
 }
@@ -44,24 +50,24 @@
   position: relative;
   z-index: 1;
   display: block;
-  width: min(100%, 200px);
+  width: min(100%, 150px);
   height: auto;
   filter: brightness(1.1);
 }
 
 /* ─── Quick Actions ──────────────────────────────────────────────────────── */
 .quickActions {
-  padding: 10px 12px 12px;
+  padding: var(--sp-4) var(--sp-4) var(--sp-4);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: rgba(12, 22, 38, 0.6);
 }
 
 .quickActionsLabel {
   display: block;
-  margin-bottom: 8px;
+  margin-bottom: var(--sp-3);
   color: var(--text-dim);
-  font-size: 0.68rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.16em;
@@ -70,18 +76,18 @@
 .quickActionsGrid {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: var(--sp-1);
 }
 
 .quickAction {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 11px;
+  gap: var(--sp-1);
+  padding: var(--sp-1) var(--sp-4);
   border-radius: 999px;
   border: 1px solid transparent;
-  font-size: 0.76rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
@@ -119,11 +125,11 @@
   justify-content: center;
   min-width: 18px;
   height: 18px;
-  padding: 0 4px;
+  padding: 0 var(--sp-1);
   border-radius: 999px;
   background: #ef4444;
   color: #fff;
-  font-size: 0.66rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   line-height: 1;
 }
@@ -131,7 +137,7 @@
 /* ─── Navigation ─────────────────────────────────────────────────────────── */
 .nav {
   display: grid;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .section {
@@ -143,9 +149,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--sp-3);
   width: 100%;
-  padding: 4px 8px;
+  padding: var(--sp-1) var(--sp-3);
   border: none;
   background: transparent;
   cursor: pointer;
@@ -159,14 +165,14 @@
 
 .sectionTitle {
   color: var(--text-dim);
-  font-size: 0.67rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.16em;
 }
 
 .sectionChevron {
-  font-size: 0.9rem;
+  font-size: var(--fs-base);
   font-weight: 700;
   color: var(--text-dim);
   display: inline-block;
@@ -186,15 +192,18 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 9px 12px;
-  border-radius: 12px;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border-radius: var(--radius-md);
   border: 1px solid transparent;
   color: var(--text-muted);
   text-decoration: none;
   background: transparent;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-  font-size: 0.86rem;
+  font-size: var(--fs-base);
+  min-height: 32px;
+  padding-top: var(--sp-2);
+  padding-bottom: var(--sp-2);
 }
 
 .linkButton {
@@ -240,7 +249,7 @@
 }
 
 .expander {
-  font-size: 0.9rem;
+  font-size: var(--fs-base);
   font-weight: 700;
   color: var(--text-dim);
   flex-shrink: 0;
@@ -258,31 +267,31 @@
 }
 
 .childLinks {
-  margin-left: 14px;
-  padding-left: 10px;
+  margin-left: var(--sp-5);
+  padding-left: var(--sp-4);
   border-left: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.grandChildLinks { margin-left: 12px; }
+.grandChildLinks { margin-left: var(--sp-4); }
 
 .childLink {
-  padding-top: 7px;
-  padding-bottom: 7px;
-  font-size: 0.82rem;
+  padding-top: var(--sp-2);
+  padding-bottom: var(--sp-2);
+  font-size: var(--fs-sm);
   color: var(--text-dim);
 }
 
 /* ─── Profile footer ─────────────────────────────────────────────────────── */
 .profileCard {
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: linear-gradient(160deg, rgba(14, 25, 42, 0.95), rgba(10, 18, 32, 0.88));
   box-shadow: var(--shadow-elev);
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
-  gap: 10px;
+  gap: var(--sp-4);
   align-items: center;
-  padding: 11px 13px;
+  padding: var(--sp-4) var(--sp-4);
   margin-top: auto;
 }
 
@@ -291,11 +300,11 @@
   height: 40px;
   display: grid;
   place-items: center;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: linear-gradient(135deg, var(--accent-strong), var(--accent));
   color: #001a0d;
   font-weight: 700;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   letter-spacing: 0.04em;
   flex-shrink: 0;
   box-shadow: 0 0 14px rgba(0, 220, 150, 0.3);
@@ -304,26 +313,28 @@
 .profileName {
   display: block;
   color: var(--text);
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
 .profileMeta {
   margin-top: 1px;
   color: var(--text-dim);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 /* ─── Open / Closed ──────────────────────────────────────────────────────── */
-.open   { width: 264px; }
+.open   { width: var(--sidebar-w); }
 .closed { width: 0; border-right: none; padding: 0; overflow: hidden; }
 
 /* ─── Mobile ─────────────────────────────────────────────────────────────── */
 @media (max-width: 900px) {
+  .link, .linkButton { min-height: var(--control-h); font-size: var(--fs-md); }
   .sidebar {
+    height: auto;
     position: fixed;
     top: 0; left: 0; bottom: 0;
     width: min(300px, 82vw);
@@ -334,13 +345,13 @@
   .open {
     width: min(300px, 82vw);
     border-right: 1px solid var(--border);
-    padding: 16px 12px 20px;
+    padding: var(--sp-5) var(--sp-4) var(--sp-6);
     transform: translateX(0);
   }
   .closed {
     width: min(300px, 82vw);
     border-right: 1px solid var(--border);
-    padding: 16px 12px 20px;
+    padding: var(--sp-5) var(--sp-4) var(--sp-6);
     transform: translateX(-110%);
   }
 }

@@ -628,6 +628,8 @@ export function ReportsPage() {
       <section className={styles.generatorCard}>
         <h1 className={styles.title}>Data & Reports</h1>
 
+        <div className={styles.filterGroups}>
+        <div className={styles.filterGroup}>
         <div className={styles.dividerLabel}>
           <span>Audience & Scope</span>
         </div>
@@ -662,7 +664,7 @@ export function ReportsPage() {
             </select>
           </label>
 
-          <div style={{ display: 'grid', gap: '8px' }}>
+          <div className={styles.agentField}>
             <div className={styles.compoundField}>
               <span className={styles.compoundLabel}>{filterUi.agentLabel || 'Officers'}</span>
               <MultiAgentPicker
@@ -672,10 +674,12 @@ export function ReportsPage() {
                 disabled={Boolean(filterUi.agentLocked)}
               />
             </div>
-            <p className={styles.fieldHint}>Select specific officers or leave for branch view.</p>
+            <p className={styles.fieldHint}>Leave empty for the whole branch.</p>
           </div>
         </div>
+        </div>
 
+        <div className={styles.filterGroup}>
         <div className={styles.dividerLabel}>
           <span>Report Configuration</span>
         </div>
@@ -712,15 +716,8 @@ export function ReportsPage() {
             </select>
           </label>
         </div>
-
-        {selectedReport?.description ? (
-          <>
-            <p className={styles.reportDescription}>{selectedReport.description}</p>
-            {duesReportSelected ? (
-              <p className={styles.reportHint}>Time-series reports enforce exact boundary matching for disbursements and repays.</p>
-            ) : null}
-          </>
-        ) : null}
+        </div>
+        </div>
 
         {reportDatePreset === 'custom_range' ? (
           <div className={styles.customRangeGrid}>
@@ -745,13 +742,21 @@ export function ReportsPage() {
         ) : null}
 
         <div className={styles.generateWrap}>
+          <div className={styles.generateInfo}>
+            {selectedReport?.description ? (
+              <p className={styles.reportDescription}>{selectedReport.description}</p>
+            ) : null}
+            {selectedReport?.description && duesReportSelected ? (
+              <p className={styles.reportHint}>Time-series reports enforce exact boundary matching for disbursements and repays.</p>
+            ) : null}
+          </div>
           <button
             type="button"
             className={styles.generateButton}
             onClick={handleGenerate}
             disabled={generatedReportQuery.isFetching}
           >
-            {generatedReportQuery.isFetching ? 'Generating�' : 'Generate View'}
+            {generatedReportQuery.isFetching ? 'Generating...' : 'Generate View'}
           </button>
         </div>
       </section>

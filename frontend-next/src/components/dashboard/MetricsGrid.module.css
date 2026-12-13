@@ -1,23 +1,23 @@
 .grid {
   display: grid;
-  gap: 12px;
+  gap: var(--sp-4);
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 }
 
 .metric {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 14px;
+  border-radius: var(--radius-md);
+  padding: var(--sp-5);
 }
 
 .label {
-  font-size: 0.875rem;
+  font-size: var(--fs-base);
   color: var(--text-muted);
 }
 
 .value {
-  margin-top: 6px;
-  font-size: 1.25rem;
+  margin-top: var(--sp-2);
+  font-size: var(--fs-xl);
   font-weight: 700;
 }

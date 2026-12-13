@@ -1,31 +1,36 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   HEADER — dark analytics theme
+   HEADER — compact single-row app bar (density pass 2026-12-13)
+   Desktop: one row, ~52px. Phones: menu + title + "More"; the secondary
+   actions fold into a panel under the bar.
 ═══════════════════════════════════════════════════════════════════════════ */
 .header {
   position: sticky;
-  top: 14px;
+  top: 0;
   z-index: var(--z-header);
-  margin: 14px 18px 0;
-  padding: 10px 16px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
+  margin: 0;
+  padding: var(--sp-3) var(--sp-6);
+  border-bottom: 1px solid var(--border);
   background:
-    radial-gradient(ellipse at top right, rgba(0, 220, 150, 0.06), transparent 44%),
+    radial-gradient(ellipse at top right, rgba(0, 220, 150, 0.05), transparent 44%),
     linear-gradient(180deg, rgba(12, 22, 40, 0.97), rgba(9, 16, 30, 0.95));
-  backdrop-filter: blur(28px);
-  box-shadow: 0 1px 0 rgba(255,255,255,0.03), 0 8px 32px rgba(0,0,0,0.5), 0 1px 0 rgba(0,220,150,0.06) inset;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--sp-5);
+  min-height: var(--control-h);
 }
 
 .brandWrap,
 .actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-3);
+  min-width: 0;
 }
+
+.brandWrap { flex: 0 1 auto; }
 
 .actions {
   justify-content: flex-end;
@@ -39,52 +44,65 @@
 .actionLink,
 .headerFilterButton,
 .logoutButton,
-.commandButton {
-  min-height: 42px;
-  border-radius: 12px;
+.commandButton,
+.moreButton {
+  min-height: var(--control-h);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-base);
+  white-space: nowrap;
 }
 
 .menuButton {
-  min-width: 80px;
-  border: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-4);
   background: linear-gradient(135deg, rgba(14, 25, 44, 0.98), rgba(20, 36, 60, 0.94));
   border: 1px solid var(--border);
   color: var(--text);
   font-weight: 700;
-  letter-spacing: 0.03em;
 }
 
+.menuIcon { font-size: var(--fs-lg); line-height: 1; }
+
 .headerFilterButton {
-  min-width: 84px;
+  padding: 0 var(--sp-5);
   border: none;
   background: linear-gradient(135deg, var(--accent-strong), var(--accent));
   color: #001a0d;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  box-shadow: 0 4px 16px rgba(0, 220, 150, 0.28);
+  box-shadow: 0 2px 10px rgba(0, 220, 150, 0.24);
 }
 
 .headerFilterButtonActive {
-  box-shadow: 0 0 0 2px var(--accent-glow), 0 6px 20px rgba(0, 220, 150, 0.32);
+  box-shadow: 0 0 0 2px var(--accent-glow), 0 4px 14px rgba(0, 220, 150, 0.3);
 }
 
 .contextCard {
-  min-width: 220px;
-  padding: 8px 6px 8px 8px;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-1);
 }
 
 .contextEyebrow {
-  margin: 0 0 3px;
+  margin: 0;
   color: var(--text-dim);
   text-transform: uppercase;
-  letter-spacing: 0.16em;
-  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  font-size: var(--fs-xs);
+  white-space: nowrap;
 }
 
 .brand {
   font-family: var(--font-display);
-  font-size: 1.7rem;
+  font-size: var(--fs-2xl);
   font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   background: linear-gradient(135deg, var(--text), var(--accent));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -95,12 +113,13 @@
 .notificationButton,
 .actionButton,
 .logoutButton,
-.commandButton {
+.commandButton,
+.moreButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 0 14px;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-4);
   text-decoration: none;
   border: 1px solid var(--border);
   background: rgba(14, 24, 42, 0.8);
@@ -111,7 +130,8 @@
 .actionLink:hover,
 .notificationButton:hover,
 .actionButton:hover,
-.commandButton:hover {
+.commandButton:hover,
+.moreButton:hover {
   border-color: var(--border-accent);
   color: var(--text);
   background: rgba(0, 220, 150, 0.06);
@@ -124,17 +144,18 @@
   font-weight: 700;
 }
 
+.moreButton { display: none; font-weight: 700; color: var(--text); }
+
 .shortcutBadge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 58px;
-  padding: 0 8px;
-  height: 24px;
+  padding: 0 var(--sp-2);
+  height: 20px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-dim);
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   border: 1px solid rgba(255,255,255,0.06);
 }
@@ -150,19 +171,19 @@
   border-radius: 999px;
   background: #ef4444;
   color: #fff;
-  font-size: 0.68rem;
-  padding: 0 5px;
+  font-size: var(--fs-xs);
+  padding: 0 var(--sp-1);
 }
 
 .notificationPanel {
   position: absolute;
   right: 0;
-  top: calc(100% + 10px);
-  width: min(360px, 82vw);
-  max-height: 340px;
+  top: calc(100% + 8px);
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(380px, 70vh);
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: linear-gradient(180deg, rgba(13, 23, 40, 0.99), rgba(9, 16, 30, 0.97));
   box-shadow: var(--shadow-float);
   z-index: var(--z-popover);
@@ -173,14 +194,16 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 11px 14px;
+  padding: var(--sp-4) var(--sp-5);
   border-bottom: 1px solid var(--border);
 }
 
 .inlineButton {
   padding: 0;
+  min-height: 0;
   border: none;
   background: transparent;
+  box-shadow: none;
   color: var(--accent);
   font-weight: 700;
 }
@@ -188,53 +211,50 @@
 .notificationList { list-style: none; margin: 0; padding: 0; }
 
 .notificationItem {
-  padding: 11px 14px;
+  padding: var(--sp-4) var(--sp-5);
   border-bottom: 1px solid var(--border);
 }
 
 .notificationItem:last-child { border-bottom: none; }
 
-.notificationMessage { color: var(--text); font-size: 0.9rem; }
+.notificationMessage { color: var(--text); font-size: var(--fs-base); }
 
 .notificationMeta,
 .notificationEmpty {
-  margin-top: 3px;
+  margin-top: 2px;
   color: var(--text-dim);
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
 }
 
-.notificationEmpty { padding: 14px; }
+.notificationEmpty { padding: var(--sp-5); }
 
 /* ── User card ───────────────────────────────────────────────────────────── */
 .userCard {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
-  gap: 9px;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: var(--sp-3);
   align-items: center;
-  padding: 5px 10px 5px 6px;
-  border-radius: 14px;
+  max-width: 220px;
+  padding: 2px var(--sp-4) 2px 3px;
+  min-height: var(--control-h);
+  border-radius: var(--radius-md);
   background: rgba(14, 25, 42, 0.9);
   border: 1px solid var(--border);
-  cursor: pointer;
-  transition: border-color 0.15s ease;
 }
 
-.userCard:hover { border-color: var(--border-accent); }
-
 .userAvatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
   display: grid;
   place-items: center;
   background: linear-gradient(135deg, var(--accent-strong), var(--accent));
   color: #001a0d;
   font-weight: 800;
-  font-size: 0.82rem;
-  box-shadow: 0 0 12px rgba(0, 220, 150, 0.28);
+  font-size: var(--fs-xs);
 }
 
-.userMeta { display: grid; min-width: 0; }
+.userMeta { display: grid; min-width: 0; line-height: 1.2; }
 
 .userMeta strong,
 .userMeta span {
@@ -243,8 +263,8 @@
   white-space: nowrap;
 }
 
-.userMeta strong { color: var(--text); font-size: 0.88rem; }
-.userMeta span   { color: var(--text-dim); font-size: 0.75rem; }
+.userMeta strong { color: var(--text); font-size: var(--fs-sm); }
+.userMeta span   { color: var(--text-dim); font-size: var(--fs-xs); }
 
 .logoutButton {
   border: none;
@@ -253,14 +273,43 @@
   font-weight: 700;
 }
 
-@media (max-width: 1180px) {
-  .header { align-items: flex-start; flex-direction: column; }
-  .actions { width: 100%; justify-content: flex-start; }
+/* Mid-size desktops: hide the least-used labels before wrapping. */
+@media (max-width: 1440px) {
+  .shortcutBadge { display: none; }
+  .contextEyebrow { display: none; }
 }
 
-@media (max-width: 900px) {
-  .header { top: 8px; margin: 8px 10px 0; padding: 10px 12px; }
-  .brand { font-size: 1.4rem; }
-  .contextCard { min-width: 0; }
-  .userCard { width: 100%; }
+@media (max-width: 1240px) {
+  .userCard { display: none; }
+}
+
+/* Tablets & phones: one compact bar; secondary actions in a fold-out panel. */
+@media (max-width: 1100px) {
+  .header {
+    flex-wrap: wrap;
+    padding: var(--sp-2) var(--sp-4);
+    gap: var(--sp-3);
+    min-height: 0;
+  }
+  .brandWrap { flex: 1 1 auto; }
+  .menuLabel { display: none; }
+  .menuButton { min-width: var(--control-h); justify-content: center; padding: 0; }
+  .moreButton { display: inline-flex; }
+  .actions {
+    display: none;
+    order: 3;
+    width: 100%;
+    justify-content: flex-start;
+    padding: var(--sp-3) 0 var(--sp-1);
+    border-top: 1px solid var(--border);
+  }
+  .actionsOpen { display: flex; }
+  .userCard { display: grid; max-width: none; flex: 1 1 100%; }
+  .notificationPanel { left: 0; right: auto; }
+}
+
+@media (max-width: 480px) {
+  .actions > * { flex: 1 1 calc(50% - var(--sp-3)); }
+  .actions .notificationWrap > button { width: 100%; }
+  .brand { font-size: var(--fs-xl); }
 }

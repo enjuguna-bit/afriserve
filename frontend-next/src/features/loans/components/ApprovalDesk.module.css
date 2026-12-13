@@ -1,10 +1,10 @@
 .panel {
   display: grid;
-  gap: 12px;
-  margin: 18px 0;
-  padding: 14px;
+  gap: var(--sp-4);
+  margin: var(--sp-6) 0;
+  padding: var(--sp-5);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   min-width: 0;
 }
@@ -14,17 +14,17 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-end;
-  gap: 12px;
+  gap: var(--sp-4);
 }
 
 .panelHeader h2 {
-  margin: 0 0 4px;
+  margin: 0 0 var(--sp-1);
 }
 
 .muted {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-base);
 }
 
 .errorText {
@@ -35,18 +35,18 @@
 .okText {
   margin: 0;
   color: var(--success-text);
-  font-size: 0.9rem;
+  font-size: var(--fs-base);
 }
 
 .inlineField {
   display: grid;
-  gap: 4px;
-  font-size: 0.9rem;
+  gap: var(--sp-1);
+  font-size: var(--fs-base);
 }
 
 .inlineField input,
 .inlineField select {
-  min-height: 36px;
+  min-height: var(--control-h);
 }
 
 .tableScroll {
@@ -64,24 +64,24 @@
 .table td {
   text-align: left;
   vertical-align: top;
-  padding: 8px 10px;
+  padding: var(--table-cell-py) var(--table-cell-px);
   border-bottom: 1px solid var(--border);
 }
 
 .reviewStack {
   display: grid;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 200px;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--sp-3);
 }
 
 .actions button {
-  min-height: 36px;
+  min-height: var(--control-h);
 }
 
 .secondary {
@@ -92,21 +92,21 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 12px;
+  gap: var(--sp-4);
 }
 
 .snapshot {
   display: grid;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
   border-left: 3px solid var(--border);
-  font-size: 0.9rem;
+  font-size: var(--fs-base);
 }
 
 .snapshotGrid {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 2px 12px;
+  gap: 2px var(--sp-4);
   margin: 0;
 }
 
@@ -120,6 +120,6 @@
 
 .flagList {
   margin: 0;
-  padding-left: 18px;
+  padding-left: var(--sp-6);
   color: var(--danger-text);
 }

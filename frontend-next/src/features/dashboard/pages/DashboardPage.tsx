@@ -1196,9 +1196,6 @@ export function DashboardPage() {
                 <p className={styles.zoneEyebrow}>Alerts</p>
                 <h2>Needs attention first</h2>
               </div>
-              <p className={styles.zoneIntro}>
-                PAR buckets, overdue workload, and today&apos;s dues health stay above everything else so the branch health is visible before any drill-down.
-              </p>
             </div>
           </section>
           {/* â”€â”€ Zone 0: Contextual notice â€” at the TOP where it gets seen â”€â”€â”€â”€ */}

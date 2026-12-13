@@ -10,7 +10,7 @@
 
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--sp-7);
 }
 
 /* ── Page header ─────────────────────────────────────────────────────────── */
@@ -18,13 +18,13 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--sp-5);
   flex-wrap: wrap;
 }
 
 .eyebrow {
-  margin: 4px 0;
-  font-size: .74rem;
+  margin: var(--sp-1) 0;
+  font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .14em;
@@ -32,8 +32,8 @@
 }
 
 .pageTitle {
-  margin: 6px 0;
-  font-size: 1.5rem;
+  margin: var(--sp-2) 0;
+  font-size: var(--fs-2xl);
   font-weight: 700;
   color: var(--navy);
   line-height: 1.2;
@@ -41,26 +41,26 @@
 
 .pageSubtitle {
   margin: 0;
-  font-size: .88rem;
+  font-size: var(--fs-base);
   color: var(--text-muted);
   max-width: 56ch;
 }
 
 .headerActions {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-3);
   flex-shrink: 0;
   align-items: flex-start;
   flex-wrap: wrap;
 }
 
 .exportBtn {
-  padding: 8px 16px;
-  border-radius: 12px;
+  padding: var(--sp-3) var(--sp-5);
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-muted);
-  font-size: .82rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
   transition: background 150ms ease, color 150ms ease;
@@ -81,10 +81,10 @@
 .loadingState {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 32px 20px;
+  gap: var(--sp-5);
+  padding: var(--sp-8) var(--sp-6);
   color: var(--text-muted);
-  font-size: .9rem;
+  font-size: var(--fs-base);
 }
 
 .spinner {
@@ -104,31 +104,31 @@
 .errorState {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 16px 20px;
+  gap: var(--sp-5);
+  padding: var(--sp-5) var(--sp-6);
   border: 1px solid var(--danger-border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   background: var(--danger-bg);
   color: var(--danger-text);
-  font-size: .9rem;
+  font-size: var(--fs-base);
   flex-wrap: wrap;
 }
 
 .errorState button {
-  padding: 6px 14px;
+  padding: var(--sp-2) var(--sp-5);
   border-radius: 8px;
   border: 1px solid var(--danger-border);
   background: transparent;
   color: var(--danger-text);
-  font-size: .82rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
 }
 
 /* ── Headline KPI card ───────────────────────────────────────────────────── */
 .headlineCard {
-  padding: 24px 28px;
-  border-radius: 24px;
+  padding: var(--sp-7) var(--sp-7);
+  border-radius: var(--radius-xl);
   border: 1px solid var(--border);
   background:
     radial-gradient(circle at top right, rgba(14, 122, 96, .14), transparent 32%),
@@ -149,16 +149,16 @@
 }
 
 .headlineLabel {
-  font-size: .74rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .12em;
   color: var(--text-muted);
-  margin-bottom: 6px;
+  margin-bottom: var(--sp-2);
 }
 
 .headlineValue {
-  font-size: 2.2rem;
+  font-size: var(--fs-3xl);
   font-weight: 700;
   color: var(--navy);
   line-height: 1.1;
@@ -166,8 +166,8 @@
 }
 
 .headlineSub {
-  margin-top: 6px;
-  font-size: .84rem;
+  margin-top: var(--sp-2);
+  font-size: var(--fs-sm);
   color: var(--text-muted);
 }
 
@@ -175,18 +175,18 @@
 .breakdownGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 14px;
+  gap: var(--sp-5);
 }
 
 .incomeCard {
-  padding: 18px 20px;
-  border-radius: 20px;
+  padding: var(--sp-6) var(--sp-6);
+  border-radius: var(--radius-xl);
   border: 1px solid var(--border);
   background: rgba(14, 25, 44, .94);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .32);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-3);
 }
 
 .incomeCardTop {
@@ -196,7 +196,7 @@
 }
 
 .incomeLabel {
-  font-size: .78rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .1em;
@@ -204,17 +204,17 @@
 }
 
 .incomePct {
-  font-size: .82rem;
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--navy);
   background: var(--surface-soft);
-  padding: 2px 8px;
+  padding: 2px var(--sp-3);
   border-radius: 999px;
   border: 1px solid var(--border-soft);
 }
 
 .incomeValue {
-  font-size: 1.4rem;
+  font-size: var(--fs-xl);
   font-weight: 700;
   color: var(--navy);
   font-variant-numeric: tabular-nums;
@@ -235,7 +235,7 @@
 
 .incomeNote {
   margin: 0;
-  font-size: .78rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
 }
 
@@ -243,22 +243,22 @@
 .flowGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 14px;
+  gap: var(--sp-5);
 }
 
 .flowCard {
-  padding: 20px 22px;
-  border-radius: 20px;
+  padding: var(--sp-6) var(--sp-6);
+  border-radius: var(--radius-xl);
   border: 1px solid var(--border);
   background: rgba(14, 25, 44, .94);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .32);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-3);
 }
 
 .flowLabel {
-  font-size: .78rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .1em;
@@ -266,7 +266,7 @@
 }
 
 .flowValue {
-  font-size: 1.5rem;
+  font-size: var(--fs-2xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -289,31 +289,31 @@
 
 .flowNote {
   margin: 0;
-  font-size: .78rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
 }
 
 /* ── Panel ───────────────────────────────────────────────────────────────── */
 .panel {
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
   background: rgba(14, 25, 44, .92);
-  padding: 20px 22px;
+  padding: var(--sp-6) var(--sp-6);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--sp-5);
 }
 
 .panelTitle {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--fs-md);
   font-weight: 600;
   color: var(--navy);
 }
 
 .panelSubtitle {
   margin: -8px 0 0 0;
-  font-size: .84rem;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
 }
 
@@ -321,23 +321,23 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: .88rem;
+  font-size: var(--fs-base);
 }
 
 .table th {
   font-weight: 600;
-  font-size: .78rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: .08em;
   color: var(--text-muted);
-  padding: 8px 12px;
+  padding: var(--table-cell-py) var(--table-cell-px);
   border-bottom: 1px solid var(--border-soft);
   text-align: left;
   background: var(--surface-soft);
 }
 
 .table td {
-  padding: 12px;
+  padding: var(--table-cell-py) var(--table-cell-px);
   border-bottom: 1px solid var(--border-soft);
   color: var(--text);
   vertical-align: middle;
@@ -352,7 +352,7 @@
 }
 
 .totalsRow td {
-  padding-top: 12px;
+  padding-top: var(--sp-4);
   border-top: 2px solid var(--border);
   border-bottom: none;
 }
@@ -364,28 +364,28 @@
 .glGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 14px;
+  gap: var(--sp-5);
 }
 
 .glCard {
-  padding: 12px 14px;
-  border-radius: 12px;
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-soft);
   background: var(--surface-soft);
 }
 
 .glLabel {
-  font-size: .74rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: .08em;
   color: var(--text-muted);
-  margin-bottom: 4px;
+  margin-bottom: var(--sp-1);
   text-transform: capitalize;
 }
 
 .glValue {
-  font-size: 1rem;
+  font-size: var(--fs-md);
   font-weight: 600;
   color: var(--navy);
   font-variant-numeric: tabular-nums;
@@ -393,9 +393,9 @@
 
 /* ── Footer ──────────────────────────────────────────────────────────────── */
 .footerNote {
-  font-size: .78rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
-  margin: 4px 0;
+  margin: var(--sp-1) 0;
   line-height: 1.6;
 }
 
@@ -410,7 +410,7 @@
   }
 
   .headlineValue {
-    font-size: 1.7rem;
+    font-size: var(--fs-2xl);
   }
 }
 
@@ -420,13 +420,13 @@
 .productGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
-  margin-bottom: 40px;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-8);
 }
 
 .productCard {
   display: flex;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-soft);
   background: var(--surface-soft);
   overflow: hidden;
@@ -440,10 +440,10 @@
 
 .productCardBody {
   flex: 1;
-  padding: 12px 14px;
+  padding: var(--sp-4) var(--sp-5);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .productCardTop {
@@ -453,7 +453,7 @@
 }
 
 .productLabel {
-  font-size: .78rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .08em;
@@ -461,17 +461,17 @@
 }
 
 .productPct {
-  font-size: .78rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--navy);
   background: var(--surface);
-  padding: 1px 7px;
+  padding: 1px var(--sp-2);
   border-radius: 999px;
   border: 1px solid var(--border-soft);
 }
 
 .productValue {
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
   font-weight: 700;
   color: var(--navy);
   font-variant-numeric: tabular-nums;
@@ -491,19 +491,19 @@
 }
 
 .productMeta {
-  font-size: .72rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   display: flex;
-  gap: 4px;
+  gap: var(--sp-1);
   align-items: center;
   flex-wrap: wrap;
 }
 
 .accountCode {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: .7rem;
+  font-size: var(--fs-xs);
   background: var(--surface);
-  padding: 1px 5px;
+  padding: 1px var(--sp-1);
   border-radius: 4px;
   border: 1px solid var(--border-soft);
   color: var(--text-muted);
@@ -511,14 +511,14 @@
 
 .monoSmall {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: .76rem;
+  font-size: var(--fs-xs);
 }
 
 /* Sub-rows in the income composition table */
 .subRow td {
   color: var(--text-muted);
   background: color-mix(in srgb, var(--surface-soft) 40%, transparent);
-  font-size: .84rem;
+  font-size: var(--fs-sm);
 }
 
 /* ─── Additions for StakeholderCashFlowPage capital section ─────────────── */
@@ -527,12 +527,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-4);
   flex-wrap: wrap;
 }
 
 .panelLink {
-  font-size: .82rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--accent-strong);
   text-decoration: none;
@@ -551,17 +551,17 @@
 .capitalGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 14px;
+  gap: var(--sp-5);
 }
 
 .capitalCard {
-  padding: 14px 16px;
-  border-radius: 14px;
+  padding: var(--sp-5) var(--sp-5);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border-soft);
   background: var(--surface-soft);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 
 .capitalCardPending {
@@ -570,7 +570,7 @@
 }
 
 .capitalCardLabel {
-  font-size: .72rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: .1em;
@@ -578,7 +578,7 @@
 }
 
 .capitalCardValue {
-  font-size: 1.15rem;
+  font-size: var(--fs-lg);
   font-weight: 700;
   color: var(--navy);
   font-variant-numeric: tabular-nums;
@@ -588,9 +588,9 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 2px var(--sp-3);
   border-radius: 999px;
-  font-size: .74rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
 }
 
@@ -622,14 +622,14 @@
   justify-content: center;
   min-width: 20px;
   height: 20px;
-  padding: 5px;
+  padding: var(--sp-1);
   border-radius: 999px;
   background: var(--danger-bg);
   color: var(--danger-text);
   border: 1px solid var(--danger-border);
-  font-size: .7rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
-  margin-left: 8px;
+  margin-left: var(--sp-3);
 }
 
 
@@ -641,7 +641,7 @@
  */
 .chartRow {
   display: flex;
-  gap: 16px;
+  gap: var(--sp-5);
   align-items: flex-start;
   flex-wrap: wrap;
 }
@@ -654,8 +654,8 @@
   background: rgba(14, 25, 41, 0.5);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 20px;
-  padding: 20px 22px;
+  border-radius: var(--radius-xl);
+  padding: var(--sp-6) var(--sp-6);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.22);
   display: flex;
   flex-direction: column;
@@ -665,8 +665,8 @@
 }
 
 .chartLegendTitle {
-  margin: 0 0 14px 0;
-  font-size: 0.72rem;
+  margin: 0 0 var(--sp-5) 0;
+  font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -676,8 +676,8 @@
 .chartLegendRow {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 0;
+  gap: var(--sp-3);
+  padding: var(--sp-3) 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
 }
 
@@ -694,13 +694,13 @@
 
 .chartLegendLabel {
   flex: 1;
-  font-size: 0.83rem;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
   font-weight: 500;
 }
 
 .chartLegendValue {
-  font-size: 0.83rem;
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--navy);
   font-variant-numeric: tabular-nums;
@@ -708,7 +708,7 @@
 }
 
 .chartLegendPct {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--text-muted);
   white-space: nowrap;

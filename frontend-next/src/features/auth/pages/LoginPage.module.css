@@ -17,7 +17,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 28px;
+  gap: var(--sp-7);
   padding: clamp(32px, 5vw, 64px);
   background:
     radial-gradient(ellipse at top right, rgba(0, 220, 150, 0.18), transparent 48%),
@@ -70,12 +70,12 @@
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--sp-4);
   max-width: 48ch;
 }
 
 .heroTagline {
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -101,7 +101,7 @@
 .heroSub {
   margin: 0;
   color: var(--text-muted);
-  font-size: 1rem;
+  font-size: var(--fs-md);
   line-height: 1.6;
   max-width: 42ch;
 }
@@ -112,29 +112,29 @@
   z-index: 1;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 8px;
+  gap: var(--sp-4);
+  margin-top: var(--sp-3);
 }
 
 .statChip {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  border-radius: 14px;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-5);
+  border-radius: var(--radius-lg);
   border: 1px solid rgba(0, 220, 150, 0.14);
   background: rgba(0, 220, 150, 0.06);
   backdrop-filter: blur(12px);
 }
 
 .statIcon {
-  font-size: 1.1rem;
+  font-size: var(--fs-lg);
   line-height: 1;
 }
 
 .statText {
   color: var(--text-muted);
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 
@@ -143,7 +143,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 16px;
+  gap: var(--sp-5);
   padding: clamp(32px, 5vw, 56px) clamp(28px, 4vw, 48px);
   background: linear-gradient(160deg, #0c1728 0%, #080f1e 100%);
   border-left: 1px solid var(--border);
@@ -152,7 +152,7 @@
 
 .formEyebrow {
   margin: 0;
-  font-size: 0.68rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -161,38 +161,38 @@
 
 .form h2 {
   margin: 0;
-  font-size: 1.8rem;
+  font-size: var(--fs-2xl);
   font-weight: 700;
   color: var(--text);
   letter-spacing: -0.02em;
 }
 
 .formSub {
-  margin: -8px 0 4px;
+  margin: -8px 0 var(--sp-1);
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-base);
 }
 
 /* ── Field labels ────────────────────────────────────────────────────────── */
 .form label {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: var(--sp-2);
   color: var(--text-muted);
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
 /* ── Inputs ──────────────────────────────────────────────────────────────── */
 .input {
   width: 100%;
-  min-height: 50px;
-  padding: 0 16px;
-  border-radius: 13px;
+  min-height: var(--control-h);
+  padding: 0 var(--sp-5);
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.05);
   color: var(--text);
-  font-size: 0.95rem;
+  font-size: var(--fs-base);
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
@@ -207,13 +207,13 @@
 
 /* ── Submit button ───────────────────────────────────────────────────────── */
 .form button[type='submit'] {
-  margin-top: 6px;
-  min-height: 52px;
+  margin-top: var(--sp-2);
+  min-height: var(--control-h);
   border: none;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: linear-gradient(135deg, var(--accent-strong), var(--accent));
   color: #001a0d;
-  font-size: 1rem;
+  font-size: var(--fs-md);
   font-weight: 700;
   letter-spacing: 0.02em;
   cursor: pointer;
@@ -235,7 +235,7 @@
 /* ── Error text ──────────────────────────────────────────────────────────── */
 .error {
   color: var(--danger-text);
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   margin-top: -8px;
 }
 
@@ -247,12 +247,12 @@
   }
 
   .hero {
-    padding: 32px 24px 28px;
-    gap: 20px;
+    padding: var(--sp-8) var(--sp-7) var(--sp-7);
+    gap: var(--sp-6);
   }
 
   .hero h1 {
-    font-size: 2rem;
+    font-size: var(--fs-3xl);
   }
 
   .heroStats { display: none; }
@@ -260,12 +260,12 @@
   .form {
     border-left: none;
     border-top: 1px solid var(--border);
-    padding: 32px 24px 40px;
+    padding: var(--sp-8) var(--sp-7) var(--sp-8);
     box-shadow: none;
   }
 }
 
 @media (max-width: 480px) {
-  .hero { padding: 24px 18px 20px; }
-  .form  { padding: 24px 18px 32px; }
+  .hero { padding: var(--sp-7) var(--sp-6) var(--sp-6); }
+  .form  { padding: var(--sp-7) var(--sp-6) var(--sp-8); }
 }

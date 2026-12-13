@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useUiStore } from '../../store/uiStore'
@@ -11,6 +12,32 @@ export function PageShell() {
   const sidebarOpen = useUiStore((state) => state.sidebarOpen)
   const toggleSidebar = useUiStore((state) => state.toggleSidebar)
   const reduceMotion = useReducedMotion()
+  const lastPathRef = useRef(location.pathname)
+
+  // Mobile drawer behaviour (<= 900px): close after any navigation, close on
+  // Escape, and stop the page behind the drawer from scrolling.
+  useEffect(() => {
+    if (lastPathRef.current === location.pathname) return
+    lastPathRef.current = location.pathname
+    if (window.innerWidth <= 900 && useUiStore.getState().sidebarOpen) {
+      toggleSidebar()
+    }
+  }, [location.pathname, toggleSidebar])
+
+  useEffect(() => {
+    const isDrawer = () => window.innerWidth <= 900
+    if (!sidebarOpen || !isDrawer()) return undefined
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && isDrawer()) toggleSidebar()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [sidebarOpen, toggleSidebar])
 
   const pageContent = reduceMotion ? (
     <div key={location.pathname}>

@@ -30,6 +30,7 @@ export function Header() {
   const theme = useUiStore((state) => state.theme)
   const setTheme = useUiStore((state) => state.setTheme)
   const toggleSidebar = useUiStore((state) => state.toggleSidebar)
+  const sidebarOpen = useUiStore((state) => state.sidebarOpen)
   const clearSession = useAuthStore((state) => state.clearSession)
   const user = useAuthStore((state) => state.user)
   const openCommandMenu = useCommandMenuStore((state) => state.open)
@@ -41,6 +42,10 @@ export function Header() {
   const markAllNotificationsRead = useToastStore((state) => state.markAllNotificationsRead)
   const clearNotifications = useToastStore((state) => state.clearNotifications)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  // Phones: secondary header actions fold behind a 'More' toggle. The panel
+  // remembers the page it was opened on, so it is closed again after navigation.
+  const [actionsOpenPath, setActionsOpenPath] = useState<string | null>(null)
+  const actionsOpen = actionsOpenPath === location.pathname
 
   const shortcutLabel = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform) ? 'CMD K' : 'CTRL K'
   const motionProps = reduceMotion
@@ -103,8 +108,16 @@ export function Header() {
       transition={{ duration: 0.2, ease: 'easeOut' }}
     >
       <div className={styles.brandWrap}>
-        <motion.button type="button" className={styles.menuButton} onClick={toggleSidebar} {...motionProps}>
-          Menu
+        <motion.button
+          type="button"
+          className={styles.menuButton}
+          onClick={toggleSidebar}
+          aria-label={sidebarOpen ? 'Hide navigation menu' : 'Show navigation menu'}
+          aria-expanded={sidebarOpen}
+          {...motionProps}
+        >
+          <span className={styles.menuIcon} aria-hidden="true">☰</span>
+          <span className={styles.menuLabel}>Menu</span>
         </motion.button>
         {canFilterDashboard ? (
           <motion.button
@@ -122,7 +135,17 @@ export function Header() {
           <div className={styles.brand}>{pageTitle}</div>
         </motion.div>
       </div>
-      <div className={styles.actions}>
+      <button
+        type="button"
+        className={styles.moreButton}
+        aria-expanded={actionsOpen}
+        aria-controls="header-actions"
+        onClick={() => setActionsOpenPath(actionsOpen ? null : location.pathname)}
+      >
+        {actionsOpen ? 'Close' : 'More'}
+        {!actionsOpen && unreadCount > 0 ? <span className={styles.badge}>{unreadCount}</span> : null}
+      </button>
+      <div id="header-actions" className={`${styles.actions} ${actionsOpen ? styles.actionsOpen : ''}`.trim()}>
         <motion.button
           type="button"
           className={styles.commandButton}
@@ -193,8 +216,7 @@ export function Header() {
           <div className={styles.userAvatar}>{getInitials(userName)}</div>
           <div className={styles.userMeta}>
             <strong>{userName}</strong>
-            <span>{userRole}</span>
-            <span>{userLocation}</span>
+            <span>{userRole} · {userLocation}</span>
           </div>
         </motion.div>
         <motion.button

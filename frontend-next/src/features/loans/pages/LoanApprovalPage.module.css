@@ -7,23 +7,23 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 14px;
-  margin: 18px 0 22px;
-  padding: 16px 18px;
+  gap: var(--sp-5);
+  margin: var(--sp-6) 0 var(--sp-6);
+  padding: var(--sp-5) var(--sp-6);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: linear-gradient(160deg, rgba(13, 23, 42, 0.97), rgba(9, 16, 30, 0.94));
 }
 
 .handoffCopy {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .handoffActions {
   display: flex;
-  gap: 10px;
+  gap: var(--sp-4);
   align-items: center;
   flex-wrap: wrap;
 }
@@ -34,8 +34,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: var(--control-h);
+  padding: 0 var(--sp-4);
   border-radius: 999px;
   text-decoration: none;
   font: inherit;
@@ -55,15 +55,15 @@
 
 .toolbar {
   display: flex;
-  gap: 12px;
+  gap: var(--sp-4);
   flex-wrap: wrap;
-  margin: 20px 0 16px;
+  margin: var(--sp-6) 0 var(--sp-5);
 }
 
 .filterGroup {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--sp-2);
   min-width: 180px;
   color: var(--text-muted);
 }
@@ -73,7 +73,7 @@
   border-radius: 10px;
   background: var(--surface);
   color: var(--text-primary);
-  padding: 10px 12px;
+  padding: var(--sp-4) var(--sp-4);
 }
 
 .table {
@@ -81,21 +81,21 @@
   border-collapse: collapse;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
 .table th,
 .table td {
   text-align: left;
-  padding: 10px;
+  padding: var(--table-cell-py) var(--table-cell-px);
   border-bottom: 1px solid var(--border-soft);
   vertical-align: top;
 }
 
 .actions {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-3);
   flex-wrap: wrap;
 }
 
@@ -107,19 +107,19 @@
 .metaBlock {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 
 .blockerList {
-  margin: 4px 0 0;
-  padding-left: 18px;
+  margin: var(--sp-1) 0 0;
+  padding-left: var(--sp-6);
   color: var(--danger-text);
 }
 
 .reviewStack {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-3);
 }
 
 .noteInput {
@@ -129,7 +129,7 @@
   border-radius: 10px;
   background: var(--surface-raised, var(--surface));
   color: var(--text-primary);
-  padding: 10px 12px;
+  padding: var(--sp-4) var(--sp-4);
   resize: vertical;
 }
 
@@ -144,7 +144,7 @@
 .tableScroll {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 
 .tableScroll .table {
@@ -156,7 +156,7 @@
   border-radius: 10px;
   background: var(--surface);
   color: var(--text-primary);
-  padding: 10px 12px;
+  padding: var(--sp-4) var(--sp-4);
   min-width: 220px;
 }
 
@@ -165,9 +165,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 1rem;
-  padding: 0.75rem 1rem;
+  gap: var(--sp-4);
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-4) var(--sp-5);
   border: 1px solid var(--accent);
   border-radius: 10px;
   background: var(--surface-soft, var(--surface));
@@ -175,10 +175,10 @@
 
 .batchBar input {
   flex: 1 1 260px;
-  min-height: 36px;
+  min-height: var(--control-h);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 0 10px;
+  padding: 0 var(--sp-4);
   background: var(--surface);
   color: var(--text-primary);
 }
@@ -191,8 +191,8 @@
 }
 
 .batchFailures {
-  margin-bottom: 1rem;
-  padding: 0.75rem 1rem;
+  margin-bottom: var(--sp-5);
+  padding: var(--sp-4) var(--sp-5);
   border: 1px solid var(--danger-border);
   border-radius: 10px;
   background: var(--danger-bg);
@@ -200,8 +200,8 @@
 }
 
 .batchFailures ul {
-  margin: 6px 0;
-  padding-left: 18px;
+  margin: var(--sp-2) 0;
+  padding-left: var(--sp-6);
 }
 
 .linkButton {
@@ -222,6 +222,6 @@
 }
 
 .subtle {
-  margin: 0 0 12px;
+  margin: 0 0 var(--sp-4);
   color: var(--text-muted);
 }

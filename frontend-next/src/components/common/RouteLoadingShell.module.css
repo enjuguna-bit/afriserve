@@ -17,14 +17,14 @@
 .authShell {
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: var(--sp-7);
 }
 
 /* ── Skeleton blocks ─────────────────────────────────────────────────────── */
 .block {
   position: relative;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface-soft);
 }
 
@@ -47,15 +47,15 @@
 .sidebar {
   display: grid;
   align-content: start;
-  gap: 18px;
-  padding: 24px 14px;
+  gap: var(--sp-6);
+  padding: var(--sp-7) var(--sp-5);
   border-right: 1px solid var(--border);
   background: linear-gradient(180deg, rgba(10, 18, 32, 0.98), rgba(7, 13, 24, 0.96));
 }
 
-.sidebarBrand   { width: 184px; height: 64px; border-radius: 18px; }
-.sidebarStack   { display: grid; gap: 10px; }
-.sidebarItem    { height: 46px; border-radius: 12px; }
+.sidebarBrand   { width: 184px; height: 64px; border-radius: var(--radius-lg); }
+.sidebarStack   { display: grid; gap: var(--sp-4); }
+.sidebarItem    { height: 46px; border-radius: var(--radius-md); }
 
 /* ── Main area skeleton ──────────────────────────────────────────────────── */
 .workspaceMain {
@@ -66,59 +66,59 @@
 .header {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
-  padding: 14px 18px 0;
+  gap: var(--sp-5);
+  padding: var(--sp-5) var(--sp-6) 0;
 }
 
 .headerLead, .headerActions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--sp-4);
 }
 
 .headerLead      { flex-direction: column; align-items: flex-start; }
 .headerEyebrow   { width: 120px; height: 14px; border-radius: 999px; }
 .headerTitle     { width: 220px; height: 38px; }
-.headerChip      { width: 110px; height: 40px; border-radius: 12px; }
-.headerProfile   { width: 200px; height: 60px; border-radius: 16px; }
+.headerChip      { width: 110px; height: 40px; border-radius: var(--radius-md); }
+.headerProfile   { width: 200px; height: 60px; border-radius: var(--radius-lg); }
 
 .content {
   display: grid;
-  gap: 16px;
-  padding: 16px 18px 24px;
+  gap: var(--sp-5);
+  padding: var(--sp-5) var(--sp-6) var(--sp-7);
 }
 
 /* ── Card skeletons ──────────────────────────────────────────────────────── */
 .hero, .dataCard, .authHero, .authCard {
   border: 1px solid var(--border);
-  border-radius: 20px;
+  border-radius: var(--radius-xl);
   background: var(--surface-card);
   box-shadow: var(--shadow-card);
 }
 
 .hero {
   display: grid;
-  gap: 14px;
-  padding: 20px 22px;
+  gap: var(--sp-5);
+  padding: var(--sp-6) var(--sp-6);
 }
 
 .heroHeadline  { width: min(480px, 80%); height: 32px; }
 .heroLead      { width: min(640px, 92%); height: 16px; }
 
-.heroActions      { display: flex; flex-wrap: wrap; gap: 10px; }
-.heroChip         { width: 120px; height: 42px; border-radius: 12px; }
-.heroChipWide     { width: 168px; height: 42px; border-radius: 12px; }
+.heroActions      { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
+.heroChip         { width: 120px; height: 42px; border-radius: var(--radius-md); }
+.heroChipWide     { width: 168px; height: 42px; border-radius: var(--radius-md); }
 
 .cardGrid {
   display: grid;
-  gap: 14px;
+  gap: var(--sp-5);
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 }
 
 .dataCard {
   display: grid;
-  gap: 12px;
-  padding: 18px;
+  gap: var(--sp-4);
+  padding: var(--sp-6);
 }
 
 .cardLabel  { width: 86px;  height: 12px; border-radius: 999px; }
@@ -129,14 +129,14 @@
 .authFrame {
   width: min(1060px, 100%);
   display: grid;
-  gap: 22px;
+  gap: var(--sp-6);
   grid-template-columns: minmax(0, 1.1fr) minmax(320px, 400px);
 }
 
 .authHero, .authCard {
   display: grid;
-  gap: 14px;
-  padding: 24px;
+  gap: var(--sp-5);
+  padding: var(--sp-7);
 }
 
 .authHero {
@@ -151,8 +151,8 @@
 .authHeadline    { width: min(420px, 90%); height: 38px; }
 .authLead        { width: min(480px, 94%); height: 16px; }
 
-.authList        { display: grid; gap: 10px; margin-top: 8px; }
-.authListItem    { display: flex; align-items: center; gap: 10px; }
+.authList        { display: grid; gap: var(--sp-4); margin-top: var(--sp-3); }
+.authListItem    { display: flex; align-items: center; gap: var(--sp-4); }
 .authBullet      { width: 16px; height: 16px; border-radius: 50%; }
 .authListLine    { width: min(400px, 86%); height: 12px; border-radius: 999px; }
 
@@ -160,10 +160,10 @@
 .authCardEyebrow { width: 100px; height: 12px; border-radius: 999px; }
 .authCardTitle   { width: 140px; height: 28px; }
 
-.authField     { display: grid; gap: 7px; }
+.authField     { display: grid; gap: var(--sp-2); }
 .fieldLabel    { width: 76px;  height: 12px; border-radius: 999px; }
 .fieldInput    { width: 100%;  height: 48px; }
-.authButton    { width: 100%;  height: 48px; border-radius: 12px; }
+.authButton    { width: 100%;  height: 48px; border-radius: var(--radius-md); }
 
 @keyframes shimmer {
   from { transform: translateX(-100%); }
@@ -180,15 +180,15 @@
 @media (max-width: 900px) {
   .workspaceShell { grid-template-columns: 1fr; }
   .sidebar        { display: none; }
-  .header, .content { padding-left: 10px; padding-right: 10px; }
-  .header { padding-top: 10px; flex-direction: column; align-items: stretch; }
+  .header, .content { padding-left: var(--sp-4); padding-right: var(--sp-4); }
+  .header { padding-top: var(--sp-4); flex-direction: column; align-items: stretch; }
   .headerActions   { justify-content: space-between; }
   .headerProfile   { flex: 1 1 auto; width: auto; }
 }
 
 @media (max-width: 640px) {
-  .authShell { padding: 10px; }
-  .authHero, .authCard, .hero, .dataCard { padding: 18px; border-radius: 16px; }
+  .authShell { padding: var(--sp-4); }
+  .authHero, .authCard, .hero, .dataCard { padding: var(--sp-6); border-radius: var(--radius-lg); }
   .heroHeadline, .authHeadline { width: 100%; }
 }
 
