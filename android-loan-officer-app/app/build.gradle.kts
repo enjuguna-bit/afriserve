@@ -142,6 +142,13 @@ android {
         kotlinCompilerExtensionVersion = "1.5.14"
     }
 
+    lint {
+        // Print every finding in the CI log, not only the first.
+        textReport = true
+        textOutput = file("stdout")
+        abortOnError = true
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
