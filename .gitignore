@@ -199,4 +199,9 @@ replay_*.log
 !/android-loan-officer-app/*.gradle.kts
 !/android-customer-app/gradle/
 !/android-loan-officer-app/gradle/
+# The root "data/" and "*.png" rules also matched the officer app's data
+# package and launcher icons, so its source never reached the repository.
+!/android-loan-officer-app/app/src/main/java/com/afriserve/loanofficer/data/
+!/android-loan-officer-app/app/src/main/java/com/afriserve/loanofficer/data/**
+!/android-loan-officer-app/app/src/main/res/**/*.png
 .neon
