@@ -53,10 +53,19 @@ jobs:
       - name: Verify APK signature and API address
         run: |
           apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
-          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner verify --print-certs "$apk" | grep -E "Signer #1 certificate (DN|SHA-256)"
-          unzip -p "$apk" 'classes*.dex' | grep -a -c "afriserve-backend-api.enjuguna794.workers.dev" >/dev/null && echo "APK targets the live API"
-          version=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | cut -d'"' -f2)
+          echo "APK: $apk"
+          build_tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$build_tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/certs.txt"
+          grep -E "certificate (DN|SHA-256 digest)" "$RUNNER_TEMP/certs.txt"
+          unzip -o -q "$apk" 'classes*.dex' -d "$RUNNER_TEMP/dex"
+          if grep -a -l "afriserve-backend-api.enjuguna794.workers.dev" "$RUNNER_TEMP"/dex/classes*.dex > /dev/null; then
+            echo "APK targets the live API"
+          else
+            echo "::error::Live API address not found in the APK"; exit 1
+          fi
+          version=$(grep -oE 'versionName = "[^"]+"' app/build.gradle.kts | head -1 | cut -d'"' -f2)
           mkdir -p "$RUNNER_TEMP/out" && cp "$apk" "$RUNNER_TEMP/out/afriserve-officer-$version.apk"
+          ls -la "$RUNNER_TEMP/out"
 
       - uses: actions/upload-artifact@v4
         with:
