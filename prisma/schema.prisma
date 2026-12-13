@@ -284,6 +284,7 @@ model branches {
   @@index([region_id])
   @@map("branches")
   @@index([tenant_id])
+  @@index([organization_id], map: "idx_branches_organization_id")
 }
 
 model area_manager_branch_assignments {
