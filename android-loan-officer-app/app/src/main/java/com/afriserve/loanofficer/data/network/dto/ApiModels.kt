@@ -229,9 +229,7 @@ data class DocumentUploadResponse(
 @Serializable
 data class ClientListResponse(
     val data: List<ClientSummaryDto> = emptyList(),
-    val total: Int = 0,
-    val page: Int = 1,
-    val limit: Int = 20,
+    val meta: PagedMetaDto = PagedMetaDto(),
 )
 
 /** Lightweight row used in list views. */
@@ -239,14 +237,20 @@ data class ClientListResponse(
 data class ClientSummaryDto(
     val id: Long,
     @SerialName("full_name")
-    val fullName: String,
-    val phone: String,
+    val fullName: String? = null,
+    val phone: String? = null,
+    @SerialName("national_id")
+    val nationalId: String? = null,
     @SerialName("kyc_status")
     val kycStatus: String? = null,
     @SerialName("onboarding_status")
     val onboardingStatus: String? = null,
+    @SerialName("fee_payment_status")
+    val feePaymentStatus: String? = null,
     @SerialName("branch_id")
     val branchId: Int? = null,
+    @SerialName("branch_name")
+    val branchName: String? = null,
     @SerialName("created_at")
     @Serializable(with = LenientOptionalStringSerializer::class)
     val createdAt: String? = null,

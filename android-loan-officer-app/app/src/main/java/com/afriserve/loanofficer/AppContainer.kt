@@ -1,5 +1,7 @@
 package com.afriserve.loanofficer
 
+import com.afriserve.loanofficer.core.network.ConnectivityObserver
+import com.afriserve.loanofficer.data.repository.PortfolioRepository
 import android.content.Context
 import androidx.room.Room
 import com.afriserve.loanofficer.core.kyc.LivenessAnalyzer
@@ -70,6 +72,15 @@ class AppContainer(
     val authApi by lazy { retrofitFactory.authApi }
     val clientsApi by lazy { retrofitFactory.clientsApi }
     val uploadApi by lazy { retrofitFactory.uploadApi }
+    val loansApi by lazy { retrofitFactory.loansApi }
+
+    val portfolioRepository: PortfolioRepository by lazy {
+        PortfolioRepository(clientsApi = clientsApi, loansApi = loansApi)
+    }
+
+    val connectivityObserver: ConnectivityObserver by lazy {
+        ConnectivityObserver(applicationContext)
+    }
 
     val authRepository: AuthRepository by lazy {
         AuthRepositoryImpl(

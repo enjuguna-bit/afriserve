@@ -77,7 +77,7 @@ interface ClientsApi {
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 20,
         @Query("search") search: String? = null,
-        @Query("onboarding_status") onboardingStatus: String? = null,
+        @Query("onboardingStatus") onboardingStatus: String? = null,
     ): ClientListResponse
 
     /** Fetch a single fully-hydrated client record by ID. */

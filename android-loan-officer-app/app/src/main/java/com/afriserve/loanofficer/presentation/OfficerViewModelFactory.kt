@@ -7,6 +7,10 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.afriserve.loanofficer.AppContainer
 import com.afriserve.loanofficer.presentation.viewmodel.DashboardViewModel
 import com.afriserve.loanofficer.presentation.viewmodel.LoginViewModel
+import com.afriserve.loanofficer.presentation.viewmodel.ClientDetailViewModel
+import com.afriserve.loanofficer.presentation.viewmodel.ClientsViewModel
+import com.afriserve.loanofficer.presentation.viewmodel.LoanDetailViewModel
+import com.afriserve.loanofficer.presentation.viewmodel.PortfolioViewModel
 import com.afriserve.loanofficer.presentation.viewmodel.OnboardingViewModel
 
 class OfficerViewModelFactory(
@@ -39,6 +43,31 @@ class OfficerViewModelFactory(
                     ocrScanner = appContainer.ocrScanner,
                     livenessAnalyzer = appContainer.livenessAnalyzer,
                     fieldLocationClient = appContainer.fieldLocationClient,
+                ) as T
+            }
+
+            modelClass.isAssignableFrom(ClientsViewModel::class.java) -> {
+                ClientsViewModel(repository = appContainer.portfolioRepository) as T
+            }
+
+            modelClass.isAssignableFrom(ClientDetailViewModel::class.java) -> {
+                ClientDetailViewModel(
+                    savedStateHandle = extras.createSavedStateHandle(),
+                    repository = appContainer.portfolioRepository,
+                ) as T
+            }
+
+            modelClass.isAssignableFrom(PortfolioViewModel::class.java) -> {
+                PortfolioViewModel(
+                    repository = appContainer.portfolioRepository,
+                    sessionStore = appContainer.sessionStore,
+                ) as T
+            }
+
+            modelClass.isAssignableFrom(LoanDetailViewModel::class.java) -> {
+                LoanDetailViewModel(
+                    savedStateHandle = extras.createSavedStateHandle(),
+                    repository = appContainer.portfolioRepository,
                 ) as T
             }
 

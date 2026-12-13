@@ -2,6 +2,27 @@ package com.afriserve.loanofficer
 
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.afriserve.loanofficer.presentation.component.OfflineBanner
+import com.afriserve.loanofficer.presentation.screen.ClientDetailScreen
+import com.afriserve.loanofficer.presentation.screen.ClientsScreen
+import com.afriserve.loanofficer.presentation.screen.LoanDetailScreen
+import com.afriserve.loanofficer.presentation.screen.PortfolioScreen
+import com.afriserve.loanofficer.presentation.viewmodel.ClientDetailEvent
+import com.afriserve.loanofficer.presentation.viewmodel.ClientDetailViewModel
+import com.afriserve.loanofficer.presentation.viewmodel.ClientsViewModel
+import com.afriserve.loanofficer.presentation.viewmodel.LoanDetailViewModel
+import com.afriserve.loanofficer.presentation.viewmodel.PortfolioViewModel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,11 +72,24 @@ private const val LOGIN_ROUTE = "login"
 private const val DASHBOARD_ROUTE = "dashboard"
 private const val ONBOARDING_ROUTE = "onboarding"
 private const val ONBOARDING_ROUTE_PATTERN = "$ONBOARDING_ROUTE/{localId}"
+private const val CLIENTS_ROUTE = "clients"
+private const val PORTFOLIO_ROUTE = "portfolio"
+private const val CLIENT_ROUTE_PATTERN = "client/{clientId}"
+private const val LOAN_ROUTE_PATTERN = "loan/{loanId}"
+
+private data class TopLevelTab(val route: String, val label: String, val icon: ImageVector)
+
+private val topLevelTabs = listOf(
+    TopLevelTab(DASHBOARD_ROUTE, "Home", Icons.Outlined.Home),
+    TopLevelTab(CLIENTS_ROUTE, "Clients", Icons.Outlined.Groups),
+    TopLevelTab(PORTFOLIO_ROUTE, "Portfolio", Icons.Outlined.AccountBalanceWallet),
+)
 private const val WORKSPACE_INACTIVITY_TIMEOUT_MS = 2 * 60 * 1000L
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         val app = application as AfriserveLoanOfficerApp
         setContent {
             AfriserveOfficerTheme {
@@ -193,99 +227,222 @@ private fun OfficerApp(
         }
     }
 
-    NavHost(
-        navController = navController,
-        startDestination = if (session != null) DASHBOARD_ROUTE else LOGIN_ROUTE,
-    ) {
-        composable(LOGIN_ROUTE) {
-            val loginViewModel: LoginViewModel = viewModel(factory = viewModelFactory)
-            val state by loginViewModel.uiState.collectAsStateWithLifecycle()
+    val isOnline by appContainer.connectivityObserver.isOnline
+        .collectAsStateWithLifecycle(initialValue = appContainer.connectivityObserver.isOnlineNow())
+    val dashboardSnapshot by appContainer.onboardingRepository.observeDashboard()
+        .collectAsStateWithLifecycle(initialValue = null)
+    val currentRoute = currentBackStackEntry?.destination?.route
+    val showTabs = session != null && unlocked && topLevelTabs.any { it.route == currentRoute }
 
-            LoginScreen(
-                state = state,
-                onEmailChange = loginViewModel::onEmailChange,
-                onPasswordChange = loginViewModel::onPasswordChange,
-                onTenantIdChange = loginViewModel::onTenantIdChange,
-                onLoginClicked = loginViewModel::onLoginClicked,
+    // Shows the lock screen in place of customer data until biometric unlock succeeds.
+    val guarded: @Composable (@Composable () -> Unit) -> Unit = { content ->
+        if (session != null && !unlocked) {
+            LockedWorkspaceScreen(
+                onRetry = { biometricPromptVersion += 1 },
+                onLogout = { scope.launch { appContainer.authRepository.logout() } },
             )
+        } else {
+            content()
         }
+    }
 
-        composable(DASHBOARD_ROUTE) {
-            if (session != null && !unlocked) {
-                LockedWorkspaceScreen(
-                    onRetry = { biometricPromptVersion += 1 },
-                    onLogout = {
-                        scope.launch { appContainer.authRepository.logout() }
-                    },
-                )
-            } else {
-                val dashboardViewModel: DashboardViewModel = viewModel(factory = viewModelFactory)
-                val state by dashboardViewModel.uiState.collectAsStateWithLifecycle()
+    fun openTab(route: String) {
+        navController.navigate(route) {
+            popUpTo(DASHBOARD_ROUTE) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
 
-                LaunchedEffect(dashboardViewModel) {
-                    dashboardViewModel.events.collect { event ->
-                        when (event) {
-                            is DashboardEvent.OpenDraft -> {
-                                navController.navigate("$ONBOARDING_ROUTE/${event.localId}")
+    Scaffold(
+        bottomBar = {
+            if (showTabs) {
+                NavigationBar {
+                    topLevelTabs.forEach { tab ->
+                        NavigationBarItem(
+                            selected = currentRoute == tab.route,
+                            onClick = { openTab(tab.route) },
+                            icon = { Icon(tab.icon, contentDescription = null) },
+                            label = { Text(tab.label) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding),
+        ) {
+            OfflineBanner(
+                visible = session != null && !isOnline,
+                pendingSync = dashboardSnapshot?.pendingSync ?: 0,
+            )
+            NavHost(
+                navController = navController,
+                startDestination = if (session != null) DASHBOARD_ROUTE else LOGIN_ROUTE,
+                modifier = Modifier.weight(1f),
+            ) {
+                composable(LOGIN_ROUTE) {
+                    val loginViewModel: LoginViewModel = viewModel(factory = viewModelFactory)
+                    val state by loginViewModel.uiState.collectAsStateWithLifecycle()
+
+                    LoginScreen(
+                        state = state,
+                        onEmailChange = loginViewModel::onEmailChange,
+                        onPasswordChange = loginViewModel::onPasswordChange,
+                        onTenantIdChange = loginViewModel::onTenantIdChange,
+                        onLoginClicked = loginViewModel::onLoginClicked,
+                    )
+                }
+
+                composable(DASHBOARD_ROUTE) {
+                    guarded {
+                        val dashboardViewModel: DashboardViewModel = viewModel(factory = viewModelFactory)
+                        val state by dashboardViewModel.uiState.collectAsStateWithLifecycle()
+
+                        LaunchedEffect(dashboardViewModel) {
+                            dashboardViewModel.events.collect { event ->
+                                when (event) {
+                                    is DashboardEvent.OpenDraft -> {
+                                        navController.navigate("$ONBOARDING_ROUTE/${event.localId}")
+                                    }
+                                }
                             }
                         }
+
+                        DashboardScreen(
+                            state = state,
+                            isOnline = isOnline,
+                            onCreateDraft = dashboardViewModel::onCreateDraft,
+                            onOpenDraft = dashboardViewModel::onOpenDraft,
+                            onFindClient = { openTab(CLIENTS_ROUTE) },
+                            onOpenPortfolio = { openTab(PORTFOLIO_ROUTE) },
+                            onLogout = dashboardViewModel::onLogout,
+                            onBiometricToggled = dashboardViewModel::onBiometricToggled,
+                            onClearDrafts = dashboardViewModel::onClearDrafts,
+                            biometricAvailable = biometricAuthenticator.canAuthenticate(activity),
+                        )
                     }
                 }
 
-                DashboardScreen(
-                    state = state,
-                    onCreateDraft = dashboardViewModel::onCreateDraft,
-                    onOpenDraft = dashboardViewModel::onOpenDraft,
-                    onLogout = dashboardViewModel::onLogout,
-                    onBiometricToggled = dashboardViewModel::onBiometricToggled,
-                    onClearDrafts = dashboardViewModel::onClearDrafts,
-                    biometricAvailable = biometricAuthenticator.canAuthenticate(activity),
-                )
-            }
-        }
+                composable(CLIENTS_ROUTE) {
+                    guarded {
+                        val clientsViewModel: ClientsViewModel = viewModel(factory = viewModelFactory)
+                        val state by clientsViewModel.uiState.collectAsStateWithLifecycle()
+                        ClientsScreen(
+                            state = state,
+                            onQueryChange = clientsViewModel::onQueryChange,
+                            onRetry = clientsViewModel::retry,
+                            onOpenClient = { clientId -> navController.navigate("client/$clientId") },
+                        )
+                    }
+                }
 
-        composable(
-            route = ONBOARDING_ROUTE_PATTERN,
-            arguments = listOf(navArgument("localId") { type = NavType.StringType }),
-        ) { backStackEntry ->
-            if (session != null && !unlocked) {
-                LockedWorkspaceScreen(
-                    onRetry = { biometricPromptVersion += 1 },
-                    onLogout = {
-                        scope.launch { appContainer.authRepository.logout() }
-                    },
-                )
-            } else {
-                val onboardingViewModel: OnboardingViewModel = viewModel(
-                    viewModelStoreOwner = backStackEntry,
-                    factory = viewModelFactory,
-                )
-                val state by onboardingViewModel.uiState.collectAsStateWithLifecycle()
+                composable(PORTFOLIO_ROUTE) {
+                    guarded {
+                        val portfolioViewModel: PortfolioViewModel = viewModel(factory = viewModelFactory)
+                        val state by portfolioViewModel.uiState.collectAsStateWithLifecycle()
+                        PortfolioScreen(
+                            state = state,
+                            onFilterSelected = portfolioViewModel::onFilterSelected,
+                            onRefresh = portfolioViewModel::load,
+                            onOpenLoan = { loanId -> navController.navigate("loan/$loanId") },
+                        )
+                    }
+                }
 
-                OnboardingScreen(
-                    state = state,
-                    onBack = { navController.popBackStack() },
-                    onSetStep = onboardingViewModel::onSetStep,
-                    onUpdateDraft = onboardingViewModel::onUpdateDraft,
-                    onToggleHandoff = onboardingViewModel::onToggleHandoff,
-                    onSetCustomerPin = onboardingViewModel::onSetCustomerPin,
-                    onSetOfficerNotes = onboardingViewModel::onSetOfficerNotes,
-                    onSetIdDocumentUri = onboardingViewModel::onSetIdDocumentUri,
-                    onCaptureVerifiedFace = onboardingViewModel::onCaptureVerifiedFace,
-                    onCaptureIdDocumentAndScan = onboardingViewModel::onCaptureIdDocumentAndScan,
-                    onSetKycReviewNote = onboardingViewModel::onSetKycReviewNote,
-                    onCaptureLocation = onboardingViewModel::onCaptureLocation,
-                    onRunOcr = onboardingViewModel::onRunOcr,
-                    onCommitSignature = onboardingViewModel::onCommitSignature,
-                    onAddGuarantor = onboardingViewModel::onAddGuarantor,
-                    onUpdateGuarantor = onboardingViewModel::onUpdateGuarantor,
-                    onRemoveGuarantor = onboardingViewModel::onRemoveGuarantor,
-                    onAddCollateral = onboardingViewModel::onAddCollateral,
-                    onUpdateCollateral = onboardingViewModel::onUpdateCollateral,
-                    onRemoveCollateral = onboardingViewModel::onRemoveCollateral,
-                    onSaveDraft = onboardingViewModel::onSaveDraft,
-                    onSyncNow = onboardingViewModel::onSyncNow,
-                )
+                composable(
+                    route = CLIENT_ROUTE_PATTERN,
+                    arguments = listOf(navArgument("clientId") { type = NavType.StringType }),
+                ) { backStackEntry ->
+                    guarded {
+                        val clientViewModel: ClientDetailViewModel = viewModel(
+                            viewModelStoreOwner = backStackEntry,
+                            factory = viewModelFactory,
+                        )
+                        val state by clientViewModel.uiState.collectAsStateWithLifecycle()
+                        LaunchedEffect(clientViewModel) {
+                            clientViewModel.events.collect { event ->
+                                when (event) {
+                                    is ClientDetailEvent.LoanSubmitted -> navController.navigate("loan/${event.loanId}")
+                                }
+                            }
+                        }
+                        ClientDetailScreen(
+                            state = state,
+                            onBack = { navController.popBackStack() },
+                            onRetry = clientViewModel::load,
+                            onOpenLoan = { loanId -> navController.navigate("loan/$loanId") },
+                            onApply = clientViewModel::openApplication,
+                            onCloseApplication = clientViewModel::closeApplication,
+                            onProductSelected = clientViewModel::onProductSelected,
+                            onPrincipalChange = clientViewModel::onPrincipalChange,
+                            onTermChange = clientViewModel::onTermChange,
+                            onPurposeChange = clientViewModel::onPurposeChange,
+                            onSubmitApplication = clientViewModel::submitApplication,
+                        )
+                    }
+                }
+
+                composable(
+                    route = LOAN_ROUTE_PATTERN,
+                    arguments = listOf(navArgument("loanId") { type = NavType.StringType }),
+                ) { backStackEntry ->
+                    guarded {
+                        val loanViewModel: LoanDetailViewModel = viewModel(
+                            viewModelStoreOwner = backStackEntry,
+                            factory = viewModelFactory,
+                        )
+                        val state by loanViewModel.uiState.collectAsStateWithLifecycle()
+                        LoanDetailScreen(
+                            state = state,
+                            onBack = { navController.popBackStack() },
+                            onRetry = loanViewModel::load,
+                            onOpenClient = { clientId -> navController.navigate("client/$clientId") },
+                        )
+                    }
+                }
+
+                composable(
+                    route = ONBOARDING_ROUTE_PATTERN,
+                    arguments = listOf(navArgument("localId") { type = NavType.StringType }),
+                ) { backStackEntry ->
+                    guarded {
+                        val onboardingViewModel: OnboardingViewModel = viewModel(
+                            viewModelStoreOwner = backStackEntry,
+                            factory = viewModelFactory,
+                        )
+                        val state by onboardingViewModel.uiState.collectAsStateWithLifecycle()
+
+                        OnboardingScreen(
+                            state = state,
+                            onBack = { navController.popBackStack() },
+                            onSetStep = onboardingViewModel::onSetStep,
+                            onUpdateDraft = onboardingViewModel::onUpdateDraft,
+                            onToggleHandoff = onboardingViewModel::onToggleHandoff,
+                            onSetCustomerPin = onboardingViewModel::onSetCustomerPin,
+                            onSetOfficerNotes = onboardingViewModel::onSetOfficerNotes,
+                            onSetIdDocumentUri = onboardingViewModel::onSetIdDocumentUri,
+                            onCaptureVerifiedFace = onboardingViewModel::onCaptureVerifiedFace,
+                            onCaptureIdDocumentAndScan = onboardingViewModel::onCaptureIdDocumentAndScan,
+                            onSetKycReviewNote = onboardingViewModel::onSetKycReviewNote,
+                            onCaptureLocation = onboardingViewModel::onCaptureLocation,
+                            onRunOcr = onboardingViewModel::onRunOcr,
+                            onCommitSignature = onboardingViewModel::onCommitSignature,
+                            onAddGuarantor = onboardingViewModel::onAddGuarantor,
+                            onUpdateGuarantor = onboardingViewModel::onUpdateGuarantor,
+                            onRemoveGuarantor = onboardingViewModel::onRemoveGuarantor,
+                            onAddCollateral = onboardingViewModel::onAddCollateral,
+                            onUpdateCollateral = onboardingViewModel::onUpdateCollateral,
+                            onRemoveCollateral = onboardingViewModel::onRemoveCollateral,
+                            onSaveDraft = onboardingViewModel::onSaveDraft,
+                            onSyncNow = onboardingViewModel::onSyncNow,
+                        )
+                    }
+                }
             }
         }
     }

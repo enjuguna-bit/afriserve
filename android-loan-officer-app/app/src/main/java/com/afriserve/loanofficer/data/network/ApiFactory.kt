@@ -6,6 +6,7 @@ import com.afriserve.loanofficer.data.local.AppConfigStore
 import com.afriserve.loanofficer.data.local.SessionStore
 import com.afriserve.loanofficer.data.network.api.AuthApi
 import com.afriserve.loanofficer.data.network.api.ClientsApi
+import com.afriserve.loanofficer.data.network.api.LoansApi
 import com.afriserve.loanofficer.data.network.api.UploadApi
 import com.afriserve.loanofficer.data.network.dto.RefreshTokenRequest
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
@@ -75,6 +76,7 @@ class ApiFactory(
     val authApi: AuthApi = retrofit.create(AuthApi::class.java)
     val clientsApi: ClientsApi = retrofit.create(ClientsApi::class.java)
     val uploadApi: UploadApi = retrofit.create(UploadApi::class.java)
+    val loansApi: LoansApi = retrofit.create(LoansApi::class.java)
 
     private fun attachCommonHeaders(chain: okhttp3.Interceptor.Chain): Response =
         chain.proceed(buildRequest(chain.request(), includeAuthorization = false))
