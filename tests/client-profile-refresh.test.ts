@@ -344,3 +344,65 @@ test("client profile refresh locks PII changes to admins with a mandatory reason
     await stop();
   }
 });
+
+test("the person who submits a profile refresh cannot approve it (audit item 20)", async () => {
+  const { baseUrl, stop } = await startServer();
+  const suffix = uniqueSuffix();
+
+  try {
+    const adminToken = await loginAsAdmin(baseUrl);
+    const branches = await api(baseUrl, "/api/branches?limit=1&sortBy=id&sortOrder=asc", { token: adminToken });
+    const branchId = Number(branches.data.data?.[0]?.id);
+    const officer = await createUserAndLogin({ baseUrl, adminToken, branchId, role: "loan_officer", suffix, label: "self-officer" });
+    // Only admins and loan officers can edit drafts, and admins also review, so an
+    // admin is the role that could submit and then approve the same refresh.
+    const secondAdmin = await createUserAndLogin({ baseUrl, adminToken, role: "admin", suffix, label: "second-admin" });
+
+    const createClient = await api(baseUrl, "/api/clients", {
+      method: "POST",
+      token: officer.token,
+      body: { fullName: `Self Review Client ${suffix}`, phone: "+254700555111" },
+    });
+    assert.equal(createClient.status, 201);
+    const clientId = Number(createClient.data.id);
+
+    const createRefresh = await api(baseUrl, `/api/clients/${clientId}/profile-refreshes`, {
+      method: "POST",
+      token: adminToken,
+      body: { note: "Admin collects this one personally" },
+    });
+    assert.equal(createRefresh.status, 201);
+    const refreshId = Number(createRefresh.data.refresh.id);
+
+    const draftUpdate = await api(baseUrl, `/api/client-profile-refreshes/${refreshId}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { fullName: `Self Review Client Updated ${suffix}` },
+    });
+    assert.equal(draftUpdate.status, 200);
+
+    const submit = await api(baseUrl, `/api/client-profile-refreshes/${refreshId}/submit`, {
+      method: "POST",
+      token: adminToken,
+      body: { note: "Submitted by the admin" },
+    });
+    assert.equal(submit.status, 200);
+
+    const selfApprove = await api(baseUrl, `/api/client-profile-refreshes/${refreshId}/review`, {
+      method: "POST",
+      token: adminToken,
+      body: { decision: "approve", note: "Approving my own submission" },
+    });
+    assert.equal(selfApprove.status, 403);
+
+    const otherApprove = await api(baseUrl, `/api/client-profile-refreshes/${refreshId}/review`, {
+      method: "POST",
+      token: secondAdmin.token,
+      body: { decision: "approve", note: "Second admin approves" },
+    });
+    assert.equal(otherApprove.status, 200);
+    assert.equal(otherApprove.data.refresh.status, "approved");
+  } finally {
+    await stop();
+  }
+});

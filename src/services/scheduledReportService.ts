@@ -1,6 +1,7 @@
 import { all } from "../db/connection.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
 import { buildTabularExport } from "./reportExportService.js";
+import { businessDateSql } from "../domain/businessDate.js";
 
 function createScheduledReportService() {
 
@@ -25,7 +26,7 @@ function createScheduledReportService() {
          FROM loan_installments
          WHERE loan_id IN (${placeholders})
            AND status != 'paid'
-           AND date(due_date) < date('now')`,
+           AND ${businessDateSql("due_date")} < ${businessDateSql("'now'")}`,
         activeLoanIds,
       );
     }

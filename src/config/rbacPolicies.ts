@@ -13,10 +13,9 @@ const RBAC_POLICIES = {
   "clients.read": {
     description: "View clients and client history",
     // Role audit 2026-12-12: cashiers open client records to take payments (they
-    // already hold client.view). IT is listed because the role catalog gives it
-    // clients:view, but IT holds no client.view permission, so it is still refused
-    // (outstanding decision, see the audit report).
-    roles: ["admin", "ceo", "finance", "operations_manager", "it", "area_manager", "loan_officer", "cashier"],
+    // already hold client.view). IT does not see client records (least privilege:
+    // IT supports the system, not customers; it holds no client.view).
+    roles: ["admin", "ceo", "finance", "operations_manager", "area_manager", "loan_officer", "cashier"],
     permissions: ["client.view"],
     capabilities: ["clients:view"],
   },

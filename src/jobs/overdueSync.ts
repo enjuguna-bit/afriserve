@@ -28,6 +28,7 @@ import { LoanId } from "../domain/loan/value-objects/LoanId.js";
 import { createPenaltyEngine } from "../services/penaltyEngine.js";
 import { createInterestAccrualEngine } from "../services/interestAccrualEngine.js";
 import { getConfiguredDbClient } from "../utils/env.js";
+import { businessDateSql, formatUtcDateOnly, shiftDateToBusinessTimezone } from "../domain/businessDate.js";
 
 type OverdueSyncJobOptions = {
   run: (sql: string, params?: unknown[]) => Promise<DbRunResult>;
@@ -261,8 +262,9 @@ function createOverdueSyncJob(options: OverdueSyncJobOptions) {
    * Returns the count of loans whose status was promoted in this run.
    */
   async function syncOverdueInstallments(): Promise<number> {
-    const nowIso = new Date().toISOString();
-    const today  = nowIso.slice(0, 10);
+    // Audit item 8 (2026-12-12): an installment is overdue from the start of the Kenya
+    // business day after its due date (src/domain/businessDate.ts).
+    const today = formatUtcDateOnly(shiftDateToBusinessTimezone(new Date()));
 
     // Step 1: bulk mark individual installments overdue (SQL is efficient here;
     // installments are not aggregate roots so there are no domain events for them).
@@ -272,7 +274,7 @@ function createOverdueSyncJob(options: OverdueSyncJobOptions) {
           UPDATE loan_installments
           SET status = 'overdue'
           WHERE status = 'pending'
-            AND date(due_date) < date(?)
+            AND ${businessDateSql("due_date")} < date(?)
             AND loan_id IN (
               SELECT id FROM loans WHERE tenant_id = ?
               AND status IN ('active', 'restructured', 'overdue')

@@ -15,7 +15,8 @@ test("overdue sync binds date before tenant id in the tenant-scoped installment 
 
   assert.match(
     source,
-    /date\(due_date\) < date\(\?\)[\s\S]*SELECT id FROM loans WHERE tenant_id = \?[\s\S]*\[today, getCurrentTenantId\(\)\]/,
+    // Audit item 8 (2026-12-12): the due date is compared on the Kenya business calendar.
+    /\$\{businessDateSql\("due_date"\)\} < date\(\?\)[\s\S]*SELECT id FROM loans WHERE tenant_id = \?[\s\S]*\[today, getCurrentTenantId\(\)\]/,
     "overdue sync should bind the comparison date before the tenant id",
   );
 });

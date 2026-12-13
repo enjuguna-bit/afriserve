@@ -77,6 +77,28 @@ test("client history endpoint returns profile, KYC, loans, repayments, and colle
     const clientId = Number(createClient.data.id);
     assert.ok(Number.isInteger(clientId) && clientId > 0);
 
+    const verifyWithoutEvidence = await api(baseUrl, `/api/clients/${clientId}/kyc`, {
+      method: "PATCH",
+      token: adminToken,
+      body: { status: "verified", note: "No documents yet" },
+    });
+    assert.equal(verifyWithoutEvidence.status, 409);
+    assert.equal(verifyWithoutEvidence.data.errorCode, "KYC_PREREQUISITES_MISSING");
+    assert.deepEqual(verifyWithoutEvidence.data.missing, ["profile photo", "GPS location", "ID document"]);
+
+    // KYC verification needs the photo, GPS pin and ID document on file (audit item 24).
+    const kycEvidence = await api(baseUrl, `/api/clients/${clientId}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: {
+        photoUrl: "https://example.com/uploads/kyc-photo.jpg",
+        idDocumentUrl: "https://example.com/uploads/kyc-id.jpg",
+        latitude: -1.286389,
+        longitude: 36.817223,
+      },
+    });
+    assert.equal(kycEvidence.status, 200);
+
     const verifyKyc = await api(baseUrl, `/api/clients/${clientId}/kyc`, {
       method: "PATCH",
       token: adminToken,

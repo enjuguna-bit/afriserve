@@ -5,6 +5,7 @@ import {
   deriveOnboardingNextStep,
   deriveOnboardingStatus,
 } from "./client/clientValidation.js";
+import { businessDateSql } from "../domain/businessDate.js";
 type DbGet = (sql: string, params?: unknown[]) => Promise<Record<string, any> | null | undefined>;
 
 type ClientOnboardingSnapshot = {
@@ -501,7 +502,7 @@ async function getLoanWorkflowSnapshot({
             CASE
               WHEN status = 'paid' THEN 0
               WHEN COALESCE(amount_due, 0) - COALESCE(amount_paid, 0) <= 0 THEN 0
-              WHEN date(due_date) < date('now') OR status = 'overdue' THEN 0
+              WHEN ${businessDateSql("due_date")} < ${businessDateSql("'now'")} OR status = 'overdue' THEN 0
               ELSE 1
             END
           ) AS pending_installments,
@@ -509,7 +510,7 @@ async function getLoanWorkflowSnapshot({
             CASE
               WHEN status = 'paid' THEN 0
               WHEN COALESCE(amount_due, 0) - COALESCE(amount_paid, 0) <= 0 THEN 0
-              WHEN date(due_date) < date('now') OR status = 'overdue' THEN 1
+              WHEN ${businessDateSql("due_date")} < ${businessDateSql("'now'")} OR status = 'overdue' THEN 1
               ELSE 0
             END
           ) AS overdue_installments,
@@ -519,7 +520,7 @@ async function getLoanWorkflowSnapshot({
               CASE
                 WHEN status = 'paid' THEN 0
                 WHEN COALESCE(amount_due, 0) - COALESCE(amount_paid, 0) <= 0 THEN 0
-                WHEN date(due_date) < date('now') OR status = 'overdue' THEN 0
+                WHEN ${businessDateSql("due_date")} < ${businessDateSql("'now'")} OR status = 'overdue' THEN 0
                 ELSE amount_due - amount_paid
               END
             ),
@@ -530,7 +531,7 @@ async function getLoanWorkflowSnapshot({
               CASE
                 WHEN status = 'paid' THEN 0
                 WHEN COALESCE(amount_due, 0) - COALESCE(amount_paid, 0) <= 0 THEN 0
-                WHEN date(due_date) < date('now') OR status = 'overdue' THEN amount_due - amount_paid
+                WHEN ${businessDateSql("due_date")} < ${businessDateSql("'now'")} OR status = 'overdue' THEN amount_due - amount_paid
                 ELSE 0
               END
             ),
@@ -540,7 +541,7 @@ async function getLoanWorkflowSnapshot({
             CASE
               WHEN status = 'paid' THEN NULL
               WHEN COALESCE(amount_due, 0) - COALESCE(amount_paid, 0) <= 0 THEN NULL
-              WHEN date(due_date) < date('now') OR status = 'overdue' THEN due_date
+              WHEN ${businessDateSql("due_date")} < ${businessDateSql("'now'")} OR status = 'overdue' THEN due_date
               ELSE NULL
             END
           ) AS oldest_overdue_date,

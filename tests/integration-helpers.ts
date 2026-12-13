@@ -306,6 +306,7 @@ export async function ensureClientLoanOnboarding(
     headers,
     body: JSON.stringify({
       photoUrl: `https://example.com/uploads/client-photo-${suffix}.jpg`,
+      idDocumentUrl: `https://example.com/uploads/client-id-${suffix}.jpg`,
       latitude: -1.286389,
       longitude: 36.817223,
       locationAccuracyMeters: 8,

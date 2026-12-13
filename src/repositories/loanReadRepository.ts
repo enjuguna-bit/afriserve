@@ -1,6 +1,7 @@
 import { notReversedRepaymentSql, reversalColumnsSql } from "../domain/repaymentReversal.js";
 import { getCurrentTenantId } from "../utils/tenantStore.js";
 import { createSqlWhereBuilder } from "../utils/sqlBuilder.js";
+import { businessDateSql } from "../domain/businessDate.js";
 
 type DbAll = (sql: string, params?: unknown[]) => Promise<Array<Record<string, any>>>;
 type DbGet = (sql: string, params?: unknown[]) => Promise<Record<string, any> | null | undefined>;
@@ -190,7 +191,7 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
               CASE
                 WHEN status = 'paid' THEN 0
                 WHEN COALESCE(amount_due, 0) - COALESCE(amount_paid, 0) <= 0 THEN 0
-                WHEN date(due_date) < date('now') OR status = 'overdue' THEN 0
+                WHEN ${businessDateSql("due_date")} < ${businessDateSql("'now'")} OR status = 'overdue' THEN 0
                 ELSE 1
               END
             ) AS pending_installments,
@@ -198,7 +199,7 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
               CASE
                 WHEN status = 'paid' THEN 0
                 WHEN COALESCE(amount_due, 0) - COALESCE(amount_paid, 0) <= 0 THEN 0
-                WHEN date(due_date) < date('now') OR status = 'overdue' THEN 1
+                WHEN ${businessDateSql("due_date")} < ${businessDateSql("'now'")} OR status = 'overdue' THEN 1
                 ELSE 0
               END
             ) AS overdue_installments,
@@ -215,7 +216,7 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
                 CASE
                   WHEN status = 'paid' THEN 0
                   WHEN COALESCE(amount_due, 0) - COALESCE(amount_paid, 0) <= 0 THEN 0
-                  WHEN date(due_date) < date('now') OR status = 'overdue' THEN amount_due - amount_paid
+                  WHEN ${businessDateSql("due_date")} < ${businessDateSql("'now'")} OR status = 'overdue' THEN amount_due - amount_paid
                   ELSE 0
                 END
               ),
@@ -255,7 +256,7 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
               CASE
                 WHEN status = 'paid' THEN 0
                 WHEN COALESCE(amount_due, 0) - COALESCE(amount_paid, 0) <= 0 THEN 0
-                WHEN date(due_date) < date('now') OR status = 'overdue' THEN 1
+                WHEN ${businessDateSql("due_date")} < ${businessDateSql("'now'")} OR status = 'overdue' THEN 1
                 ELSE 0
               END
             ) AS overdue_installments
@@ -513,7 +514,7 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
             CASE
               WHEN status = 'paid' THEN 0
               WHEN COALESCE(amount_due, 0) - COALESCE(amount_paid, 0) <= 0 THEN 0
-              WHEN date(due_date) < date('now') OR status = 'overdue' THEN 1
+              WHEN ${businessDateSql("due_date")} < ${businessDateSql("'now'")} OR status = 'overdue' THEN 1
               ELSE 0
             END
           ) AS overdue_installments,
@@ -580,7 +581,7 @@ function createLoanReadRepository(deps: LoanReadRepositoryDeps) {
             CASE
               WHEN status = 'paid' THEN 0
               WHEN COALESCE(amount_due, 0) - COALESCE(amount_paid, 0) <= 0 THEN 0
-              WHEN date(due_date) < date('now') OR status = 'overdue' THEN 1
+              WHEN ${businessDateSql("due_date")} < ${businessDateSql("'now'")} OR status = 'overdue' THEN 1
               ELSE 0
             END
           ) AS overdue_installments,

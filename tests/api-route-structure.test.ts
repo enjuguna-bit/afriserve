@@ -66,6 +66,19 @@ test("canonical api route aliases and structure are available", async () => {
     });
     assert.equal(updateClient.status, 200);
 
+    // KYC verification needs the photo, GPS pin and ID document on file (audit item 24).
+    const kycEvidence = await api(baseUrl, `/api/clients/${clientId}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: {
+        photoUrl: "https://example.com/uploads/kyc-photo.jpg",
+        idDocumentUrl: "https://example.com/uploads/kyc-id.jpg",
+        latitude: -1.286389,
+        longitude: 36.817223,
+      },
+    });
+    assert.equal(kycEvidence.status, 200);
+
     const submitKyc = await api(baseUrl, `/api/clients/${clientId}/kyc`, {
       method: "POST",
       token: adminToken,

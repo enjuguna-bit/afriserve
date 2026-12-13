@@ -14,6 +14,7 @@ import { getDomainErrorHttpStatus } from "../../domain/errors.js";
 import type { AuthSessionUser } from "../../types/auth.js";
 import type { LoanRouteDeps, RouteRegistrar } from "../../types/routeDeps.js";
 import { getRbacPolicy } from "../../config/rbacPolicies.js";
+import { businessDateSql } from "../../domain/businessDate.js";
 
 type RiskRouteUser = AuthSessionUser & Record<string, unknown>;
 
@@ -104,7 +105,7 @@ function registerLoanServiceRoutes(app: RouteRegistrar, deps: LoanRouteDeps) {
         SET status = 'overdue'
         WHERE loan_id = ?
           AND status = 'pending'
-          AND date(due_date) < date('now')
+          AND ${businessDateSql("due_date")} < ${businessDateSql("'now'")}
           AND EXISTS (
             SELECT 1
             FROM loans l

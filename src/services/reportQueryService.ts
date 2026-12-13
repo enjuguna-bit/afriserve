@@ -38,17 +38,13 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
       return explicitValue;
     }
 
-    const now = new Date();
-    const endOfUtcDay = new Date(Date.UTC(
-      now.getUTCFullYear(),
-      now.getUTCMonth(),
-      now.getUTCDate(),
-      23,
-      59,
-      59,
-      999,
-    ));
-    return endOfUtcDay.toISOString();
+    // Audit item 8 (2026-12-12): "today" is the Kenya business day, not the UTC day.
+    return resolveBusinessDayBoundaryIso(new Date(), "end");
+  }
+
+  /** Business (Kenya) calendar date used to decide whether an installment is overdue. */
+  function overdueBusinessDate(asOf: string): string {
+    return resolveBusinessDateParam(asOf) ?? asOf;
   }
 
   function normalizeScopeBranchIds(scope: unknown): number[] {
@@ -216,7 +212,7 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
     const whereBuilder = createSqlWhereBuilder();
     whereBuilder.addCondition(loanCondition);
     whereBuilder.addClause("LOWER(COALESCE(status, '')) <> 'paid'");
-    whereBuilder.addClause("date(due_date) < date(?)", [overdueAsOf]);
+    whereBuilder.addClause(`${businessDateSql("due_date")} < date(?)`, [overdueBusinessDate(overdueAsOf)]);
 
     return readAll(
       `
@@ -860,7 +856,7 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
               l.officer_id,
               COALESCE(l.balance, 0) AS outstanding_balance,
               CAST(
-                (julianday(date(?)) - julianday(date(li.due_date)))
+                (julianday(date(?)) - julianday(${businessDateSql("li.due_date")}))
               AS INTEGER) AS days_past_due,
               COALESCE(li.amount_due, 0) - COALESCE(li.amount_paid, 0) AS arrears_amount
             FROM loan_installments li
@@ -869,9 +865,9 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
               AND l.tenant_id = ?
               AND l.status IN ('active', 'restructured', 'overdue')
               AND LOWER(COALESCE(li.status, '')) <> 'paid'
-              AND date(li.due_date) < date(?)
+              AND ${businessDateSql("li.due_date")} < date(?)
           `,
-          [asOf, ...scopeCond.params, tenantId, asOf],
+          [overdueBusinessDate(asOf), ...scopeCond.params, tenantId, overdueBusinessDate(asOf)],
         );
 
         // Bucket boundaries
@@ -1108,9 +1104,9 @@ function createReportQueryService(deps: ReportQueryServiceDeps) {
                 AND l.tenant_id = ?
                 AND l.status IN ('active','restructured','overdue')
                 AND LOWER(COALESCE(li.status,'')) <> 'paid'
-                AND date(li.due_date) < date(?)
+                AND ${businessDateSql("li.due_date")} < date(?)
             `,
-            [...officerIdsInResult, getCurrentTenantId(), asOf],
+            [...officerIdsInResult, getCurrentTenantId(), overdueBusinessDate(asOf)],
           );
 
           for (const row of overdueRows) {

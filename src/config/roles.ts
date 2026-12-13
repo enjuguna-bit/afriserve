@@ -95,7 +95,6 @@ const roleCatalog = {
       "users:deactivate",
       "users:unlock",
       "users:session:revoke",
-      "clients:view",
       "loans:view",
       "collections:view",
       "reports:view",

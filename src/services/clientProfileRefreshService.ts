@@ -1713,6 +1713,17 @@ function createClientProfileRefreshService(deps: {
       };
     }
 
+    // Maker-checker for every approval (audit item 20, 2026-12-12): the person who
+    // submitted the data cannot approve it. A manager who only requested the refresh
+    // (and assigned it to an officer) may still approve the officer's submission.
+    {
+      const reviewerId = normalizeNullableInteger(user.sub);
+      const submitterId = normalizeNullableInteger(resolved.refreshRow.submitted_by_user_id);
+      if (reviewerId != null && submitterId != null && reviewerId === submitterId) {
+        return { status: 403, body: { message: "Maker-checker: you cannot approve a profile refresh you submitted" } };
+      }
+    }
+
     // Identity fields (phone, National ID, KRA PIN) follow the same rule as identity
     // correction requests (decision 2026-12-12): only an admin approves, and never the
     // person who drafted, submitted or requested the change.

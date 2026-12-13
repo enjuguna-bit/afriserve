@@ -884,7 +884,14 @@ export function registerMonitorReports(app: RouteRegistrar, context: MonitorCont
               COALESCE(r.payer_phone, c.phone) AS phone_number,
               r.amount,
               COALESCE(r.payment_provider, r.payment_channel, 'manual') AS provider,
-              'received' AS status,
+              -- Audit item 1 (2026-12-12): reversed repayments are flagged, not listed as received.
+              CASE
+                WHEN EXISTS (
+                  SELECT 1 FROM repayment_reversals rr
+                  WHERE rr.repayment_id = r.id AND rr.tenant_id = l.tenant_id
+                ) THEN 'reversed'
+                ELSE 'received'
+              END AS status,
               r.external_receipt AS request_id,
               r.external_reference AS provider_request_id,
               NULL AS failure_reason,
@@ -908,7 +915,10 @@ export function registerMonitorReports(app: RouteRegistrar, context: MonitorCont
         ...row,
         amount: roundMoney(row.amount),
       }));
-      const totalAmount = normalizedRows.reduce((sum, row) => sum + toNumber(row.amount), 0);
+      // Reversed repayments stay in the list (flagged) but do not count towards the total.
+      const totalAmount = normalizedRows
+        .filter((row) => String((row as Record<string, unknown>).status || '') !== 'reversed')
+        .reduce((sum, row) => sum + toNumber(row.amount), 0);
 
       if (format !== "json") {
         sendTabularExport(res, {

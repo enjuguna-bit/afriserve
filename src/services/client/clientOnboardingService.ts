@@ -376,6 +376,29 @@ export function createClientOnboardingService(deps: {
       return { status: 200, body: { message: "Client KYC status is unchanged", client: unchangedClient } };
     }
 
+    // Audit item 24 (2026-12-13): KYC can only be marked verified once the client's
+    // photo, GPS pin and ID document are on file (the same rule the client page shows).
+    if (String(payload.status || "").toLowerCase() === "verified") {
+      const evidence = await get(
+        "SELECT photo_url, id_document_url, latitude, longitude FROM clients WHERE id = ? AND tenant_id = ?",
+        [clientId, getCurrentTenantId()],
+      );
+      const missing: string[] = [];
+      if (!String(evidence?.photo_url || "").trim()) missing.push("profile photo");
+      if (evidence?.latitude == null || evidence?.longitude == null) missing.push("GPS location");
+      if (!String(evidence?.id_document_url || "").trim()) missing.push("ID document");
+      if (missing.length > 0) {
+        return {
+          status: 409,
+          body: {
+            message: `Cannot verify KYC: add the client's ${missing.join(", ")} first.`,
+            errorCode: "KYC_PREREQUISITES_MISSING",
+            missing,
+          },
+        };
+      }
+    }
+
     const nextKycStatus = KycStatus.fromString(payload.status);
     domainClient.updateKycStatus(nextKycStatus, Number(user.sub), payload.note ?? null);
     await clientRepository.save(domainClient);

@@ -122,6 +122,19 @@ test("customer onboarding flows through selected security, loan arrears, and ide
     assert.equal(Boolean(readyOnboarding.data.readyForLoanApplication), false);
     assert.equal(String(readyOnboarding.data.nextStep), "start_kyc");
 
+    // KYC verification needs the photo, GPS pin and ID document on file (audit item 24).
+    const kycEvidence = await api(baseUrl, `/api/clients/${clientId}`, {
+      method: "PATCH",
+      token: adminToken,
+      body: {
+        photoUrl: "https://example.com/uploads/kyc-photo.jpg",
+        idDocumentUrl: "https://example.com/uploads/kyc-id.jpg",
+        latitude: -1.286389,
+        longitude: 36.817223,
+      },
+    });
+    assert.equal(kycEvidence.status, 200);
+
     const verifyKyc = await api(baseUrl, `/api/clients/${clientId}/kyc`, {
       method: "PATCH",
       token: adminToken,
