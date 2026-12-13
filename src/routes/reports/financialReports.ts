@@ -261,7 +261,8 @@ function registerFinancialReports(app: RouteRegistrar, context: Record<string, a
               LEFT JOIN branches b ON b.id = j.branch_id
               LEFT JOIN regions r ON r.id = b.region_id
               ${whereSql}
-              GROUP BY j.id
+              -- Joined columns must be grouped explicitly on PostgreSQL.
+              GROUP BY j.id, c.full_name, b.name, r.name
               ORDER BY datetime(j.posted_at) DESC, j.id DESC
             `,
             queryParams,

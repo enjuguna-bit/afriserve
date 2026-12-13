@@ -217,10 +217,23 @@ const sqliteAdapter = configuredDbClient === "sqlite"
     { timestampFormat: "iso8601" },
   )
   : null;
+function readPositiveIntEnv(name: string, fallback: number): number {
+  const parsed = Number.parseInt(String(process.env[name] || ""), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+// Prisma's defaults (wait 2s for a connection, 5s per interactive transaction)
+// are too tight when the database is a network hop away, e.g. a hosted
+// PostgreSQL in another region: a repayment then fails with P2028 part-way.
+const transactionOptions = {
+  maxWait: readPositiveIntEnv("PRISMA_TRANSACTION_MAX_WAIT_MS", 5000),
+  timeout: readPositiveIntEnv("PRISMA_TRANSACTION_TIMEOUT_MS", 15000),
+};
+
 const basePrisma = globalForPrisma[globalClientKey] || new PrismaClientCtor(
   sqliteAdapter
-    ? { adapter: sqliteAdapter }
-    : undefined,
+    ? { adapter: sqliteAdapter, transactionOptions }
+    : { transactionOptions },
 );
 
 // Marks work already running inside an interactive transaction whose tenant

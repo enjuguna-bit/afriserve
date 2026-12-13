@@ -366,7 +366,9 @@ export function createClientPortfolioService(deps: {
           LEFT JOIN loan_installments i ON i.loan_id = l.id AND i.tenant_id = l.tenant_id
           WHERE l.client_id = ?
             AND l.tenant_id = ?
-          GROUP BY l.id
+          -- officer.id is listed because PostgreSQL only infers columns of the
+          -- grouped table (l) from its primary key, not columns of joined users.
+          GROUP BY l.id, officer.id, officer.full_name
           ORDER BY datetime(l.disbursed_at) DESC, l.id DESC
         `,
         [clientId, tenantId],

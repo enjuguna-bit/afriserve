@@ -148,14 +148,22 @@ test("client history endpoint returns profile, KYC, loans, repayments, and colle
     });
     assert.equal(createAction.status, 201);
 
-    const database = new Database(dbFilePath);
     let overdueLoanBalance: number;
-    try {
-      database.prepare("UPDATE loans SET status = 'overdue' WHERE id = ?").run(loanId);
-      const loanRow = database.prepare("SELECT balance FROM loans WHERE id = ?").get(loanId) as { balance: number };
-      overdueLoanBalance = Number(loanRow.balance);
-    } finally {
-      database.close();
+    if (dbFilePath) {
+      // SQLite runs also flip the loan to overdue through the file directly.
+      const database = new Database(dbFilePath);
+      try {
+        database.prepare("UPDATE loans SET status = 'overdue' WHERE id = ?").run(loanId);
+        const loanRow = database.prepare("SELECT balance FROM loans WHERE id = ?").get(loanId) as { balance: number };
+        overdueLoanBalance = Number(loanRow.balance);
+      } finally {
+        database.close();
+      }
+    } else {
+      const loanDetail = await api(baseUrl, `/api/loans/${loanId}`, { token: adminToken });
+      assert.equal(loanDetail.status, 200);
+      overdueLoanBalance = Number(loanDetail.data.balance ?? loanDetail.data.loan?.balance);
+      assert.ok(Number.isFinite(overdueLoanBalance));
     }
 
     const history = await api(baseUrl, `/api/clients/${clientId}/history`, {
