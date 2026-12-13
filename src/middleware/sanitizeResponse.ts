@@ -19,6 +19,8 @@ const sensitiveKeys = new Set([
   "reset_token_expires_at",
   "mfa_secret",
   "totp_secret",
+  "pin_hash",
+  "activation_code_hash",
 ]);
 
 const documentUrlKeys = new Set(["photo_url", "id_document_url", "photoUrl", "idDocumentUrl"]);

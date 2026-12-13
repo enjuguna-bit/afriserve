@@ -372,6 +372,8 @@ model clients {
   profile_refreshes        client_profile_refreshes[]
   profile_versions         client_profile_versions[]
   identity_change_requests client_identity_change_requests[]
+  app_accounts             client_app_accounts[]
+  loan_requests            customer_loan_requests[]
 
   @@index([branch_id])
   @@index([created_by_user_id])
@@ -584,6 +586,63 @@ model repayment_reversals {
 
 /// Maker-checker requests to correct a client's National ID, phone (M-Pesa account no.)
 /// or KRA PIN. The old and new values are kept in changes_json (audit 2026-12-12).
+/// Customer app sign-in for a client. Created by a staff invite (one-time
+/// activation code); the customer then sets a PIN. Hashes only, never the code or PIN.
+model client_app_accounts {
+  id                    Int       @id @default(autoincrement())
+  tenant_id             String    @default("default")
+  client_id             Int
+  phone                 String
+  pin_hash              String?
+  status                String    @default("invited")
+  activation_code_hash  String?
+  activation_expires_at DateTime? @db.Timestamptz(3)
+  failed_attempts       Int       @default(0)
+  locked_until          DateTime? @db.Timestamptz(3)
+  token_version         Int       @default(0)
+  invited_by_user_id    Int
+  activated_at          DateTime? @db.Timestamptz(3)
+  last_login_at         DateTime? @db.Timestamptz(3)
+  created_at            DateTime @db.Timestamptz(3)
+  updated_at            DateTime @db.Timestamptz(3)
+
+  client clients @relation(fields: [client_id], references: [id], onDelete: Restrict)
+
+  @@unique([tenant_id, client_id], map: "uq_client_app_accounts_tenant_client")
+  @@unique([tenant_id, phone], map: "uq_client_app_accounts_tenant_phone")
+  @@map("client_app_accounts")
+}
+
+/// A repeat-loan request made by a customer in the app. The officer in charge
+/// recommends it (which creates the loan through the normal staff workflow) or
+/// declines it; the branch manager then approves and disburses the loan.
+model customer_loan_requests {
+  id                     Int       @id @default(autoincrement())
+  tenant_id              String    @default("default")
+  client_id              Int
+  branch_id              Int?
+  officer_id             Int?
+  product_id             Int?
+  requested_principal    Decimal @db.Decimal(18,4)
+  requested_term_weeks   Int
+  max_eligible_principal Decimal @db.Decimal(18,4)
+  purpose                String?
+  status                 String    @default("submitted")
+  reviewed_by_user_id    Int?
+  review_note            String?
+  reviewed_at            DateTime? @db.Timestamptz(3)
+  loan_id                Int?
+  created_at             DateTime @db.Timestamptz(3)
+  updated_at             DateTime @db.Timestamptz(3)
+
+  client clients @relation(fields: [client_id], references: [id], onDelete: Restrict)
+
+  @@index([tenant_id, status], map: "idx_customer_loan_requests_tenant_status")
+  @@index([client_id], map: "idx_customer_loan_requests_client_id")
+  @@index([tenant_id, officer_id], map: "idx_customer_loan_requests_tenant_officer")
+  @@map("customer_loan_requests")
+}
+
 model client_identity_change_requests {
   id                   Int       @id @default(autoincrement())
   tenant_id            String    @default("default")

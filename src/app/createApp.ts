@@ -21,6 +21,7 @@ import { registerAuthRoutes } from "../routes/authRoutes.js";
 import { registerUserRoutes } from "../routes/userRoutes.js";
 import { registerClientRoutes } from "../routes/clientRoutes.js";
 import { registerLoanRoutes } from "../routes/loanRoutes.js";
+import { registerCustomerAppRoutes } from "../routes/customerAppRoutes.js";
 import { registerCollectionRoutes } from "../routes/collectionRoutes.js";
 import { registerBranchRoutes } from "../routes/branchRoutes.js";
 import { registerReportRoutes } from "../routes/reportRoutes.js";
@@ -116,6 +117,7 @@ function createApp(options: CreateAppOptions) {
   registerUploadRoutes(app, routeDeps as unknown as Parameters<typeof registerUploadRoutes>[1]);
   registerLocationRoutes(app, routeDeps as unknown as Parameters<typeof registerLocationRoutes>[1]);
   registerLoanRoutes(app, routeDeps as unknown as Parameters<typeof registerLoanRoutes>[1]);
+  registerCustomerAppRoutes(app, routeDeps as unknown as Parameters<typeof registerCustomerAppRoutes>[1]);
   registerCollectionRoutes(app, routeDeps as unknown as Parameters<typeof registerCollectionRoutes>[1]);
   registerBranchRoutes(app, routeDeps as unknown as Parameters<typeof registerBranchRoutes>[1]);
   registerOrganizationRoutes(app, routeDeps as unknown as Parameters<typeof registerOrganizationRoutes>[1]);
