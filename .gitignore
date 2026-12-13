@@ -199,3 +199,4 @@ replay_*.log
 !/android-loan-officer-app/*.gradle.kts
 !/android-customer-app/gradle/
 !/android-loan-officer-app/gradle/
+.neon

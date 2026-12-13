@@ -158,11 +158,28 @@ export async function startServer({ envOverrides = {} as any } = {}) {
     ...envOverrides,
   };
 
-  // Postgres still needs an explicit Prisma schema sync in test startup.
+  // Postgres: start every test server from an empty database rebuilt with the
+  // real migration history (the same `migrate deploy` path production uses).
+  // The schema must be named: the default prisma/schema.prisma is the SQLite one.
   // SQLite is bootstrapped by the app's own runtime migration path.
   if (shouldRunPrismaDbPush) {
+    // The reset below destroys every row in DATABASE_URL. Never let it reach a
+    // remote (e.g. production) database: only local throwaway servers qualify.
+    const resetHost = (() => {
+      try {
+        return new URL(databaseUrl).hostname.replace(/^\[|\]$/g, "");
+      } catch {
+        return "";
+      }
+    })();
+    if (!["localhost", "127.0.0.1", "::1"].includes(resetHost)) {
+      throw new Error(
+        `Refusing to reset a non-local PostgreSQL database for tests (host: ${resetHost || "unparseable"}). ` +
+          "Point TEST_DATABASE_URL at a local, disposable database.",
+      );
+    }
     try {
-      execSync("npx prisma db push --force-reset --accept-data-loss", {
+      execSync("npx prisma migrate reset --force --skip-seed --skip-generate --schema prisma/postgres/schema.prisma", {
         env: {
           ...env,
           RUST_LOG: env.RUST_LOG || "trace",
