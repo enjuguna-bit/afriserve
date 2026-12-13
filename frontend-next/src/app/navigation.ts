@@ -134,10 +134,9 @@ const ALL_REPORT_ROLES = [
 ]
 
 // Same roles as the API's clients.read policy (role audit 2026-12-12: cashiers open
-// client records to take payments). The client.view permission check still hides
-// these pages from IT, which holds no client.view.
+// client records to take payments; IT does not see client records).
 const BORROWER_ROLES = [
-  'admin', 'ceo', 'finance', 'operations_manager', 'it', 'area_manager', 'loan_officer', 'cashier',
+  'admin', 'ceo', 'finance', 'operations_manager', 'area_manager', 'loan_officer', 'cashier',
 ]
 
 const RISK_ROLES = [

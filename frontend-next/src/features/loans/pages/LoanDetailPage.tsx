@@ -368,6 +368,9 @@ export function LoanDetailPage() {
     />
   ) : null
   const securityBlocked = approvalBlockers.some((blocker) => /guarantor|collateral/i.test(blocker))
+  // Write-off, restructure, top-up, refinance and term changes are refused by the
+  // backend until the loan is disbursed, so the forms are hidden before that.
+  const isDisbursedLoan = !['pending_approval', 'approved', 'rejected'].includes(loanStatusKey)
   const topUpRoleAllowed = hasAnyRole(user, ['admin', 'finance', 'operations_manager'])
   const topUpPermissionAllowed = !Array.isArray(user?.permissions)
     || user.permissions.includes('loan.top_up')
@@ -1082,6 +1085,7 @@ export function LoanDetailPage() {
             </section>
           ) : null}
 
+          {isDisbursedLoan ? (<>
           <section className={styles.actionGroup}>
             <div className={styles.actionGroupHeader}>
               <h3>Recovery and control</h3>
@@ -1372,6 +1376,9 @@ export function LoanDetailPage() {
         </div>
             </div>
           </section>
+          </>) : (
+            <p className={styles.actionNote}>Write-off, restructure, top-up, refinance and term changes become available once the loan is disbursed.</p>
+          )}
         </div>
       </section>
       ) : null}
