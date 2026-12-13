@@ -1,0 +1,70 @@
+name: Diagnose Redis connection
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  redis-connectivity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify REDIS_URL with Redis PING
+        env:
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+        run: |
+          node --input-type=module -e '
+            import Redis from "ioredis";
+
+            if (!process.env.REDIS_URL) {
+              console.error("REDIS_URL is not configured");
+              process.exit(2);
+            }
+
+            const client = new Redis(process.env.REDIS_URL, {
+              lazyConnect: true,
+              connectTimeout: 5000,
+              maxRetriesPerRequest: 1,
+              retryStrategy: () => null,
+            });
+            let finished = false;
+            const timeout = setTimeout(() => {
+              if (!finished) {
+                finished = true;
+                console.error("REDIS_PROBE_TIMEOUT");
+                client.disconnect();
+                process.exit(1);
+              }
+            }, 10000);
+
+            try {
+              await client.connect();
+              const reply = await client.ping();
+              if (reply !== "PONG") throw new Error("Unexpected Redis PING response");
+              console.log("REDIS_PING_OK");
+            } catch (error) {
+              const message = String(error?.message || "");
+              if (/NOAUTH|WRONGPASS/i.test(message)) {
+                console.error("REDIS_AUTH_REJECTED");
+              } else {
+                console.error(`REDIS_CONNECT_FAILED_${error?.code || error?.name || "UNKNOWN"}`);
+              }
+              process.exitCode = 1;
+            } finally {
+              finished = true;
+              clearTimeout(timeout);
+              client.disconnect();
+            }
+          '
