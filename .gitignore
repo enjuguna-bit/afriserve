@@ -203,5 +203,7 @@ replay_*.log
 # package and launcher icons, so its source never reached the repository.
 !/android-loan-officer-app/app/src/main/java/com/afriserve/loanofficer/data/
 !/android-loan-officer-app/app/src/main/java/com/afriserve/loanofficer/data/**
+!/android-customer-app/app/src/main/java/com/afriserve/customer/data/
+!/android-customer-app/app/src/main/java/com/afriserve/customer/data/**
 !/android-loan-officer-app/app/src/main/res/**/*.png
 .neon

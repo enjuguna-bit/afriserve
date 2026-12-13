@@ -2,4 +2,5 @@
 <resources>
   <color name="ic_launcher_background">#0D6EFD</color>
   <color name="green_900">#1B3A2D</color>
+  <color name="brand_background">#F5F8F3</color>
 </resources>

@@ -1,576 +1,281 @@
 package com.afriserve.customer.ui.home
 
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.pullrefresh.PullRefreshIndicator
-import androidx.compose.material.pullrefresh.pullRefresh
-import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.Call
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.afriserve.customer.domain.model.InstallmentStatus
-import com.afriserve.customer.domain.model.Loan
-import com.afriserve.customer.domain.model.LoanInstallment
-import com.afriserve.customer.domain.model.Repayment
-import com.afriserve.customer.ui.components.EmptyState
-import com.afriserve.customer.ui.components.ErrorState
-import com.afriserve.customer.ui.components.KycStatusChip
-import com.afriserve.customer.ui.components.LoanStatusChip
-import com.afriserve.customer.ui.components.ShimmerBox
-import com.afriserve.customer.ui.components.ShimmerText
-import com.afriserve.customer.ui.theme.ErrorRed
-import com.afriserve.customer.ui.theme.ErrorRedLight
-import com.afriserve.customer.ui.theme.Green100
-import com.afriserve.customer.ui.theme.Green500
-import com.afriserve.customer.ui.theme.Green700
-import com.afriserve.customer.ui.theme.Green900
-import com.afriserve.customer.ui.theme.SurfaceCard
-import com.afriserve.customer.ui.theme.TextSecondary
-import com.afriserve.customer.ui.theme.TextTertiary
-import com.afriserve.customer.utils.formatIsoDate
-import com.afriserve.customer.utils.formatKes
-import java.time.LocalTime
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.afriserve.customer.core.RUNNING_LOAN_STATUSES
+import com.afriserve.customer.core.firstName
+import com.afriserve.customer.core.formatDay
+import com.afriserve.customer.core.formatKes
+import com.afriserve.customer.core.isRequestInProgress
+import com.afriserve.customer.core.requestHeadline
+import com.afriserve.customer.core.requestTimeline
+import com.afriserve.customer.data.CustomerRepository
+import com.afriserve.customer.data.HomeData
+import com.afriserve.customer.data.LoanDto
+import com.afriserve.customer.ui.components.LoadState
+import com.afriserve.customer.ui.components.LoadingState
+import com.afriserve.customer.ui.components.MessageState
+import com.afriserve.customer.ui.components.SectionCard
+import com.afriserve.customer.ui.components.SectionTitle
+import com.afriserve.customer.ui.components.StatusPill
+import com.afriserve.customer.ui.components.Timeline
+import com.afriserve.customer.ui.components.toLoadState
+import com.afriserve.customer.ui.theme.AmountStyle
+import com.afriserve.customer.ui.theme.MidnightBlue
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterialApi::class)
+class HomeViewModel(private val repository: CustomerRepository) : ViewModel() {
+    var state by mutableStateOf<LoadState<HomeData>>(LoadState.Loading)
+        private set
+
+    init {
+        load()
+    }
+
+    fun load() {
+        val current = state
+        state = if (current is LoadState.Ready) current.copy(refreshing = true) else LoadState.Loading
+        viewModelScope.launch { state = repository.loadHome().toLoadState() }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
-  viewModel: HomeViewModel,
-  unreadCount: Int,
-  onOpenLoan: (Long) -> Unit,
-  onOpenStatement: () -> Unit,
-  onOpenNotifications: () -> Unit,
-  onOpenSettings: () -> Unit,
-  showSnackbar: (String) -> Unit,
+    viewModel: HomeViewModel,
+    refreshKey: Int,
+    onOpenLoan: (Long) -> Unit,
+    onApply: () -> Unit,
+    onOpenRequests: () -> Unit,
 ) {
-  val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-  val context = LocalContext.current
-  val pullRefreshState = rememberPullRefreshState(
-    refreshing = uiState.isLoading,
-    onRefresh = viewModel::refresh,
-  )
-
-  when {
-    uiState.isLoading && uiState.profile == null -> HomeShimmer()
-    uiState.error != null && uiState.profile == null -> ErrorState(
-      message = uiState.error.orEmpty(),
-      onRetry = viewModel::refresh,
-    )
-    uiState.profile == null -> EmptyState(
-      title = "Dashboard unavailable",
-      message = "We could not prepare your latest customer summary.",
-    )
-    else -> {
-      val overdueAmount = uiState.overdueInstallments.sumOf { installment ->
-        (installment.amountDue - installment.amountPaid + installment.penaltyAmountAccrued).coerceAtLeast(0.0)
-      }
-      Box(
-        modifier = Modifier
-          .fillMaxSize()
-          .pullRefresh(pullRefreshState),
-      ) {
-        LazyColumn(
-          modifier = Modifier.fillMaxSize(),
-          contentPadding = PaddingValues(bottom = 24.dp),
-          verticalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-          item {
-            Box {
-              HomeHeader(
-                greeting = greetingText(),
-                clientName = uiState.clientName,
-                unreadCount = unreadCount,
-                kycBadge = { KycStatusChip(uiState.kycStatus) },
-                onOpenNotifications = onOpenNotifications,
-                onOpenSettings = onOpenSettings,
-              )
-              SummaryCard(
-                totalOutstanding = uiState.totalOutstanding,
-                activeLoans = uiState.activeLoans,
-                overdueInstallments = uiState.overdueInstallments,
-                nextDueDate = uiState.nextDueDate,
-                modifier = Modifier
-                  .padding(horizontal = 16.dp)
-                  .align(Alignment.BottomCenter)
-                  .offset(y = 40.dp),
-              )
-            }
-            Spacer(modifier = Modifier.height(54.dp))
-          }
-
-          if (uiState.overdueInstallments.isNotEmpty()) {
-            item {
-              Card(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .padding(horizontal = 16.dp)
-                  .clickable(onClick = onOpenStatement),
-                colors = CardDefaults.cardColors(containerColor = ErrorRedLight),
-                shape = RoundedCornerShape(20.dp),
-              ) {
-                Column(
-                  modifier = Modifier.padding(18.dp),
-                  verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                  Text("OVERDUE ALERT", color = ErrorRed, style = MaterialTheme.typography.labelLarge)
-                  Text(
-                    "${uiState.overdueInstallments.size} installment overdue - ${formatKes(overdueAmount)}",
-                    style = MaterialTheme.typography.titleLarge,
-                  )
-                  Text("View details ->", color = ErrorRed, style = MaterialTheme.typography.bodyMedium)
-                }
-              }
-            }
-          }
-
-          item {
-            SectionTitle("Active Loans")
-          }
-
-          if (uiState.activeLoans.isEmpty()) {
-            item {
-              EmptyState(
-                title = "No active loans",
-                message = "Your active lending products will appear here as soon as they are approved.",
-              )
-            }
-          } else {
-            items(uiState.activeLoans, key = { it.id }) { loan ->
-              HomeLoanCard(
-                loan = loan,
-                nextInstallment = uiState.installmentsByLoanId[loan.id]
-                  ?.filter { installment ->
-                    installment.status == InstallmentStatus.PENDING ||
-                      installment.status == InstallmentStatus.PARTIAL ||
-                      installment.status == InstallmentStatus.OVERDUE
-                  }
-                  ?.minByOrNull { it.dueDate },
-                modifier = Modifier.padding(horizontal = 16.dp),
-                onClick = { onOpenLoan(loan.id) },
-              )
-            }
-          }
-
-          item {
-            SectionTitle("Quick Actions")
-          }
-          item {
-            LazyRow(
-              contentPadding = PaddingValues(horizontal = 16.dp),
-              horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-              item {
-                QuickActionButton("Statement", Icons.AutoMirrored.Outlined.ReceiptLong, onOpenStatement)
-              }
-              item {
-                QuickActionButton("History", Icons.Outlined.History, onOpenStatement)
-              }
-              item {
-                QuickActionButton("Support", Icons.Outlined.Call) {
-                  val phone = uiState.profile?.branchPhone
-                  if (phone.isNullOrBlank()) {
-                    showSnackbar("Support contact is not available yet.")
-                  } else {
-                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
-                  }
-                }
-              }
-              item {
-                QuickActionButton("Password", Icons.Outlined.Lock, onOpenSettings)
-              }
-            }
-          }
-
-          item {
-            SectionTitle("Recent Activity")
-          }
-          if (uiState.recentRepayments.isEmpty()) {
-            item {
-              EmptyState(
-                title = "No recent repayments",
-                message = "Your most recent repayments will appear here once they are recorded.",
-              )
-            }
-          } else {
-            items(uiState.recentRepayments, key = { it.id }) { repayment ->
-              RecentActivityRow(
-                repayment = repayment,
-                modifier = Modifier.padding(horizontal = 16.dp),
-              )
-            }
-          }
-        }
-
-        PullRefreshIndicator(
-          refreshing = uiState.isLoading,
-          state = pullRefreshState,
-          modifier = Modifier.align(Alignment.TopCenter),
-          backgroundColor = Color.White,
-          contentColor = Green700,
+    LaunchedEffect(refreshKey) { if (refreshKey > 0) viewModel.load() }
+    when (val state = viewModel.state) {
+        LoadState.Loading -> LoadingState()
+        is LoadState.Error -> MessageState(
+            title = "Could not load your account",
+            message = state.message,
+            icon = Icons.Outlined.CloudOff,
+            actionLabel = "Try again",
+            onAction = viewModel::load,
         )
-      }
+        is LoadState.Ready -> PullToRefreshBox(
+            isRefreshing = state.refreshing,
+            onRefresh = viewModel::load,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            HomeContent(state.data, onOpenLoan, onApply, onOpenRequests)
+        }
     }
-  }
 }
 
 @Composable
-private fun HomeHeader(
-  greeting: String,
-  clientName: String,
-  unreadCount: Int,
-  kycBadge: @Composable () -> Unit,
-  onOpenNotifications: () -> Unit,
-  onOpenSettings: () -> Unit,
+private fun HomeContent(
+    data: HomeData,
+    onOpenLoan: (Long) -> Unit,
+    onApply: () -> Unit,
+    onOpenRequests: () -> Unit,
 ) {
-  Box(
-    modifier = Modifier
-      .fillMaxWidth()
-      .height(230.dp)
-      .background(Brush.verticalGradient(listOf(Green900, Green700))),
-  ) {
-    Column(
-      modifier = Modifier
-        .fillMaxSize()
-        .padding(horizontal = 16.dp, vertical = 20.dp),
-      verticalArrangement = Arrangement.SpaceBetween,
+    val runningLoan = data.loans.firstOrNull { it.status in RUNNING_LOAN_STATUSES }
+    val activeRequest = data.requests.firstOrNull { isRequestInProgress(it.stage) }
+    val latestFinished = data.requests.firstOrNull()?.takeIf { !isRequestInProgress(it.stage) && it.stage in setOf("declined", "rejected") }
+
+    LazyColumn(
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier.fillMaxSize(),
     ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top,
-      ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text(greeting, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyLarge)
-          Text(
-            text = clientName.ifBlank { "AfriServe Customer" },
-            style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold),
-            color = Color.White,
-          )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          IconButton(onClick = onOpenNotifications) {
-            Box {
-              Icon(Icons.Outlined.Notifications, contentDescription = "Notifications", tint = Color.White)
-              if (unreadCount > 0) {
-                Box(
-                  modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(MaterialTheme.colorScheme.secondary)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                  Text(
-                    unreadCount.coerceAtMost(9).toString(),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall,
-                  )
+        item {
+            Column(Modifier.statusBarsPadding().padding(top = 20.dp, bottom = 4.dp)) {
+                Text("Hello, ${firstName(data.profile.fullName)}", style = MaterialTheme.typography.headlineMedium)
+                data.profile.officerName?.let {
+                    Text(
+                        "Your loan officer: $it",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-              }
             }
-          }
-          IconButton(onClick = onOpenSettings) {
-            Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = Color.White)
-          }
         }
-      }
-      kycBadge()
+
+        if (runningLoan != null) {
+            item { RunningLoanCard(runningLoan) { onOpenLoan(runningLoan.id) } }
+        }
+
+        if (activeRequest != null) {
+            item {
+                SectionCard(Modifier.clickable(onClick = onOpenRequests)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Your loan application", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        StatusPill(activeRequest.stage)
+                    }
+                    Text(
+                        "${formatKes(activeRequest.loanPrincipal ?: activeRequest.requestedPrincipal)} · ${requestHeadline(activeRequest.stage)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Timeline(requestTimeline(activeRequest.stage, activeRequest.officerName))
+                }
+            }
+        } else if (latestFinished != null) {
+            item {
+                SectionCard(containerColor = MaterialTheme.colorScheme.errorContainer) {
+                    Text(requestHeadline(latestFinished.stage), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        (latestFinished.reviewNote ?: latestFinished.rejectionReason)
+                            ?.let { "Reason: $it" }
+                            ?: "Talk to your loan officer to find out more.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+
+        item { EligibilityCard(data, onApply) }
+
+        if (runningLoan == null && data.loans.isNotEmpty()) {
+            item {
+                SectionTitle("Past loans")
+            }
+            items(data.loans.take(3).size) { index ->
+                val loan = data.loans[index]
+                SectionCard(Modifier.clickable { onOpenLoan(loan.id) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(formatKes(loan.principal), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                listOfNotNull(loan.productName, formatDay(loan.disbursedAt ?: loan.createdAt)).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        StatusPill(loan.status)
+                    }
+                }
+            }
+        }
+
+        item {
+            SectionCard(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        listOfNotNull(
+                            "Need help with a payment or your loan?",
+                            data.profile.officerName?.let { "Talk to $it" },
+                            data.profile.branchName?.let { "or visit $it branch" + (data.profile.branchPhone?.let { phone -> " ($phone)" } ?: "") },
+                        ).joinToString(" ") + ".",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
     }
-  }
 }
 
 @Composable
-private fun SummaryCard(
-  totalOutstanding: Double,
-  activeLoans: List<Loan>,
-  overdueInstallments: List<LoanInstallment>,
-  nextDueDate: String?,
-  modifier: Modifier = Modifier,
-) {
-  val animatedBalance by animateFloatAsState(
-    targetValue = totalOutstanding.toFloat(),
-    animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing),
-    label = "balance_counter",
-  )
-  Card(
-    modifier = modifier.fillMaxWidth(),
-    colors = CardDefaults.cardColors(containerColor = SurfaceCard),
-    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-    shape = RoundedCornerShape(24.dp),
-  ) {
-    Column(
-      modifier = Modifier.padding(18.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      Text("Total Outstanding", style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-      Text(
-        text = formatKes(animatedBalance.toDouble()),
-        style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold),
-        color = Green900,
-      )
-      Text(
-        text = "Across ${activeLoans.size} active loans",
-        style = MaterialTheme.typography.bodyMedium,
-        color = TextSecondary,
-      )
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        SummaryMiniStat("Next Due", nextDueDate?.let(::formatIsoDate) ?: "--")
-        SummaryMiniStat("Status", if (overdueInstallments.isEmpty()) "On Time" else "${overdueInstallments.size} due")
-        SummaryMiniStat("Loans", activeLoans.size.toString())
-      }
-    }
-  }
-}
-
-@Composable
-private fun SummaryMiniStat(label: String, value: String) {
-  Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Text(label, style = MaterialTheme.typography.labelSmall, color = TextTertiary)
-    Text(value, style = MaterialTheme.typography.titleMedium, color = Green900)
-  }
-}
-
-@Composable
-private fun HomeLoanCard(
-  loan: Loan,
-  nextInstallment: LoanInstallment?,
-  modifier: Modifier = Modifier,
-  onClick: () -> Unit,
-) {
-  val progress = if (loan.expectedTotal > 0.0) {
-    (loan.repaidTotal / loan.expectedTotal).toFloat().coerceIn(0f, 1f)
-  } else {
-    0f
-  }
-  Box(
-    modifier = modifier
-      .fillMaxWidth()
-      .clickable(onClick = onClick),
-  ) {
-    Box(
-      modifier = Modifier
-        .align(Alignment.CenterStart)
-        .fillMaxHeight()
-        .width(5.dp)
-        .padding(vertical = 8.dp)
-        .background(
-          brush = Brush.verticalGradient(listOf(Color(0xFF1B5E20), Color(0xFFF9A825))),
-          shape = RoundedCornerShape(22.dp),
-        ),
-    )
-    Card(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(start = 4.dp),
-      colors = CardDefaults.cardColors(containerColor = SurfaceCard),
-      shape = RoundedCornerShape(22.dp),
-    ) {
-      Column(
-        modifier = Modifier.padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(loan.productName ?: loan.purpose ?: "Business Loan", style = MaterialTheme.typography.titleLarge)
-            Text("#LN-${loan.id.toString().padStart(4, '0')}", color = TextSecondary)
-          }
-          LoanStatusChip(loan.status)
+private fun RunningLoanCard(loan: LoanDto, onOpen: () -> Unit) {
+    val progress = if (loan.expectedTotal > 0) (loan.repaidTotal / loan.expectedTotal).toFloat().coerceIn(0f, 1f) else 0f
+    SectionCard(Modifier.clickable(onClick = onOpen), containerColor = MidnightBlue) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Balance to pay", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            StatusPill(loan.status)
         }
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-          Text(formatKes(loan.principal), style = MaterialTheme.typography.titleLarge, color = Green900)
-          Text("Balance: ${formatKes(loan.balance)}", color = TextSecondary)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          LinearProgressIndicator(
+        Text(formatKes(loan.balance), style = AmountStyle, color = Color.White)
+        LinearProgressIndicator(
             progress = { progress },
-            modifier = Modifier
-              .fillMaxWidth()
-              .height(8.dp)
-              .clip(RoundedCornerShape(999.dp)),
-            color = Green500,
-            trackColor = Green100,
-          )
-          Text("${(progress * 100).toInt()}% repaid", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
-        }
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Column {
-            Text(
-              text = "Next payment: ${nextInstallment?.dueDate?.let(::formatIsoDate) ?: "No upcoming due date"}",
-              style = MaterialTheme.typography.bodyMedium,
-            )
-            nextInstallment?.let {
-              Text(formatKes(it.amountDue), style = MaterialTheme.typography.titleMedium, color = Green900)
+            modifier = Modifier.fillMaxWidth().height(8.dp),
+            color = Color(0xFF52AF5F),
+            trackColor = Color.White.copy(alpha = 0.2f),
+        )
+        Text(
+            "${formatKes(loan.repaidTotal)} paid of ${formatKes(loan.expectedTotal)}",
+            color = Color.White.copy(alpha = 0.85f),
+            style = MaterialTheme.typography.bodySmall,
+        )
+        if (loan.nextDueDate != null) {
+            Spacer(Modifier.height(4.dp))
+            Row {
+                Column(Modifier.weight(1f)) {
+                    Text("Next payment", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall)
+                    Text(formatKes(loan.nextDueAmount), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Due", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall)
+                    Text(formatDay(loan.nextDueDate), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                }
             }
-          }
-          Text("Pay History", color = Green700, style = MaterialTheme.typography.labelLarge)
         }
-      }
-    }
-  }
-}
-
-@Composable
-private fun QuickActionButton(
-  label: String,
-  icon: androidx.compose.ui.graphics.vector.ImageVector,
-  onClick: () -> Unit,
-) {
-  FilledTonalButton(
-    onClick = onClick,
-    shape = RoundedCornerShape(18.dp),
-    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-  ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      Icon(icon, contentDescription = null)
-      Text(label)
-    }
-  }
-}
-
-@Composable
-private fun RecentActivityRow(
-  repayment: Repayment,
-  modifier: Modifier = Modifier,
-) {
-  val channel = repayment.paymentChannel.ifBlank { "Manual" }
-  val badgeColor = when (channel.lowercase()) {
-    "mpesa", "m-pesa" -> Color(0xFFF57C00)
-    "cash" -> Green700
-    else -> TextTertiary
-  }
-  Card(
-    modifier = modifier.fillMaxWidth(),
-    colors = CardDefaults.cardColors(containerColor = SurfaceCard),
-    shape = RoundedCornerShape(18.dp),
-  ) {
-    Row(
-      modifier = Modifier
-        .fillMaxWidth()
-        .padding(16.dp),
-      horizontalArrangement = Arrangement.spacedBy(14.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Box(
-        modifier = Modifier
-          .clip(RoundedCornerShape(14.dp))
-          .background(badgeColor.copy(alpha = 0.14f))
-          .padding(horizontal = 12.dp, vertical = 10.dp),
-      ) {
-        Text(channel.take(1).uppercase(), color = badgeColor, style = MaterialTheme.typography.titleMedium)
-      }
-      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(formatKes(repayment.amount), style = MaterialTheme.typography.titleMedium)
-        Text(formatIsoDate(repayment.paidAt), style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-      }
-      Text(channel, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
-    }
-  }
-}
-
-@Composable
-private fun SectionTitle(title: String) {
-  Text(
-    text = title,
-    style = MaterialTheme.typography.headlineMedium,
-    color = Green900,
-    modifier = Modifier.padding(horizontal = 16.dp),
-  )
-}
-
-@Composable
-private fun HomeShimmer() {
-  LazyColumn(
-    modifier = Modifier.fillMaxSize(),
-    verticalArrangement = Arrangement.spacedBy(18.dp),
-  ) {
-    item {
-      Box(
-        modifier = Modifier
-          .fillMaxWidth()
-          .height(230.dp)
-          .background(Brush.verticalGradient(listOf(Green900, Green700))),
-      ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          ShimmerText(width = 120.dp)
-          ShimmerText(width = 180.dp)
+        if (loan.overdueAmount > 0) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = Color(0xFFF3E2BF), modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "${formatKes(loan.overdueAmount)} is overdue. Please pay as soon as you can.",
+                    color = Color(0xFFF3E2BF),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
-      }
-      Box(modifier = Modifier.offset(y = (-40).dp).padding(horizontal = 16.dp)) {
-        ShimmerBox(width = 360.dp, height = 180.dp, radius = 24.dp)
-      }
-      Spacer(modifier = Modifier.height(20.dp))
     }
-    items(3) {
-      ShimmerBox(
-        width = 360.dp,
-        height = 180.dp,
-        radius = 22.dp,
-        modifier = Modifier.padding(horizontal = 16.dp),
-      )
-    }
-  }
 }
 
-private fun greetingText(): String = when (LocalTime.now().hour) {
-  in 0..11 -> "Good morning,"
-  in 12..16 -> "Good afternoon,"
-  else -> "Good evening,"
+@Composable
+private fun EligibilityCard(data: HomeData, onApply: () -> Unit) {
+    val eligibility = data.eligibility
+    if (eligibility.eligible) {
+        SectionCard(containerColor = MaterialTheme.colorScheme.secondaryContainer) {
+            Text("You qualify for a repeat loan", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Thank you for repaying in full. You can request up to ${formatKes(eligibility.maxPrincipal)}.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(onClick = onApply, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Text("Apply for a loan")
+            }
+        }
+    } else if (eligibility.reasons.isNotEmpty() && eligibility.pendingRequestId == null) {
+        SectionCard {
+            Text("Repeat loans", style = MaterialTheme.typography.titleMedium)
+            eligibility.reasons.take(2).forEach {
+                Text("• $it", style = MaterialTheme.typography.bodyMedium)
+            }
+            TextButton(onClick = onApply) { Text("See how repeat loans work") }
+        }
+    }
 }
