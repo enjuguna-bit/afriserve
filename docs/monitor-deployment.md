@@ -15,6 +15,20 @@ VITE_API_BASE_URL=https://api.afriserve.example/api
 VITE_DEFAULT_TENANT_ID=default
 ```
 
+## Cloudflare (current)
+
+Live at `https://afriserve-monitor.enjuguna794.workers.dev`, as a static-assets Worker
+(`monitor/wrangler.jsonc`), calling the API at `https://afriserve-backend-api.enjuguna794.workers.dev/api`.
+
+```bash
+cd monitor
+VITE_API_BASE_URL=https://afriserve-backend-api.enjuguna794.workers.dev/api \
+VITE_APP_ENV=production VITE_DEFAULT_TENANT_ID=default npm run build
+npx wrangler deploy
+```
+
+The monitor origin is listed in `CORS_ORIGINS` in the root `wrangler.jsonc`.
+
 ## Azure Container App
 
 Build the monitor image from the monitor folder:

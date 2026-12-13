@@ -45,6 +45,8 @@
     "UPLOAD_S3_BUCKET": "afriserve-uploads",
     "UPLOAD_S3_ENDPOINT": "https://1827c1e9bf58bae0c8938e8235190363.r2.cloudflarestorage.com",
     "DEFAULT_TENANT_ID": "default",
+    // The API's own origin plus the performance monitor (monitor/wrangler.jsonc).
+    "CORS_ORIGINS": "https://afriserve-backend-api.enjuguna794.workers.dev,https://afriserve-monitor.enjuguna794.workers.dev",
     "REQUIRE_VERIFIED_CLIENT_KYC_FOR_LOAN_APPROVAL": "true",
     "EVENT_BROKER_PROVIDER": "none",
     "JOB_QUEUE_ENABLED": "false",
