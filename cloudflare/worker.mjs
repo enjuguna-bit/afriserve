@@ -56,6 +56,18 @@ function buildContainerEnvironment(env, publicOrigin) {
   return containerEnv;
 }
 
+async function fingerprintContainerEnvironment(containerEnv, hasExplicitCorsOrigins) {
+  // CORS_ORIGINS falls back to the first request's host. Exclude that fallback
+  // from the fingerprint so requests through multiple Worker hostnames do not
+  // restart the container; include it when the operator configured it.
+  const entries = Object.entries(containerEnv)
+    .filter(([key]) => key !== "CORS_ORIGINS" || hasExplicitCorsOrigins)
+    .sort(([left], [right]) => left.localeCompare(right));
+  const encoded = new TextEncoder().encode(JSON.stringify(entries));
+  const digest = await crypto.subtle.digest("SHA-256", encoded);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export class AfriserveApi extends DurableObject {
   starting;
   monitoring;
@@ -122,12 +134,29 @@ export class AfriserveApi extends DurableObject {
       throw new Error("Afriserve API container binding is missing.");
     }
 
+    const containerEnv = buildContainerEnvironment(this.env, publicOrigin);
+    const fingerprint = await fingerprintContainerEnvironment(
+      containerEnv,
+      Boolean(String(this.env.CORS_ORIGINS || "").trim()),
+    );
+    const previousFingerprint = await this.ctx.storage.get("container-config-fingerprint");
+
+    // A running Durable Object container keeps the environment from when it
+    // started. Restart it when Worker vars/secrets change so secret rotations
+    // take effect without waiting for the inactivity timeout.
+    if (container.running && previousFingerprint !== fingerprint) {
+      console.info("Restarting API container after runtime configuration change.");
+      await container.destroy("Runtime configuration changed");
+      await this.monitoring?.catch(() => {});
+      this.monitoring = undefined;
+    }
+
     if (!container.running) {
       container.start({
         image: container.images.base,
         instance: "basic",
         enableInternet: true,
-        env: buildContainerEnvironment(this.env, publicOrigin),
+        env: containerEnv,
       });
     }
 
@@ -143,6 +172,7 @@ export class AfriserveApi extends DurableObject {
         });
         await response.body?.cancel();
         if (response.ok) {
+          await this.ctx.storage.put("container-config-fingerprint", fingerprint);
           return;
         }
       } catch (error) {
