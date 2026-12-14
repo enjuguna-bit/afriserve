@@ -173,7 +173,7 @@ export function Sidebar() {
     >
       {/* Brand */}
       <motion.div layout className={styles.brandCard}>
-        <AfriserveLogo className={styles.logo} />
+        <AfriserveLogo className={styles.logo} caption="Staff portal" />
       </motion.div>
 
       {/* Quick Actions — 1-click primary CTAs, always visible */}

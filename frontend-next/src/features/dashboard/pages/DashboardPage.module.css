@@ -11,7 +11,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface-raised, var(--surface));
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 10px 24px var(--surface-soft);
   transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
 }
 
@@ -21,7 +21,7 @@
 .watchSection:hover,
 .collectionPanel:hover {
   border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.18);
+  box-shadow: 0 12px 26px var(--surface-soft);
 }
 
 /* â”€â”€ Page layout â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
@@ -70,7 +70,7 @@
 .filterButton {
   background: var(--accent);
   color: #04130b;
-  box-shadow: 0 6px 16px rgba(0, 220, 150, 0.16);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
 .filterReset {
@@ -88,9 +88,9 @@
 }
 
 .scopeAction {
-  background: rgba(0, 220, 150, 0.12);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
   color: var(--accent);
-  border: 1px solid rgba(0, 220, 150, 0.24) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent) !important;
 }
 
 .scopeActionMuted {
@@ -104,7 +104,7 @@
 .scopeAction:hover,
 .scopeActionMuted:hover,
 .modalClose:hover {
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 8px 18px var(--surface-soft);
 }
 
 /* â”€â”€ Labels â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
@@ -155,7 +155,7 @@
 }
 
 .quickLink:hover {
-  background: rgba(0, 220, 150, 0.07);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
   color: var(--accent);
   border-color: var(--border-accent);
 }
@@ -184,9 +184,9 @@
   gap: var(--sp-4);
   min-height: var(--control-h);
   padding: var(--sp-1) var(--sp-3) var(--sp-1) var(--sp-4);
-  border: 1px solid var(--border-accent, rgba(0, 220, 150, 0.3));
+  border: 1px solid var(--border-accent, color-mix(in srgb, var(--accent) 30%, transparent));
   border-radius: var(--radius-md);
-  background: rgba(0, 220, 150, 0.06);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
   color: var(--text-muted);
   font-size: var(--fs-sm);
   font-weight: 600;
@@ -237,8 +237,8 @@
 
 .kpiLabel {
   color: var(--text-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  text-transform: none;
+  letter-spacing: 0;
   font-size: var(--fs-xs);
   font-weight: 700;
 }
@@ -360,8 +360,8 @@
   text-align: center;
   padding: var(--sp-3) var(--sp-4);
   border-radius: var(--radius-md);
-  background: rgba(0, 220, 150, 0.08);
-  border: 1px solid rgba(0, 220, 150, 0.16);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--text);
   font-weight: 700;
   font-size: var(--fs-base);
@@ -476,9 +476,9 @@
 .tabBtn:hover { color: var(--text); background: rgba(255,255,255,0.04); }
 
 .tabBtn[data-active="true"] {
-  background: rgba(0, 220, 150, 0.1);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   color: var(--accent);
-  border: 1px solid rgba(0, 220, 150, 0.2);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 .tabLink {
@@ -514,7 +514,7 @@
   padding: var(--sp-6);
   border-radius: var(--radius-xl);
   border: 1px solid var(--border);
-  background: linear-gradient(160deg, rgba(13, 23, 42, 0.99), rgba(9, 16, 30, 0.98));
+  background: linear-gradient(160deg, var(--surface-card), var(--surface-card));
   box-shadow: var(--shadow-float);
 }
 
@@ -577,8 +577,8 @@
   min-height: var(--control-h);
   padding: 0 var(--sp-6);
   border-radius: var(--radius-md);
-  background: rgba(0, 220, 150, 0.12);
-  border: 1px solid rgba(0, 220, 150, 0.24);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
   color: var(--accent);
   font-weight: 700;
   font-size: var(--fs-base);
@@ -589,8 +589,8 @@
 }
 
 .ctaPrimary:hover {
-  background: rgba(0, 220, 150, 0.16);
-  border-color: rgba(0, 220, 150, 0.3);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .scopeSummaryInline {
@@ -640,8 +640,8 @@
   color: var(--text-dim);
   font-size: var(--fs-xs);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
+  text-transform: none;
+  letter-spacing: 0;
   padding: 0 var(--sp-1);
 }
 
@@ -652,15 +652,15 @@
 }
 
 .kpiStripToday .kpiCard {
-  border-color: rgba(0, 220, 150, 0.1);
+  border-color: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .kpiStripPortfolio .kpiCard { opacity: 1; }
 .kpiStripPortfolio .kpiValue { font-size: var(--fs-2xl); }
 
 .kpiCardUrgent {
-  border-color: rgba(245, 166, 35, 0.28) !important;
-  background: rgba(245, 166, 35, 0.05) !important;
+  border-color: color-mix(in srgb, var(--accent-gold) 28%, transparent) !important;
+  background: color-mix(in srgb, var(--accent-gold) 5%, transparent) !important;
 }
 
 .kpiLink {
@@ -685,7 +685,7 @@
   padding: var(--sp-4) var(--sp-6);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 20px var(--surface-soft);
 }
 
 .noticeBody {
@@ -764,7 +764,7 @@
 .parBucket:hover { border-color: var(--border-accent); }
 
 .parBucketHeader   { display: flex; align-items: baseline; gap: var(--sp-1); }
-.parBucketLabel    { font-size: var(--fs-xs); font-weight: 700; color: var(--text); text-transform: uppercase; letter-spacing: 0.06em; }
+.parBucketLabel    { font-size: var(--fs-xs); font-weight: 700; color: var(--text); text-transform: none; letter-spacing: 0; }
 .parBucketSub      { font-size: var(--fs-xs); color: var(--text-dim); }
 .parBucketValue    { font-size: var(--fs-lg); font-weight: 700; color: var(--text); line-height: 1.2; }
 .parBucketMeta     { font-size: var(--fs-xs); color: var(--text-dim); }
@@ -778,8 +778,8 @@
   margin-top: var(--sp-4);
   padding: var(--sp-4) var(--sp-4);
   border-radius: 10px;
-  background: rgba(0, 220, 150, 0.04);
-  border: 1px solid rgba(0, 220, 150, 0.1);
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 10%, transparent);
   font-size: var(--fs-sm);
   color: var(--text-muted);
 }
@@ -794,12 +794,12 @@
   justify-content: center;
   padding: var(--sp-3) var(--sp-5);
   border-radius: var(--radius-lg);
-  color: #001a0d;
+  color: var(--on-brand);
   min-width: 70px;
   text-align: center;
   flex-shrink: 0;
-  background: linear-gradient(135deg, var(--accent-strong), var(--accent));
-  box-shadow: 0 4px 14px rgba(0, 220, 150, 0.26);
+  background: var(--gradient-brand);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
 /* Thick progress rail */
@@ -817,7 +817,7 @@
 .progressFillThick {
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, rgba(0, 220, 150, 0.78), var(--accent));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 78%, transparent), var(--accent));
   box-shadow: none;
   transition: width 0.7s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -855,7 +855,7 @@
 }
 
 .summaryMetricInteractive:focus-visible {
-  outline: 2px solid rgba(0, 220, 150, 0.3);
+  outline: 2px solid color-mix(in srgb, var(--accent) 30%, transparent);
   outline-offset: 2px;
 }
 
@@ -899,12 +899,12 @@
 }
 
 .page {
-  --neon-emerald: #00dc96;
-  --neon-blue: #4b9cf5;
-  --neon-gold: #f5a623;
-  --neon-red: #ff6b6b;
-  --glass-bg: rgba(14, 25, 41, 0.4);
-  --glass-border: rgba(255, 255, 255, 0.08);
+  --neon-emerald: var(--accent);
+  --neon-blue: var(--accent-blue);
+  --neon-gold: var(--accent-gold);
+  --neon-red: var(--danger-text);
+  --glass-bg: var(--surface-soft);
+  --glass-border: var(--border);
 
   display: grid;
   gap: var(--sp-6);
@@ -918,8 +918,8 @@
 .collectionPulseLabel {
   font-size: var(--fs-xs);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--text-dim);
 }
 
@@ -1079,8 +1079,8 @@
 .compactCardLabel,
 .featureCardLabel {
   color: var(--text-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
+  text-transform: none;
+  letter-spacing: 0;
   font-size: var(--fs-xs);
   font-weight: 700;
 }
@@ -1611,7 +1611,7 @@ a.boardCell:hover, a.bucketCell:hover, a.totalCell:hover,
 a.boardCell:focus-visible, a.bucketCell:focus-visible, a.totalCell:focus-visible,
 a.mtdBook:hover, a.mtdBook:focus-visible {
   border-color: var(--border-accent);
-  background: rgba(0, 220, 150, 0.05);
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
 }
 
 /* Today */
@@ -1670,3 +1670,99 @@ a.mtdBook:hover, a.mtdBook:focus-visible {
   .mtdCards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .boardPanel { padding: var(--sp-3) var(--sp-4); }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   2026-12-14 bank redesign: navy header band with the vital-sign cards lifted
+   over its lower edge (same pattern as the Android apps' home screens).
+═══════════════════════════════════════════════════════════════════════════ */
+.page .hero {
+  position: relative;
+  overflow: hidden;
+  padding: 26px 28px 78px;
+  border: none;
+  border-radius: 20px;
+  background: var(--brand-header);
+  color: #ffffff;
+  box-shadow: none;
+  align-items: flex-start;
+}
+
+.page .hero::before {
+  content: "";
+  position: absolute;
+  right: -140px;
+  top: -160px;
+  width: 460px;
+  height: 460px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 46px, rgba(255, 255, 255, 0.05) 46px 47px);
+  pointer-events: none;
+}
+
+.page .hero > * { position: relative; }
+.page .hero .eyebrow { color: var(--brand-gold-soft); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.page .heroHeadline { color: #ffffff; font-size: 26px; font-weight: 750; letter-spacing: -0.015em; }
+.page .hero .subtitle { color: rgba(255, 255, 255, 0.72); }
+
+.page .hero .scopeChip {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.78);
+}
+.page .hero .scopeChip strong { color: #ffffff; }
+
+.page .hero .scopeAction,
+.page .hero .ctaPrimary {
+  border: none;
+  background: #ffffff;
+  color: var(--brand-navy);
+  font-weight: 700;
+  box-shadow: none;
+}
+.page .hero .scopeAction:hover,
+.page .hero .ctaPrimary:hover { background: #EEF3FA; }
+
+.page .hero .scopeActionMuted {
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: transparent;
+  color: #ffffff;
+}
+
+.page .hero .contextSelector,
+.page .hero .contextSelector span { color: rgba(255, 255, 255, 0.78); }
+.page .hero .contextSelector select {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.10);
+  color: #ffffff;
+}
+.page .hero .contextSelector option { color: #0B1B2E; }
+
+.page .vitalStrip {
+  position: relative;
+  z-index: 1;
+  margin-top: -76px;
+  padding: 0 16px;
+}
+
+.page .vitalStrip .priorityCard {
+  border: 1px solid var(--border);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-elev);
+}
+
+.page .alertLine {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-card);
+}
+
+@media (max-width: 640px) {
+  .page .hero { padding: 20px 18px 70px; border-radius: 16px; }
+  .page .heroHeadline { font-size: 21px; }
+  .page .vitalStrip { padding: 0 10px; margin-top: -60px; }
+}
+
+/* The book value stays on one line; it scales down on narrow panels instead of wrapping. */
+.mtdBook :global(.stat__value) { white-space: nowrap; font-size: clamp(22px, 2.3vw, var(--fig-hero)); }

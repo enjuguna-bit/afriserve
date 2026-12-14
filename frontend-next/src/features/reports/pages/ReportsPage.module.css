@@ -10,8 +10,8 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
   background:
-    radial-gradient(ellipse at top right, rgba(0, 220, 150, 0.05), transparent 40%),
-    linear-gradient(160deg, rgba(13, 23, 42, 0.98), rgba(9, 16, 30, 0.95));
+    radial-gradient(ellipse at top right, color-mix(in srgb, var(--accent) 5%, transparent), transparent 40%),
+    linear-gradient(160deg, var(--surface-card), var(--surface-card));
   box-shadow: var(--shadow-card);
 }
 
@@ -33,8 +33,8 @@
   gap: var(--sp-4);
   color: var(--text-dim);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
+  text-transform: none;
+  letter-spacing: 0;
   font-size: var(--fs-xs);
 }
 
@@ -124,7 +124,7 @@
   top: calc(100% + 4px);
   left: 0;
   right: 0;
-  background: rgba(12, 22, 40, 0.99);
+  background: var(--surface-card);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-float);
@@ -179,14 +179,14 @@
   min-height: var(--control-h);
   border: none;
   border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--accent-strong), var(--accent));
-  color: #001a0d;
+  background: var(--gradient-brand);
+  color: var(--on-brand);
   font-weight: 700;
   font-size: var(--fs-md);
   letter-spacing: 0.02em;
   cursor: pointer;
   transition: filter 130ms ease, transform 130ms ease;
-  box-shadow: 0 6px 22px rgba(0, 220, 150, 0.28);
+  box-shadow: 0 6px 22px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 .generateButton:hover:not(:disabled) {
@@ -199,7 +199,7 @@
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
-  background: linear-gradient(135deg, var(--accent-strong), var(--accent));
+  background: var(--gradient-brand);
   animation: reportGenerating 1.4s ease-in-out infinite;
 }
 
@@ -259,7 +259,7 @@
 }
 
 .exportGroup button:hover:not(:disabled) {
-  background: rgba(0, 220, 150, 0.08);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
   color: var(--accent);
   border-color: var(--border-accent);
 }
@@ -396,7 +396,7 @@
 }
 
 .table tbody tr:hover td {
-  background: rgba(0, 220, 150, 0.03);
+  background: color-mix(in srgb, var(--accent) 3%, transparent);
   color: var(--text);
 }
 
@@ -432,7 +432,7 @@
 }
 
 .pageBtn:hover:not(:disabled) {
-  background: rgba(0, 220, 150, 0.08);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
   border-color: var(--border-accent);
   color: var(--accent);
 }
@@ -485,8 +485,8 @@
   background: transparent;
   border-right: none;
   font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  text-transform: none;
+  letter-spacing: 0;
   line-height: 1.3;
 }
 .compoundField select,
@@ -520,7 +520,7 @@
 .generateButton {
   min-width: 160px;
   padding: 0 var(--sp-7);
-  box-shadow: 0 3px 12px rgba(0, 220, 150, 0.22);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .resultCard { padding: var(--sp-5) var(--sp-6); }

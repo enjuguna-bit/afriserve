@@ -1,11 +1,11 @@
 /* ── Shared styles for both Stakeholder pages (Income + Cash Flow) ─────── */
 
 .page {
-  --neon-emerald: #00dc96;
+  --neon-emerald: var(--accent);
   --neon-blue: #4b9cf5;
-  --neon-gold: #f5a623;
+  --neon-gold: var(--accent-gold);
   --neon-red: #ff6b6b;
-  --glass-bg: rgba(14, 25, 41, 0.4);
+  --glass-bg: var(--surface-soft);
   --glass-border: rgba(255, 255, 255, 0.08);
 
   display: flex;
@@ -151,8 +151,8 @@
 .headlineLabel {
   font-size: var(--fs-xs);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .12em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--text-muted);
   margin-bottom: var(--sp-2);
 }
@@ -182,7 +182,7 @@
   padding: var(--sp-6) var(--sp-6);
   border-radius: var(--radius-xl);
   border: 1px solid var(--border);
-  background: rgba(14, 25, 44, .94);
+  background: var(--surface-card);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .32);
   display: flex;
   flex-direction: column;
@@ -198,8 +198,8 @@
 .incomeLabel {
   font-size: var(--fs-xs);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .1em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--text-muted);
 }
 
@@ -250,7 +250,7 @@
   padding: var(--sp-6) var(--sp-6);
   border-radius: var(--radius-xl);
   border: 1px solid var(--border);
-  background: rgba(14, 25, 44, .94);
+  background: var(--surface-card);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .32);
   display: flex;
   flex-direction: column;
@@ -260,8 +260,8 @@
 .flowLabel {
   font-size: var(--fs-xs);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .1em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--text-muted);
 }
 
@@ -297,7 +297,7 @@
 .panel {
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  background: rgba(14, 25, 44, .92);
+  background: var(--surface-card);
   padding: var(--sp-6) var(--sp-6);
   display: flex;
   flex-direction: column;
@@ -377,8 +377,8 @@
 .glLabel {
   font-size: var(--fs-xs);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: .08em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--text-muted);
   margin-bottom: var(--sp-1);
   text-transform: capitalize;
@@ -455,8 +455,8 @@
 .productLabel {
   font-size: var(--fs-xs);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .08em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--text-muted);
 }
 
@@ -572,8 +572,8 @@
 .capitalCardLabel {
   font-size: var(--fs-xs);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .1em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--text-muted);
 }
 
@@ -651,7 +651,7 @@
  * Matches the ChartContainer glass style.
  */
 .chartLegendCard {
-  background: rgba(14, 25, 41, 0.5);
+  background: var(--surface-soft);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: var(--radius-xl);
@@ -729,18 +729,18 @@
 /* Figure hierarchy (2026-12-13): figures use the shared --fig-* tokens, labels the
    shared label style, so the value is read before its label on every screen. */
 .headlineValue { font-size: var(--fig-xl); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.headlineLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
+.headlineLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: 0; text-transform: none; color: var(--text-muted); }
 .incomeValue { font-size: var(--fig-lg); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.incomeLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
+.incomeLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: 0; text-transform: none; color: var(--text-muted); }
 .flowValue { font-size: var(--fig-lg); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.flowLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
+.flowLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: 0; text-transform: none; color: var(--text-muted); }
 .glValue { font-size: var(--fig-sm); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.glLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
+.glLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: 0; text-transform: none; color: var(--text-muted); }
 .productValue { font-size: var(--fig-md); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.productLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
+.productLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: 0; text-transform: none; color: var(--text-muted); }
 .productMeta { font-size: var(--caption-fs); color: var(--text-muted); }
 .capitalCardValue { font-size: var(--fig-md); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.capitalCardLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
+.capitalCardLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: 0; text-transform: none; color: var(--text-muted); }
 
 /* Headline cards follow the theme (the old near-white fill made the total
    unreadable in dark mode). Compact, figure first. */

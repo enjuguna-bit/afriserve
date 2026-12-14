@@ -591,7 +591,7 @@ export function LoanApprovalPage() {
                     const makerLabel = resolveDisplayText([loan.created_by_name, loan.created_by_user_id ? `User #${loan.created_by_user_id}` : null])
 
                     return (
-                      <tr key={loan.loan_id} style={isSelected ? { background: 'rgba(0, 220, 150, 0.06)' } : {}}>
+                      <tr key={loan.loan_id} style={isSelected ? { background: 'color-mix(in srgb, var(--accent) 6%, transparent)' } : {}}>
                         <td>
                           <input 
                             type="checkbox"

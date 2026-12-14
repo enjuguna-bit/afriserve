@@ -66,42 +66,38 @@ export function LoginPage() {
       {/* ── Left: Brand hero ───────────────────────────────────────────── */}
       <section className={styles.hero} aria-hidden="true">
         <div className={styles.logoPanel}>
-          <AfriserveLogo className={styles.heroLogo} />
+          <AfriserveLogo className={styles.heroLogo} caption="Staff portal" />
         </div>
 
         <div className={styles.heroBody}>
-          <p className={styles.heroTagline}>Afriserve Platform</p>
-          <h1>
-            Manage your<br />
-            <span>loan portfolio</span><br />
-            with clarity.
-          </h1>
+          <p className={styles.heroTagline}>Microfinance operations</p>
+          <h1>Your loan book, clear at a glance.</h1>
           <p className={styles.heroSub}>
-            Real-time dashboards, collections tracking, and loan approvals — all in one place.
+            Borrowers, approvals, collections and reports for every branch, with the same
+            records your loan officers and customers see in the Afriserve apps.
           </p>
         </div>
 
-        <div className={styles.heroStats}>
-          <div className={styles.statChip}>
-            <span className={styles.statIcon}>📊</span>
-            <span className={styles.statText}>Live portfolio reporting</span>
-          </div>
-          <div className={styles.statChip}>
-            <span className={styles.statIcon}>✅</span>
-            <span className={styles.statText}>Loan approvals & disbursements</span>
-          </div>
-          <div className={styles.statChip}>
-            <span className={styles.statIcon}>🔔</span>
-            <span className={styles.statText}>Overdue alerts & collections</span>
-          </div>
-        </div>
+        <ul className={styles.heroStats}>
+          {['Live portfolio and arrears reporting', 'Maker-checker loan approvals', 'Collections and repayments by branch'].map((text) => (
+            <li key={text} className={styles.statChip}>
+              <svg className={styles.statIcon} viewBox="0 0 20 20" aria-hidden="true">
+                <circle cx="10" cy="10" r="9" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                <path d="M6 10.4l2.6 2.6L14.2 7.4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className={styles.statText}>{text}</span>
+            </li>
+          ))}
+        </ul>
+
+        <p className={styles.heroFoot}>Encrypted connection · Access is recorded in the audit log</p>
       </section>
 
       {/* ── Right: Sign-in form ─────────────────────────────────────────── */}
       <form className={styles.form} onSubmit={handleSubmit(onSubmit)} aria-label="Sign in">
-        <p className={styles.formEyebrow}>Staff Portal</p>
+        <p className={styles.formEyebrow}>Staff portal</p>
         <h2>Sign in</h2>
-        <p className={styles.formSub}>Enter your credentials to continue.</p>
+        <p className={styles.formSub}>Use your Afriserve work email.</p>
 
         <label>
           Email
@@ -128,7 +124,7 @@ export function LoginPage() {
         {errors.password && <span className={styles.error}>{errors.password.message}</span>}
 
         <label>
-          Organization ID <span>(optional)</span>
+          <span className={styles.labelRow}>Organization ID <em>(optional)</em></span>
           <input
             className={styles.input}
             type="text"
@@ -141,7 +137,7 @@ export function LoginPage() {
         {apiErrorMessage && <span className={styles.error}>{apiErrorMessage}</span>}
 
         <button type="submit" disabled={loginMutation.isPending}>
-          {loginMutation.isPending ? 'Signing in…' : 'Continue →'}
+          {loginMutation.isPending ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
 

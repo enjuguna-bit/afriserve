@@ -4,7 +4,7 @@
 .shell {
   min-height: 100vh;
   background:
-    radial-gradient(ellipse at top left,  rgba(0, 220, 150, 0.06), transparent 28%),
+    radial-gradient(ellipse at top left,  color-mix(in srgb, var(--accent) 6%, transparent), transparent 28%),
     radial-gradient(ellipse at bottom right, rgba(75, 156, 245, 0.04), transparent 26%),
     linear-gradient(180deg, var(--bg-mid), var(--bg-deep));
 }
@@ -35,7 +35,7 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(0, 220, 150, 0.05),
+    color-mix(in srgb, var(--accent) 5%, transparent),
     rgba(255, 255, 255, 0.04),
     transparent
   );
@@ -50,7 +50,7 @@
   gap: var(--sp-6);
   padding: var(--sp-7) var(--sp-5);
   border-right: 1px solid var(--border);
-  background: linear-gradient(180deg, rgba(10, 18, 32, 0.98), rgba(7, 13, 24, 0.96));
+  background: linear-gradient(180deg, var(--surface-card), var(--surface-card));
 }
 
 .sidebarBrand   { width: 184px; height: 64px; border-radius: var(--radius-lg); }
@@ -142,7 +142,7 @@
 .authHero {
   align-content: start;
   background:
-    radial-gradient(ellipse at top right, rgba(0, 220, 150, 0.07), transparent 38%),
+    radial-gradient(ellipse at top right, color-mix(in srgb, var(--accent) 7%, transparent), transparent 38%),
     var(--surface-card);
 }
 

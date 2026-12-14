@@ -7,7 +7,7 @@
 .formCard {
   border: 1px solid rgba(162, 173, 191, 0.24);
   border-radius: var(--radius-xl);
-  background: rgba(14, 25, 44, 0.88);
+  background: var(--surface-soft);
   box-shadow: 0 20px 44px rgba(0,0,0,0.4);
 }
 

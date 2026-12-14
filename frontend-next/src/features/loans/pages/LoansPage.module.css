@@ -14,7 +14,7 @@
   border: 1px solid var(--border);
   background:
     radial-gradient(circle at top right, rgba(14, 122, 96, 0.14), transparent 34%),
-    linear-gradient(180deg, rgba(13, 23, 42, 0.98), rgba(10, 18, 32, 0.94));
+    linear-gradient(180deg, var(--surface-card), var(--surface-card));
   box-shadow: var(--shadow-card);
 }
 
@@ -82,7 +82,7 @@
   padding: var(--sp-5) var(--sp-6);
   border-radius: var(--radius-xl);
   border: 1px solid var(--border);
-  background: rgba(14, 25, 44, 0.94);
+  background: var(--surface-card);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
 }
 
@@ -115,7 +115,7 @@
   padding: 0 var(--sp-5) 0 38px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
-  background: rgba(12, 22, 40, 0.97);
+  background: var(--surface-card);
   color: var(--text);
   font: inherit;
   transition: all 140ms ease;
@@ -132,7 +132,7 @@
   padding: 0 32px 0 var(--sp-5);
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
-  background: rgba(12, 22, 40, 0.97) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23738196' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 12px center;
+  background: var(--surface-card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23738196' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 12px center;
   color: var(--text-muted);
   font: inherit;
   font-weight: 500;
@@ -153,7 +153,7 @@
   min-height: var(--control-h);
   padding: 0 var(--sp-6);
   border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--accent-strong, #0e7a60), var(--accent, #1aab87));
+  background: var(--gradient-brand);
   color: #fff;
   font-weight: 700;
   text-decoration: none;
@@ -169,7 +169,7 @@
 .tableCard {
   border-radius: var(--radius-xl);
   border: 1px solid var(--border);
-  background: rgba(12, 22, 40, 0.97);
+  background: var(--surface-card);
   box-shadow: var(--shadow-card);
   overflow: hidden;
   display: flex;
@@ -248,7 +248,7 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--text-dim);
-  background: rgba(10, 18, 32, 0.60);
+  background: var(--surface-soft);
   border-bottom: 2px solid var(--border);
   white-space: nowrap;
 }
@@ -270,7 +270,7 @@
 
 .virtualTable td {
   position: relative;
-  background: rgba(13, 23, 42, 0.98);
+  background: var(--surface-card);
 }
 
 .table tbody tr:last-child td {
@@ -279,7 +279,7 @@
 
 .table tbody tr:hover td,
 .virtualTable tbody tr:hover td {
-  background: rgba(11, 20, 36, 0.90);
+  background: var(--surface-card);
 }
 
 .refCell {
@@ -366,7 +366,7 @@
 }
 
 .actionView:hover {
-  background: rgba(11, 20, 36, 0.80);
+  background: var(--surface-soft);
   color: var(--text);
 }
 
@@ -376,16 +376,17 @@
   justify-content: center;
   padding: var(--sp-2) var(--sp-5);
   border-radius: 10px;
-  background: linear-gradient(135deg, var(--accent-strong, #0e7a60), var(--accent, #1aab87));
-  color: #fff;
-  font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--navy) 18%, transparent);
+  background: color-mix(in srgb, var(--navy) 7%, transparent);
+  color: var(--navy);
+  font-weight: 650;
   text-decoration: none;
-  transition: filter 120ms ease;
+  transition: background 120ms ease;
   white-space: nowrap;
 }
 
 .actionPrimary:hover {
-  filter: brightness(1.06);
+  background: color-mix(in srgb, var(--navy) 13%, transparent);
 }
 
 /* ── Pagination ───────────────────────────────────────────────── */
@@ -394,7 +395,7 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--sp-5) var(--sp-7);
-  background: rgba(10, 18, 32, 0.80);
+  background: var(--surface-soft);
   border-top: 1px solid var(--border);
 }
 

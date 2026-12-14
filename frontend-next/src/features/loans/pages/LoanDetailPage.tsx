@@ -630,7 +630,7 @@ export function LoanDetailPage() {
           </div>
         </section>
       ) : activeWorkspace === 'operations' && ['active', 'in_arrears'].includes(normalizedStatus) ? (
-        <section className={styles.spotlightSection} style={{ background: 'linear-gradient(135deg, rgba(0,220,150,0.08), rgba(0,184,125,0.05))', borderColor: 'rgba(0,220,150,0.25)' }}>
+        <section className={styles.spotlightSection} style={{ background: 'linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, transparent), color-mix(in srgb, var(--accent-strong) 5%, transparent))', borderColor: 'color-mix(in srgb, var(--accent) 25%, transparent)' }}>
           <div className={styles.spotlightContent} style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
             <div style={{ fontSize: '2.5rem', lineHeight: 1 }}>🎉</div>
             <div style={{ flex: 1, minWidth: 250 }}>
@@ -638,7 +638,7 @@ export function LoanDetailPage() {
               <p style={{ margin: 0, color: 'var(--text-muted)' }}>Disbursed. Repayment schedule is active.</p>
             </div>
             <div style={{ display: 'flex', gap: '0.75rem' }}>
-              {canRecordRepaymentAction ? <Link className={styles.primaryLink} to={`/loans/${loanId}/repay`} style={{ background: 'linear-gradient(135deg, var(--accent-strong), var(--accent))', color: '#001a0d' }}>Record Repayment</Link> : null}
+              {canRecordRepaymentAction ? <Link className={styles.primaryLink} to={`/loans/${loanId}/repay`} style={{ background: 'var(--gradient-brand)', color: '#001a0d' }}>Record Repayment</Link> : null}
             </div>
           </div>
         </section>

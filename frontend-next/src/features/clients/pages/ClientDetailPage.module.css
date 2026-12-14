@@ -68,7 +68,7 @@
   padding: var(--sp-5) var(--sp-6);
   border: 1px solid var(--success-border);
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, rgba(0,220,150,0.08), rgba(12,22,40,0.60));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, transparent), var(--surface-soft));
   animation: slideDown 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -136,7 +136,7 @@
 .profileHero {
   border: 1px solid rgba(255,255,255,0.07);
   border-radius: var(--radius-xl);
-  background: rgba(14,25,44,0.92);
+  background: var(--surface-card);
   padding: var(--sp-6);
   display: grid;
   gap: var(--sp-5);
@@ -218,14 +218,14 @@
 }
 
 .kycBadgeVerified { color: var(--success-text); background: var(--success-bg); border: 1px solid var(--success-border); }
-.kycBadgePending  { color: var(--accent-gold); background: var(--accent-gold-soft); border: 1px solid rgba(245,166,35,0.3); }
+.kycBadgePending  { color: var(--accent-gold); background: var(--accent-gold-soft); border: 1px solid color-mix(in srgb, var(--accent-gold) 30%, transparent); }
 .kycBadgeRejected { color: var(--danger-text); background: var(--danger-bg); border: 1px solid var(--danger-border); }
 
 /* ── Profile navigation panel ─────────────────────────────────────── */
 .profilePanel {
   border: 1px solid rgba(255,255,255,0.07);
   border-radius: var(--radius-xl);
-  background: rgba(14,25,44,0.92);
+  background: var(--surface-card);
   padding: var(--sp-5);
 }
 
@@ -292,13 +292,13 @@
 
 .quickMenuButtonActive {
   color: var(--navy);
-  background: rgba(0,220,150,0.1);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   font-weight: 700;
-  border: 1px solid rgba(0,220,150,0.15);
+  border: 1px solid color-mix(in srgb, var(--accent) 15%, transparent);
 }
 
 .quickMenuButtonActive .quickMenuIcon {
-  background: rgba(0,220,150,0.18);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--accent);
 }
 
@@ -357,9 +357,9 @@
   justify-content: space-between;
   gap: var(--sp-5);
   padding: var(--sp-5) var(--sp-6);
-  border: 1px solid rgba(245,166,35,0.28);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 28%, transparent);
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, rgba(245,166,35,0.07), rgba(12,22,40,0.80));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-gold) 7%, transparent), var(--surface-soft));
   flex-wrap: wrap;
 }
 
@@ -423,9 +423,9 @@
   justify-content: space-between;
   gap: var(--sp-5);
   padding: var(--sp-6) var(--sp-6);
-  border: 1px solid rgba(0,220,150,0.22);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
   border-radius: var(--radius-xl);
-  background: linear-gradient(135deg, rgba(0,220,150,0.07), rgba(12,22,40,0.92));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 7%, transparent), var(--surface-card));
   flex-wrap: wrap;
 }
 
@@ -473,7 +473,7 @@
 .metricCard {
   border: 1px solid rgba(255,255,255,0.07);
   border-radius: var(--radius-lg);
-  background: rgba(14,25,44,0.90);
+  background: var(--surface-card);
   padding: var(--sp-5) var(--sp-6);
   display: flex;
   flex-direction: column;
@@ -481,15 +481,15 @@
   transition: border-color 150ms;
 }
 
-.metricCard:hover { border-color: rgba(0,220,150,0.18); }
+.metricCard:hover { border-color: color-mix(in srgb, var(--accent) 18%, transparent); }
 
 .metricLabel {
   display: block;
   color: var(--text-dim);
   font-size: var(--fs-xs);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .metricValue {
@@ -516,7 +516,7 @@
 .sectionCard {
   border: 1px solid rgba(255,255,255,0.07);
   border-radius: var(--radius-xl);
-  background: rgba(14,25,44,0.90);
+  background: var(--surface-card);
   padding: var(--sp-6) var(--sp-6);
   display: flex;
   flex-direction: column;
@@ -564,8 +564,8 @@
   color: var(--text-dim);
   font-size: var(--fs-xs);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .value {
@@ -628,7 +628,7 @@
 }
 
 .loanStatusActive    { color: var(--success-text); background: var(--success-bg); border: 1px solid var(--success-border); }
-.loanStatusPending   { color: var(--accent-gold); background: var(--accent-gold-soft); border: 1px solid rgba(245,166,35,0.28); }
+.loanStatusPending   { color: var(--accent-gold); background: var(--accent-gold-soft); border: 1px solid color-mix(in srgb, var(--accent-gold) 28%, transparent); }
 .loanStatusClosed    { color: var(--text-muted); background: rgba(255,255,255,0.05); border: 1px solid var(--border-soft); }
 .loanStatusRejected  { color: var(--danger-text); background: var(--danger-bg); border: 1px solid var(--danger-border); }
 .loanStatusDefault   { color: var(--text-muted); background: rgba(255,255,255,0.04); border: 1px solid var(--border-soft); }
@@ -680,8 +680,8 @@
   color: var(--text-dim);
   font-size: var(--fs-xs);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .statementCardValue {
@@ -742,7 +742,7 @@
 .primaryButton {
   border: none;
   color: #fff;
-  background: linear-gradient(135deg, var(--accent-strong), var(--accent));
+  background: var(--gradient-brand);
 }
 
 .primaryLink {
@@ -812,9 +812,9 @@
 .onboardingCompactChipPending {
   padding: var(--sp-1) var(--sp-4);
   border-radius: 999px;
-  background: rgba(245,166,35,0.1);
+  background: color-mix(in srgb, var(--accent-gold) 10%, transparent);
   color: var(--accent-gold);
-  border: 1px solid rgba(245,166,35,0.28);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 28%, transparent);
   font-weight: 700;
   font-size: var(--fs-sm);
 }
@@ -848,14 +848,14 @@
 }
 
 .actionTabActive {
-  background: rgba(0,220,150,0.1);
-  border-color: rgba(0,220,150,0.28);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
   color: var(--accent);
 }
 
 .actionTabDone {
-  background: rgba(0,220,150,0.06);
-  border-color: rgba(0,220,150,0.15);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 15%, transparent);
   color: var(--success-text);
 }
 
@@ -944,8 +944,8 @@ details[open] .detailSummary::before { transform: rotate(90deg); }
   color: var(--text-muted);
   font-size: var(--fs-xs);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .inlineForm input,
@@ -964,7 +964,7 @@ details[open] .detailSummary::before { transform: rotate(90deg); }
 .inlineForm select:focus {
   outline: none;
   border-color: var(--accent);
-  box-shadow: 0 0 0 2px rgba(0,220,150,0.12);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .fullWidthField { grid-column: 1 / -1; }
@@ -976,7 +976,7 @@ details[open] .detailSummary::before { transform: rotate(90deg); }
   display: grid;
   place-items: center;
   padding: var(--sp-7);
-  background: rgba(9, 18, 34, 0.78);
+  background: var(--surface-soft);
   backdrop-filter: blur(8px);
 }
 
@@ -988,8 +988,8 @@ details[open] .detailSummary::before { transform: rotate(90deg); }
   border-radius: var(--radius-xl);
   border: 1px solid rgba(255,255,255,0.12);
   background:
-    radial-gradient(circle at top, rgba(0,220,150,0.08), transparent 48%),
-    linear-gradient(180deg, rgba(15,27,48,0.98), rgba(8,15,28,0.98));
+    radial-gradient(circle at top, color-mix(in srgb, var(--accent) 8%, transparent), transparent 48%),
+    linear-gradient(180deg, var(--surface-card), var(--surface-card));
   box-shadow: 0 24px 70px rgba(0,0,0,0.42);
 }
 
@@ -1032,7 +1032,7 @@ details[open] .detailSummary::before { transform: rotate(90deg); }
   aspect-ratio: 4 / 3;
   background:
     linear-gradient(160deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)),
-    rgba(5,10,20,0.94);
+    var(--surface-card);
   border: 1px solid rgba(255,255,255,0.08);
 }
 
@@ -1144,9 +1144,9 @@ details[open] .detailSummary::before { transform: rotate(90deg); }
 
 /* ── Onboarding checklist (UX upgrade 2026-12-12) ───────────────────── */
 .checklistCard {
-  border: 1px solid rgba(245, 166, 35, 0.35);
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 35%, transparent);
   border-radius: var(--radius-xl);
-  background: rgba(14, 25, 44, 0.95);
+  background: var(--surface-card);
   padding: var(--sp-6) var(--sp-6);
   display: flex;
   flex-direction: column;
@@ -1174,7 +1174,7 @@ details[open] .detailSummary::before { transform: rotate(90deg); }
   border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.02);
 }
-.checklistItemDone { border-color: var(--success-border, rgba(0, 220, 150, 0.3)); }
+.checklistItemDone { border-color: var(--success-border, color-mix(in srgb, var(--accent) 30%, transparent)); }
 .checklistToggle {
   width: 100%;
   display: flex;
@@ -1248,10 +1248,10 @@ details[open] .detailSummary::before { transform: rotate(90deg); }
 /* Figure hierarchy (2026-12-13): figures use the shared --fig-* tokens, labels the
    shared label style, so the value is read before its label on every screen. */
 .metricValue { font-size: var(--fig-lg); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.metricLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
+.metricLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: 0; text-transform: none; color: var(--text-muted); }
 .metricMeta { font-size: var(--caption-fs); color: var(--text-muted); }
 .statementCardValue { font-size: var(--fig-md); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.statementCardLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
+.statementCardLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: 0; text-transform: none; color: var(--text-muted); }
 
 /* One-screen layout (2026-12-13): workspace menu as a compact two-column list,
    so the profile, menu and figures fit beside each other. */

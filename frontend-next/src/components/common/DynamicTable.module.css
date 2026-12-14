@@ -150,7 +150,7 @@
   border-radius: var(--radius-xl);
   background:
     radial-gradient(circle at top right, rgba(248, 113, 113, 0.12), transparent 34%),
-    linear-gradient(180deg, rgba(13, 23, 42, 0.98), rgba(9, 16, 30, 0.95));
+    linear-gradient(180deg, var(--surface-card), var(--surface-card));
 }
 
 .errorHeader {

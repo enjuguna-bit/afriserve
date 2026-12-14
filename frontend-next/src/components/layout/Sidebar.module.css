@@ -1,18 +1,24 @@
 /* ═══════════════════════════════════════════════════════════════════════════
-   SIDEBAR — dark analytics theme
+   SIDEBAR — navy brand panel (same treatment as the Android apps' header).
+   Colours here are fixed brand colours, so the panel looks the same in the
+   light and dark themes.
 ═══════════════════════════════════════════════════════════════════════════ */
 
-/* ─── Shell ──────────────────────────────────────────────────────────────── */
 .sidebar {
+  --sb-text: rgba(255, 255, 255, 0.92);
+  --sb-muted: rgba(255, 255, 255, 0.62);
+  --sb-dim: rgba(255, 255, 255, 0.42);
+  --sb-line: rgba(255, 255, 255, 0.10);
+  --sb-hover: rgba(255, 255, 255, 0.07);
+  --sb-active: rgba(255, 255, 255, 0.12);
+
   display: grid;
   align-content: start;
-  gap: var(--sp-3);
-  padding: var(--sp-3) var(--sp-3) var(--sp-4);
-  border-right: 1px solid var(--border);
-  background:
-    radial-gradient(ellipse at top left, rgba(0, 220, 150, 0.06), transparent 38%),
-    linear-gradient(180deg, rgba(10, 18, 32, 0.98), rgba(7, 13, 24, 0.96));
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.02), var(--shadow-float);
+  gap: var(--sp-5);
+  padding: var(--sp-6) var(--sp-4) var(--sp-5);
+  border-right: 1px solid rgba(0, 0, 0, 0.2);
+  background: linear-gradient(180deg, #062B57 0%, #052447 60%, #041D3B 100%);
+  color: var(--sb-text);
   transition: width 0.22s ease, transform 0.22s ease, padding 0.22s ease;
   overflow: auto;
   position: sticky;
@@ -21,62 +27,36 @@
   height: 100dvh;
   overscroll-behavior: contain;
   grid-auto-rows: max-content;
-  backdrop-filter: blur(24px);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
 
-/* ─── Brand card ─────────────────────────────────────────────────────────── */
+/* ─── Brand ──────────────────────────────────────────────────────────────── */
 .brandCard {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(160deg, rgba(14, 25, 44, 0.94), rgba(10, 17, 32, 0.88));
-  box-shadow: var(--shadow-elev);
-  padding: var(--sp-3) var(--sp-4);
-  overflow: hidden;
-  position: relative;
+  padding: 0 var(--sp-2) var(--sp-2);
 }
 
-.brandCard::after {
-  content: "";
-  position: absolute;
-  right: -24px;
-  top: -18px;
-  width: 90px;
-  height: 90px;
-  border-radius: 999px;
-  background: radial-gradient(circle at center, rgba(0, 220, 150, 0.16), transparent 70%);
-}
+.logo { max-width: 100%; }
 
-.logo {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: min(100%, 124px);
-  height: auto;
-  filter: brightness(1.1);
-}
-
-/* ─── Quick Actions ──────────────────────────────────────────────────────── */
+/* ─── Quick actions: one clear primary, the rest quiet ───────────────────── */
 .quickActions {
-  padding: var(--sp-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: rgba(12, 22, 38, 0.6);
+  display: grid;
+  gap: var(--sp-3);
 }
 
 .quickActionsLabel {
-  display: block;
-  margin-bottom: var(--sp-3);
-  color: var(--text-dim);
+  padding: 0 var(--sp-3);
+  color: var(--sb-dim);
   font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.12em;
 }
 
 .quickActionsGrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: var(--sp-1);
+  gap: 6px;
 }
 
 .quickAction {
@@ -84,42 +64,29 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--sp-1);
-  padding: var(--sp-1) var(--sp-2);
-  min-height: 26px;
-  border-radius: var(--radius-md);
-  border: 1px solid transparent;
-  font-size: var(--fs-xs);
-  font-weight: 700;
+  gap: 6px;
+  padding: 0 var(--sp-3);
+  min-height: 32px;
+  border-radius: 10px;
+  border: 1px solid var(--sb-line);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--sb-text);
+  font-size: var(--fs-sm);
+  font-weight: 650;
   text-decoration: none;
   cursor: pointer;
-  transition: transform 120ms ease, box-shadow 120ms ease, filter 120ms ease;
   white-space: nowrap;
+  transition: background 120ms ease, border-color 120ms ease;
 }
 
-.quickAction:hover {
-  transform: translateY(-1px);
-  filter: brightness(1.1);
-}
+.quickAction:hover { background: var(--sb-hover); border-color: rgba(255, 255, 255, 0.18); }
+.quickAction:focus-visible { outline: 2px solid var(--brand-gold); outline-offset: 2px; }
 
-.quickAction_primary {
-  background: linear-gradient(135deg, rgba(0, 184, 125, 0.9), rgba(0, 220, 150, 0.8));
-  color: #001a0d;
-  border-color: rgba(0, 220, 150, 0.3);
-  box-shadow: 0 4px 14px rgba(0, 220, 150, 0.22);
-}
-
-.quickAction_danger {
-  background: rgba(255, 75, 75, 0.12);
-  color: #ff8080;
-  border-color: rgba(255, 75, 75, 0.22);
-}
-
-.quickAction_success {
-  background: rgba(0, 220, 150, 0.1);
-  color: #00dc96;
-  border-color: rgba(0, 220, 150, 0.18);
-}
+/* The first primary action (+ Borrower / + Loan) reads as the main call to action. */
+.quickAction_primary { background: #ffffff; color: #062B57; border-color: #ffffff; }
+.quickAction_primary:hover { background: #EEF3FA; border-color: #EEF3FA; }
+.quickAction_danger,
+.quickAction_success { background: rgba(255, 255, 255, 0.05); color: var(--sb-text); }
 
 .quickActionBadge {
   display: inline-flex;
@@ -127,25 +94,18 @@
   justify-content: center;
   min-width: 18px;
   height: 18px;
-  padding: 0 var(--sp-1);
+  padding: 0 5px;
   border-radius: 999px;
-  background: #ef4444;
-  color: #fff;
-  font-size: var(--fs-xs);
-  font-weight: 700;
+  background: var(--brand-gold);
+  color: #241A05;
+  font-size: 11px;
+  font-weight: 800;
   line-height: 1;
 }
 
 /* ─── Navigation ─────────────────────────────────────────────────────────── */
-.nav {
-  display: grid;
-  gap: var(--sp-1);
-}
-
-.section {
-  display: grid;
-  gap: 2px;
-}
+.nav { display: grid; gap: var(--sp-4); }
+.section { display: grid; gap: 2px; }
 
 .sectionToggle {
   display: flex;
@@ -153,38 +113,29 @@
   justify-content: space-between;
   gap: var(--sp-3);
   width: 100%;
-  padding: var(--sp-1) var(--sp-3);
+  min-height: 24px;
+  padding: 2px var(--sp-3);
   border: none;
   background: transparent;
   cursor: pointer;
   border-radius: 8px;
-  transition: background 140ms ease;
+  box-shadow: none;
 }
 
-.sectionToggle:hover {
-  background: rgba(255, 255, 255, 0.03);
-}
+.sectionToggle:hover { background: transparent; }
+.sectionToggle:hover .sectionTitle { color: var(--sb-muted); }
 
 .sectionTitle {
-  color: var(--text-dim);
+  color: var(--sb-dim);
   font-size: var(--fs-xs);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.12em;
 }
 
-.sectionChevron {
-  font-size: var(--fs-base);
-  font-weight: 700;
-  color: var(--text-dim);
-  display: inline-block;
-}
+.sectionChevron { font-size: var(--fs-sm); color: var(--sb-dim); display: inline-block; }
 
-.sectionLinks {
-  display: grid;
-  gap: 2px;
-  overflow: hidden;
-}
+.sectionLinks { display: grid; gap: 2px; overflow: hidden; }
 
 /* ─── Nav links ──────────────────────────────────────────────────────────── */
 .link,
@@ -195,30 +146,25 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
-  padding: 5px var(--sp-4);
-  border-radius: var(--radius-md);
+  min-height: 36px;
+  padding: 6px var(--sp-3) 6px var(--sp-5);
+  border-radius: 10px;
   border: 1px solid transparent;
-  color: var(--text-muted);
+  color: var(--sb-muted);
   text-decoration: none;
   background: transparent;
-  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-  font-size: var(--fs-base);
-  min-height: 32px;
-  padding-top: var(--sp-2);
-  padding-bottom: var(--sp-2);
+  box-shadow: none;
+  font-size: var(--fs-md);
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
-.linkButton {
-  text-align: left;
-  cursor: pointer;
-}
+.linkButton { text-align: left; cursor: pointer; }
 
 .link:hover,
-.linkButton:hover {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.05);
-  color: var(--text);
-}
+.linkButton:hover { background: var(--sb-hover); color: #ffffff; }
+
+.link:focus-visible,
+.linkButton:focus-visible { outline: 2px solid var(--brand-gold); outline-offset: 1px; }
 
 .linkLabel {
   color: inherit;
@@ -228,100 +174,71 @@
   text-overflow: ellipsis;
 }
 
-.active {
-  border-color: rgba(0, 220, 150, 0.2);
-  background: rgba(0, 220, 150, 0.08);
-  color: var(--accent);
-  box-shadow: 0 0 12px rgba(0, 220, 150, 0.08);
-}
-
-.active .linkLabel {
-  color: var(--accent);
-}
+.active { background: var(--sb-active); color: #ffffff; }
+.active .linkLabel { color: #ffffff; font-weight: 700; }
 
 .activeRail {
   position: absolute;
   left: 6px;
-  top: 8px;
-  bottom: 8px;
+  top: 9px;
+  bottom: 9px;
   width: 3px;
   border-radius: 999px;
-  background: linear-gradient(180deg, var(--accent), var(--accent-gold));
-  box-shadow: 0 0 8px var(--accent-glow);
+  background: var(--brand-gold);
 }
 
-.expander {
-  font-size: var(--fs-base);
-  font-weight: 700;
-  color: var(--text-dim);
-  flex-shrink: 0;
-  display: inline-block;
-}
+.expander { font-size: var(--fs-sm); color: var(--sb-dim); flex-shrink: 0; display: inline-block; }
 
 /* ─── Nested children ────────────────────────────────────────────────────── */
 .nestedBlock { display: grid; gap: 2px; }
 
 .childLinks,
-.grandChildLinks {
-  display: grid;
-  gap: 2px;
-  overflow: hidden;
-}
+.grandChildLinks { display: grid; gap: 1px; overflow: hidden; }
 
 .childLinks {
-  margin-left: var(--sp-5);
-  padding-left: var(--sp-4);
-  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  margin: 2px 0 4px var(--sp-6);
+  padding-left: var(--sp-2);
+  border-left: 1px solid var(--sb-line);
 }
 
 .grandChildLinks { margin-left: var(--sp-4); }
 
 .childLink {
-  padding-top: var(--sp-2);
-  padding-bottom: var(--sp-2);
-  font-size: var(--fs-sm);
-  color: var(--text-dim);
+  min-height: 32px;
+  padding-left: var(--sp-4);
+  font-size: var(--fs-base);
+  color: var(--sb-muted);
 }
 
 /* ─── Profile footer ─────────────────────────────────────────────────────── */
 .profileCard {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(160deg, rgba(14, 25, 42, 0.95), rgba(10, 18, 32, 0.88));
-  box-shadow: var(--shadow-elev);
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
+  grid-template-columns: 34px minmax(0, 1fr);
   gap: var(--sp-3);
   align-items: center;
-  padding: var(--sp-2) var(--sp-3);
+  padding: var(--sp-3);
   margin-top: auto;
+  border-top: 1px solid var(--sb-line);
 }
 
 .profileAvatar {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
-  border-radius: var(--radius-md);
-  background: linear-gradient(135deg, var(--accent-strong), var(--accent));
-  color: #001a0d;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
   font-weight: 700;
-  font-size: var(--fs-xs);
-  letter-spacing: 0.04em;
+  font-size: var(--fs-sm);
   flex-shrink: 0;
-  box-shadow: 0 0 14px rgba(0, 220, 150, 0.3);
 }
 
-.profileName {
-  display: block;
-  color: var(--text);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-}
+.profileName { display: block; color: #ffffff; font-size: var(--fs-base); font-weight: 650; }
 
 .profileMeta {
   margin-top: 1px;
-  color: var(--text-dim);
+  color: var(--sb-dim);
   font-size: var(--fs-xs);
   white-space: nowrap;
   overflow: hidden;
@@ -334,7 +251,8 @@
 
 /* ─── Mobile ─────────────────────────────────────────────────────────────── */
 @media (max-width: 900px) {
-  .link, .linkButton { min-height: var(--control-h); font-size: var(--fs-md); }
+  .link, .linkButton { min-height: var(--control-h); }
+
   .sidebar {
     height: auto;
     position: fixed;
@@ -344,16 +262,16 @@
     box-shadow: var(--shadow-float);
     transform: translateX(-110%);
   }
+
   .open {
     width: min(300px, 82vw);
-    border-right: 1px solid var(--border);
-    padding: var(--sp-5) var(--sp-4) var(--sp-6);
+    padding: var(--sp-6) var(--sp-4);
     transform: translateX(0);
   }
+
   .closed {
     width: min(300px, 82vw);
-    border-right: 1px solid var(--border);
-    padding: var(--sp-5) var(--sp-4) var(--sp-6);
+    padding: var(--sp-6) var(--sp-4);
     transform: translateX(-110%);
   }
 }

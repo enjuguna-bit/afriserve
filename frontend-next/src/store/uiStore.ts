@@ -6,11 +6,11 @@ const THEME_STORAGE_KEY = 'ui_theme'
 
 function readStoredTheme(): Theme {
   if (typeof window === 'undefined') {
-    return 'dark'
+    return 'light'
   }
   const stored = window.localStorage.getItem(THEME_STORAGE_KEY)
-  // Default to dark unless explicitly set to light
-  return stored === 'light' ? 'light' : 'dark'
+  // Default to light (matches the Afriserve apps) unless dark was chosen.
+  return stored === 'dark' ? 'dark' : 'light'
 }
 
 function readInitialSidebarOpen(): boolean {

@@ -11,7 +11,7 @@
   border-radius: var(--radius-xl);
   background:
     radial-gradient(circle at top right, rgba(255, 197, 120, 0.18), transparent 28%),
-    linear-gradient(135deg, rgba(13, 23, 42, 0.98), rgba(9, 16, 30, 0.95));
+    linear-gradient(135deg, var(--surface-card), var(--surface-card));
   box-shadow: var(--shadow-card);
 }
 
@@ -90,7 +90,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: var(--sp-5);
-  background: rgba(14, 25, 44, 0.86);
+  background: var(--surface-soft);
 }
 
 .statTile span {
@@ -130,7 +130,7 @@
   padding: 0 var(--sp-5);
   border-radius: 999px;
   border: 1px solid rgba(32, 49, 73, 0.12);
-  background: rgba(14, 25, 44, 0.86);
+  background: var(--surface-soft);
   color: #5f6f84;
   font: inherit;
   cursor: pointer;
@@ -170,14 +170,14 @@
 .secondaryLink {
   border: 1px solid rgba(32, 49, 73, 0.16);
   color: var(--navy);
-  background: rgba(14, 25, 44, 0.90);
+  background: var(--surface-card);
   text-decoration: none;
 }
 
 .spotlightSection {
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  background: linear-gradient(135deg, rgba(255, 246, 232, 0.92), rgba(12, 22, 40, 0.97));
+  background: linear-gradient(135deg, rgba(255, 246, 232, 0.92), var(--surface-card));
   box-shadow: var(--shadow-card);
 }
 
@@ -331,7 +331,7 @@
   padding: var(--sp-6);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
-  background: rgba(14, 25, 44, 0.94);
+  background: var(--surface-card);
 }
 
 .actionGroupGrid {
@@ -347,7 +347,7 @@
 
 .infoCard {
   align-content: start;
-  background: linear-gradient(135deg, rgba(245, 248, 252, 0.98), rgba(14, 25, 44, 0.94));
+  background: linear-gradient(135deg, rgba(245, 248, 252, 0.98), var(--surface-card));
 }
 
 .blockerCard {
@@ -515,17 +515,17 @@
 
 .focusBannerInfo {
   border-left-color: var(--info-text);
-  background: linear-gradient(135deg, var(--info-bg), rgba(12, 22, 40, 0.80));
+  background: linear-gradient(135deg, var(--info-bg), var(--surface-soft));
 }
 
 .focusBannerWarn {
   border-left-color: var(--accent-gold);
-  background: linear-gradient(135deg, rgba(201, 153, 71, 0.08), rgba(12, 22, 40, 0.80));
+  background: linear-gradient(135deg, rgba(201, 153, 71, 0.08), var(--surface-soft));
 }
 
 .focusBannerDanger {
   border-left-color: var(--danger-text);
-  background: linear-gradient(135deg, var(--danger-bg), rgba(12, 22, 40, 0.80));
+  background: linear-gradient(135deg, var(--danger-bg), var(--surface-soft));
 }
 
 .focusBannerIcon {

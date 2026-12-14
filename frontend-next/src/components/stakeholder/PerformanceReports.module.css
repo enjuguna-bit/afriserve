@@ -78,7 +78,7 @@
 
 .card {
   position: relative;
-  background: rgba(14, 25, 41, 0.5);
+  background: var(--surface-soft);
   backdrop-filter: blur(12px);
   padding: var(--sp-7);
   border-radius: var(--radius-xl);
@@ -221,7 +221,7 @@
   color: rgba(255, 255, 255, 0.5);
   font-size: var(--fs-xs);
   font-weight: 700;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .statValue {
@@ -263,8 +263,8 @@
 .totalLabel {
   font-size: var(--fs-xs);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  text-transform: none;
+  letter-spacing: 0;
   opacity: 0.8;
   margin-bottom: var(--sp-1);
 }
@@ -345,6 +345,6 @@
    shared label style, so the value is read before its label on every screen. */
 .statValue { font-size: var(--fig-lg); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .totalValue { font-size: var(--fig-xl); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.statLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
-.statLabelDark { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
-.totalLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
+.statLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: 0; text-transform: none; color: var(--text-muted); }
+.statLabelDark { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: 0; text-transform: none; color: var(--text-muted); }
+.totalLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: 0; text-transform: none; color: var(--text-muted); }

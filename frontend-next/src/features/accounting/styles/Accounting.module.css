@@ -123,8 +123,8 @@
 .fieldLabel {
   font-size: var(--fs-xs);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--text-muted);
 }
 
@@ -231,8 +231,8 @@
 .kpiLabel {
   font-size: var(--fs-xs);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
+  text-transform: none;
+  letter-spacing: 0;
   color: var(--text-muted);
   margin-bottom: var(--sp-1);
 }
@@ -554,4 +554,4 @@
 /* Figure hierarchy (2026-12-13): figures use the shared --fig-* tokens, labels the
    shared label style, so the value is read before its label on every screen. */
 .kpiValue { font-size: var(--fig-lg); font-weight: var(--fig-weight); letter-spacing: var(--fig-tracking); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.kpiLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: var(--label-tracking); text-transform: uppercase; color: var(--text-muted); }
+.kpiLabel { font-size: var(--label-fs); font-weight: var(--label-weight); letter-spacing: 0; text-transform: none; color: var(--text-muted); }

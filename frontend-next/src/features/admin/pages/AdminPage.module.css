@@ -69,7 +69,7 @@
   border: 1px solid var(--border-soft);
   border-radius: 10px;
   padding: var(--sp-4);
-  background: rgba(12, 22, 40, 0.62);
+  background: var(--surface-soft);
 }
 
 .assignmentPreviewTitle {
@@ -147,7 +147,7 @@
   padding: var(--sp-4);
   border: 1px solid var(--border-soft);
   border-radius: 10px;
-  background: rgba(12, 22, 40, 0.62);
+  background: var(--surface-soft);
 }
 
 .roleEditor h3 {

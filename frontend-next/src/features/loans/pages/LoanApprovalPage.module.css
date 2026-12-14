@@ -12,7 +12,7 @@
   padding: var(--sp-5) var(--sp-6);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: linear-gradient(160deg, rgba(13, 23, 42, 0.97), rgba(9, 16, 30, 0.94));
+  background: linear-gradient(160deg, var(--surface-card), var(--surface-card));
 }
 
 .handoffCopy {
@@ -43,7 +43,7 @@
 
 .handoffPrimary {
   color: #fff;
-  background: linear-gradient(135deg, var(--accent-strong), var(--accent)); color: #001a0d;
+  background: var(--gradient-brand); color: var(--on-brand);
 }
 
 .handoffSecondary,

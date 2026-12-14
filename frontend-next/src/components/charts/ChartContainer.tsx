@@ -28,7 +28,7 @@ export const ChartContainer: React.FC<ChartContainerProps> = ({
     <div
       className={className}
       style={{
-        background: 'rgba(14, 25, 41, 0.5)',
+        background: 'var(--surface-soft)',
         backdropFilter: 'blur(12px)',
         border: '1px solid rgba(255, 255, 255, 0.07)',
         borderRadius: '20px',

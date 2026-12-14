@@ -7,7 +7,7 @@
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   position: relative;
   background:
-    radial-gradient(ellipse at top right, rgba(0, 220, 150, 0.04), transparent 32%),
+    radial-gradient(ellipse at top right, color-mix(in srgb, var(--accent) 4%, transparent), transparent 32%),
     radial-gradient(ellipse at bottom left, rgba(75, 156, 245, 0.03), transparent 28%),
     linear-gradient(180deg, var(--bg-mid) 0%, var(--bg-deep) 100%);
 }
