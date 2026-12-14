@@ -1,5 +1,18 @@
 package com.afriserve.stakeholder.ui.auth
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Alignment
+import com.afriserve.stakeholder.ui.brand.BrandButton
+import com.afriserve.stakeholder.ui.brand.BrandCard
+import com.afriserve.stakeholder.ui.brand.BrandColors
+import com.afriserve.stakeholder.ui.brand.BrandHeader
+import com.afriserve.stakeholder.ui.brand.BrandMark
+import com.afriserve.stakeholder.ui.brand.Tone
+import com.afriserve.stakeholder.ui.brand.TrustNote
+import com.afriserve.stakeholder.ui.brand.pullUp
+import com.afriserve.stakeholder.ui.brand.toneBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,26 +101,32 @@ fun LoginScreen(viewModel: LoginViewModel, notice: String?) {
             .verticalScroll(rememberScrollState())
             .imePadding(),
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .background(Brush.linearGradient(listOf(MidnightBlue, Color(0xFF3F2D0C))))
-                .statusBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 36.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("AFRISERVE STAKEHOLDERS", color = GoldOchre, style = MaterialTheme.typography.labelLarge)
-                Text("Income, cash flow and capital", color = Color.White, style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "Sign in with the account you use on the Afriserve web app.",
-                    color = Color.White.copy(alpha = 0.85f),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+        BrandHeader(bottomSpace = 72.dp) {
+            Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BrandMark(size = 52.dp)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("AFRISERVE", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                    Text("Stakeholders", style = MaterialTheme.typography.bodySmall, color = BrandColors.GoldSoft)
+                }
             }
+            Spacer(Modifier.height(22.dp))
+            Text("Income, cash flow and capital", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+            Text(
+                "Sign in with the account you use on the Afriserve web app.",
+                color = Color.White.copy(alpha = 0.78f),
+                style = MaterialTheme.typography.bodyLarge,
+            )
         }
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        BrandCard(
+            Modifier.padding(horizontal = 16.dp).pullUp(48.dp),
+            elevated = true,
+            contentPadding = PaddingValues(20.dp),
+            spacing = 14.dp,
+        ) {
             notice?.let {
-                Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(14.dp)) {
+                Surface(color = toneBackground(Tone.Info), shape = RoundedCornerShape(14.dp)) {
                     Text(it, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -117,6 +136,7 @@ fun LoginScreen(viewModel: LoginViewModel, notice: String?) {
                 label = { Text("Work e-mail") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
@@ -134,27 +154,20 @@ fun LoginScreen(viewModel: LoginViewModel, notice: String?) {
                         )
                     }
                 },
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             viewModel.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-            Button(
-                onClick = viewModel::signIn,
-                enabled = !viewModel.busy,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) {
-                if (viewModel.busy) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                } else {
-                    Text("Sign in")
-                }
-            }
-            Spacer(Modifier.height(4.dp))
+            BrandButton("Sign in", onClick = viewModel::signIn, loading = viewModel.busy)
             Text(
                 "Forgot your password? Ask an administrator to reset it, or use \"Forgot password\" on the web app.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        TrustNote(
+            "Encrypted connection · signs out after 5 minutes away",
+            Modifier.padding(horizontal = 28.dp, vertical = 20.dp),
+        )
     }
 }

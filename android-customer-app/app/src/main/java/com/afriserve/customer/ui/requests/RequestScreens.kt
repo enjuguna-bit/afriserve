@@ -1,5 +1,7 @@
 package com.afriserve.customer.ui.requests
 
+import com.afriserve.customer.ui.brand.BrandTopBar
+import com.afriserve.customer.ui.brand.ScreenHeader
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -131,7 +133,7 @@ fun RequestsScreen(viewModel: RequestsViewModel, refreshKey: Int, onApply: () ->
     LaunchedEffect(refreshKey) { if (refreshKey > 0) viewModel.load() }
     var confirmCancel by remember { mutableStateOf<LoanRequestDto?>(null) }
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Applications") }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)) },
+        topBar = { ScreenHeader("Applications", eyebrow = "Repeat loans", subtitle = "Track every request from officer to release", bottomSpace = 22.dp) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         Column(Modifier.padding(padding)) {
@@ -311,11 +313,7 @@ fun ApplyScreen(viewModel: ApplyViewModel, onBack: () -> Unit, onSubmitted: () -
     LaunchedEffect(viewModel.submitted) { if (viewModel.submitted != null) onSubmitted() }
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Apply for a loan") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+            BrandTopBar("Apply for a loan", onBack = onBack, subtitle = "Reviewed by your officer and branch manager")
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->

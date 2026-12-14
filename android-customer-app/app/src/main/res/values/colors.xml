@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <color name="green_900">#1B3A2D</color>
-  <color name="brand_background">#F5F8F3</color>
+  <color name="brand_background">#F3F5F9</color>
+  <color name="brand_navy">#062B57</color>
 </resources>

@@ -1,5 +1,20 @@
 package com.afriserve.loanofficer.presentation.screen
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.graphics.Color
+import com.afriserve.loanofficer.core.ui.brand.BrandButton
+import com.afriserve.loanofficer.core.ui.brand.BrandCard
+import com.afriserve.loanofficer.core.ui.brand.BrandColors
+import com.afriserve.loanofficer.core.ui.brand.BrandHeader
+import com.afriserve.loanofficer.core.ui.brand.BrandMark
+import com.afriserve.loanofficer.core.ui.brand.Tone
+import com.afriserve.loanofficer.core.ui.brand.TrustNote
+import com.afriserve.loanofficer.core.ui.brand.pullUp
+import com.afriserve.loanofficer.core.ui.brand.toneBackground
+import com.afriserve.loanofficer.core.ui.brand.toneColor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -66,184 +81,113 @@ fun LoginScreen(
         visible = true
     }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.0f to MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                        0.45f to MaterialTheme.colorScheme.background,
-                        1.0f to MaterialTheme.colorScheme.secondary.copy(alpha = 0.07f),
-                    ),
-                ),
-            ),
+            .background(MaterialTheme.colorScheme.background)
+            .verticalScroll(rememberScrollState())
+            .imePadding(),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(400)) + slideInVertically(tween(400)) { -40 },
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    tonalElevation = 0.dp,
-                    color = MaterialTheme.colorScheme.surface,
-                    shadowElevation = 0.dp,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(28.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        AfriserveLogo(
-                            modifier = Modifier
-                                .fillMaxWidth(0.55f)
-                                .height(80.dp),
-                        )
-                        StatusPill(
-                            label = "Field Officer Workspace",
-                            backgroundColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                        )
-                        Text(
-                            text = "Onboard clients from the field",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = TextAlign.Center,
-                        )
-                        Text(
-                            text = "Biometric-ready, offline-resilient and tenant-aware. Uses the same credentials as the Afriserve web system.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
+        BrandHeader(bottomSpace = 72.dp) {
+            Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BrandMark(size = 52.dp)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("AFRISERVE", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                    Text("Loan Officer", style = MaterialTheme.typography.bodySmall, color = BrandColors.GoldSoft)
                 }
             }
-
+            Spacer(Modifier.height(22.dp))
             AnimatedVisibility(
                 visible = visible,
-                enter = fadeIn(tween(500, delayMillis = 100)) + slideInVertically(tween(500, delayMillis = 100)) { 40 },
+                enter = fadeIn(tween(350)) + slideInVertically(tween(350)) { 24 },
             ) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    tonalElevation = 4.dp,
-                    color = MaterialTheme.colorScheme.surface,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(22.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Text(
-                            text = "Officer sign-in",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-
-                        OutlinedTextField(
-                            value = state.email,
-                            onValueChange = onEmailChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Work email") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            shape = RoundedCornerShape(12.dp),
-                        )
-
-                        OutlinedTextField(
-                            value = state.password,
-                            onValueChange = onPasswordChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Password") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            visualTransformation = if (passwordVisible) {
-                                VisualTransformation.None
-                            } else {
-                                PasswordVisualTransformation()
-                            },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            trailingIcon = {
-                                IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                    Icon(
-                                        imageVector = if (passwordVisible) {
-                                            Icons.Outlined.VisibilityOff
-                                        } else {
-                                            Icons.Outlined.Visibility
-                                        },
-                                        contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                                    )
-                                }
-                            },
-                        )
-
-                        OutlinedTextField(
-                            value = state.tenantId,
-                            onValueChange = onTenantIdChange,
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Tenant ID") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            supportingText = {
-                                Text(
-                                    "Default for this build: ${BuildConfig.DEFAULT_TENANT_ID}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            },
-                        )
-
-                        state.error?.let { error ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.errorContainer,
-                            ) {
-                                Text(
-                                    text = error,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onErrorContainer,
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        Button(
-                            onClick = onLoginClicked,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp),
-                            enabled = !state.isLoading,
-                            shape = RoundedCornerShape(14.dp),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                        ) {
-                            if (state.isLoading) {
-                                CircularProgressIndicator(
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                            } else {
-                                Text(
-                                    text = "Open officer workspace",
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                            }
-                        }
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Onboard clients from the field", color = Color.White, style = MaterialTheme.typography.headlineMedium)
+                    Text(
+                        "Works offline and syncs when you have signal. Use the same account as the Afriserve web system.",
+                        color = Color.White.copy(alpha = 0.78f),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                 }
             }
         }
+
+        BrandCard(
+            Modifier.padding(horizontal = 16.dp).pullUp(48.dp),
+            elevated = true,
+            contentPadding = PaddingValues(20.dp),
+            spacing = 14.dp,
+        ) {
+            Text("Officer sign-in", style = MaterialTheme.typography.titleLarge)
+
+            OutlinedTextField(
+                value = state.email,
+                onValueChange = onEmailChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Work email") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                shape = RoundedCornerShape(14.dp),
+            )
+
+            OutlinedTextField(
+                value = state.password,
+                onValueChange = onPasswordChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Password") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                trailingIcon = {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(
+                            imageVector = if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                        )
+                    }
+                },
+            )
+
+            OutlinedTextField(
+                value = state.tenantId,
+                onValueChange = onTenantIdChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Organisation ID") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                supportingText = {
+                    Text(
+                        "Default for this build: ${BuildConfig.DEFAULT_TENANT_ID}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+
+            state.error?.let { error ->
+                Surface(shape = RoundedCornerShape(12.dp), color = toneBackground(Tone.Negative)) {
+                    Text(
+                        text = error,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = toneColor(Tone.Negative),
+                    )
+                }
+            }
+
+            BrandButton(
+                text = "Open officer workspace",
+                onClick = onLoginClicked,
+                loading = state.isLoading,
+            )
+        }
+
+        TrustNote(
+            "Encrypted connection · fingerprint lock after 2 minutes away",
+            Modifier.padding(horizontal = 28.dp, vertical = 20.dp),
+        )
     }
 }

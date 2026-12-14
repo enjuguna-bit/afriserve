@@ -40,6 +40,13 @@ import androidx.compose.ui.unit.dp
 import com.afriserve.customer.core.StepState
 import com.afriserve.customer.core.TimelineStep
 import com.afriserve.customer.core.humanize
+import com.afriserve.customer.ui.brand.BrandCard
+import com.afriserve.customer.ui.brand.EmptyState
+import com.afriserve.customer.ui.brand.Figures
+import com.afriserve.customer.ui.brand.SectionHeader
+import com.afriserve.customer.ui.brand.SkeletonScreen
+import com.afriserve.customer.ui.brand.StatusChip
+import com.afriserve.customer.ui.brand.Tone
 
 @Composable
 fun SectionCard(
@@ -47,65 +54,53 @@ fun SectionCard(
     containerColor: Color = MaterialTheme.colorScheme.surface,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
-    }
+    BrandCard(modifier = modifier, containerColor = containerColor, content = content)
 }
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = modifier.padding(top = 8.dp, bottom = 2.dp),
-    )
+    SectionHeader(text, modifier)
 }
 
 @Composable
 fun InfoRow(label: String, value: String, modifier: Modifier = Modifier, emphasize: Boolean = false) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(12.dp))
         Text(
             value,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (emphasize) FontWeight.Bold else FontWeight.Medium,
+            style = (if (emphasize) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium).merge(Figures),
+            fontWeight = if (emphasize) FontWeight.Bold else FontWeight.SemiBold,
             textAlign = TextAlign.End,
         )
     }
 }
 
+fun statusTone(status: String): Tone = when (status.lowercase()) {
+    "active", "disbursed", "paid", "approved", "awaiting_disbursement", "verified", "closed" -> Tone.Positive
+    "overdue", "rejected", "declined", "written_off" -> Tone.Negative
+    "cancelled" -> Tone.Neutral
+    "restructured" -> Tone.Accent
+    else -> Tone.Warning
+}
+
+fun statusLabel(status: String): String = when (status.lowercase()) {
+    "closed" -> "Fully repaid"
+    "pending_approval" -> "Awaiting approval"
+    "officer_review", "submitted" -> "With your officer"
+    "manager_approval", "recommended" -> "With branch manager"
+    "awaiting_disbursement" -> "Approved"
+    else -> humanize(status)
+}
+
 @Composable
 fun StatusPill(status: String, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    val (background, foreground) = when (status.lowercase()) {
-        "active", "disbursed", "paid", "approved", "awaiting_disbursement", "verified" -> scheme.secondaryContainer to scheme.onSecondaryContainer
-        "overdue", "rejected", "declined", "written_off" -> scheme.errorContainer to scheme.onErrorContainer
-        "closed", "cancelled" -> scheme.surfaceVariant to scheme.onSurfaceVariant
-        else -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-    }
-    val label = when (status.lowercase()) {
-        "closed" -> "Fully repaid"
-        "pending_approval" -> "Awaiting approval"
-        "officer_review" -> "With your officer"
-        "manager_approval" -> "With branch manager"
-        "awaiting_disbursement" -> "Approved"
-        else -> humanize(status)
-    }
-    Surface(color = background, contentColor = foreground, shape = RoundedCornerShape(50), modifier = modifier) {
-        Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
-    }
+    StatusChip(statusLabel(status), statusTone(status), modifier)
 }
 
 @Composable
 fun LoadingState(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    SkeletonScreen(modifier, withHeader = false)
 }
 
 @Composable
@@ -117,20 +112,8 @@ fun MessageState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    Column(
-        modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(48.dp))
-        Spacer(Modifier.height(12.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(6.dp))
-        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(16.dp))
-            OutlinedButton(onClick = onAction) { Text(actionLabel) }
-        }
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        EmptyState(title = title, message = message, icon = icon, actionLabel = actionLabel, onAction = onAction)
     }
 }
 
@@ -147,7 +130,7 @@ fun Timeline(steps: List<TimelineStep>, modifier: Modifier = Modifier) {
             }
             Row(verticalAlignment = Alignment.Top) {
                 Box(
-                    Modifier.size(28.dp).clip(CircleShape).background(tint.copy(alpha = 0.12f)),
+                    Modifier.size(30.dp).clip(CircleShape).background(tint.copy(alpha = if (step.state == StepState.PENDING) 0.08f else 0.14f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))

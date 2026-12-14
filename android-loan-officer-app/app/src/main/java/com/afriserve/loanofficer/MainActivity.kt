@@ -2,7 +2,12 @@ package com.afriserve.loanofficer
 
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
+import com.afriserve.loanofficer.core.ui.brand.BrandNavigationBar
+import com.afriserve.loanofficer.core.ui.brand.brandNavItemColors
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
@@ -94,7 +99,11 @@ private const val WORKSPACE_INACTIVITY_TIMEOUT_MS = 2 * 60 * 1000L
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Screens open on the navy brand header or navy top bar, so status-bar icons stay light.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
         val app = application as AfriserveLoanOfficerApp
         setContent {
             AfriserveOfficerTheme {
@@ -260,18 +269,28 @@ private fun OfficerApp(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
+            Column {
+                OfflineBanner(
+                    visible = session != null && !isOnline,
+                    pendingSync = dashboardSnapshot?.pendingSync ?: 0,
+                    modifier = if (showTabs) Modifier else Modifier.navigationBarsPadding(),
+                )
             if (showTabs) {
-                NavigationBar {
+                BrandNavigationBar {
                     topLevelTabs.forEach { tab ->
                         NavigationBarItem(
                             selected = currentRoute == tab.route,
                             onClick = { openTab(tab.route) },
                             icon = { Icon(tab.icon, contentDescription = null) },
                             label = { Text(tab.label) },
+                            colors = brandNavItemColors(),
                         )
                     }
                 }
+            }
             }
         },
     ) { innerPadding ->
@@ -281,10 +300,6 @@ private fun OfficerApp(
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
         ) {
-            OfflineBanner(
-                visible = session != null && !isOnline,
-                pendingSync = dashboardSnapshot?.pendingSync ?: 0,
-            )
             NavHost(
                 navController = navController,
                 startDestination = if (session != null) DASHBOARD_ROUTE else LOGIN_ROUTE,

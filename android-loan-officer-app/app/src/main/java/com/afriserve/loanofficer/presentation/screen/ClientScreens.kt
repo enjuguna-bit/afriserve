@@ -1,5 +1,8 @@
 package com.afriserve.loanofficer.presentation.screen
 
+import com.afriserve.loanofficer.core.ui.brand.ScreenHeader
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import com.afriserve.loanofficer.core.ui.brand.brandTopAppBarColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -75,9 +78,8 @@ fun ClientsScreen(
     onOpenClient: (Long) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp)) {
-            Text("Clients", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(12.dp))
+        ScreenHeader(title = "Clients", eyebrow = "Field book", subtitle = "Search your branch's clients", bottomSpace = 20.dp)
+        Column(modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 8.dp)) {
             OutlinedTextField(
                 value = state.query,
                 onValueChange = onQueryChange,
@@ -93,6 +95,7 @@ fun ClientsScreen(
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(unfocusedContainerColor = MaterialTheme.colorScheme.surface, focusedContainerColor = MaterialTheme.colorScheme.surface),
             )
         }
         if (state.isLoading) {
@@ -156,6 +159,7 @@ fun ClientDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = brandTopAppBarColors(),
                 title = { Text(client?.fullName ?: "Client") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

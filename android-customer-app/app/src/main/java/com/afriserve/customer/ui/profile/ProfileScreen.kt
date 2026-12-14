@@ -1,5 +1,6 @@
 package com.afriserve.customer.ui.profile
 
+import com.afriserve.customer.ui.brand.ScreenHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -104,7 +105,7 @@ fun ProfileScreen(viewModel: ProfileViewModel) {
     var showPinDialog by remember { mutableStateOf(false) }
     var confirmForget by remember { mutableStateOf(false) }
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Profile") }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)) },
+        topBar = { ScreenHeader("Profile", eyebrow = "Account", subtitle = "Your details, security and support", bottomSpace = 22.dp) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         when (val state = viewModel.state) {

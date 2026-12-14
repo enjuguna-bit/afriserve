@@ -1,5 +1,10 @@
 package com.afriserve.loanofficer.presentation.component
 
+import androidx.compose.foundation.layout.PaddingValues
+import com.afriserve.loanofficer.core.ui.brand.BrandCard
+import com.afriserve.loanofficer.core.ui.brand.IconBadge
+import com.afriserve.loanofficer.core.ui.brand.MoneyLarge
+import com.afriserve.loanofficer.core.ui.brand.Tone
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,60 +35,35 @@ fun MetricCard(
     icon: ImageVector? = null,
     highlight: Boolean = false,
 ) {
-    val containerColor = if (highlight) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
-    val onContainerColor = if (highlight) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-    Card(
+    BrandCard(
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        elevated = highlight,
+        contentPadding = PaddingValues(16.dp),
+        spacing = 8.dp,
     ) {
-        Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                icon?.let {
-                    Icon(
-                        imageVector = it,
-                        contentDescription = null,
-                        tint = onContainerColor.copy(alpha = 0.7f),
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = onContainerColor.copy(alpha = 0.8f),
-                )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            icon?.let {
+                IconBadge(it, tone = if (highlight) Tone.Info else Tone.Neutral, size = 32.dp)
+                Spacer(modifier = Modifier.width(10.dp))
             }
             Text(
-                text = value,
-                style = MaterialTheme.typography.headlineMedium,
-                color = if (highlight) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-            )
-            Text(
-                text = supportingText,
-                style = MaterialTheme.typography.bodySmall,
-                color = onContainerColor.copy(alpha = 0.6f),
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
             )
         }
+        Text(
+            text = value,
+            style = MoneyLarge,
+            color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
+        Text(
+            text = supportingText,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

@@ -1,5 +1,20 @@
 package com.afriserve.loanofficer.presentation.screen
 
+import androidx.compose.ui.graphics.Color
+import java.time.ZoneId
+import com.afriserve.loanofficer.core.ui.brand.Avatar
+import com.afriserve.loanofficer.core.ui.brand.BrandButton
+import com.afriserve.loanofficer.core.ui.brand.BrandCard
+import com.afriserve.loanofficer.core.ui.brand.BrandColors
+import com.afriserve.loanofficer.core.ui.brand.BrandHeader
+import com.afriserve.loanofficer.core.ui.brand.IconBadge
+import com.afriserve.loanofficer.core.ui.brand.MoneyLarge
+import com.afriserve.loanofficer.core.ui.brand.Tone
+import com.afriserve.loanofficer.core.ui.brand.pullUp
+import com.afriserve.loanofficer.core.ui.brand.toneBackground
+import com.afriserve.loanofficer.core.ui.brand.toneColor
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -117,69 +132,39 @@ fun DashboardScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 32.dp),
+        contentPadding = PaddingValues(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
             Header(state = state, isOnline = isOnline)
         }
 
+        item {
+            BrandCard(Modifier.padding(horizontal = 20.dp).pullUp(48.dp), elevated = true, spacing = 14.dp) {
+                BrandButton(
+                    text = "Onboard a new client",
+                    onClick = onCreateDraft,
+                    enabled = !state.isLoading,
+                    icon = Icons.Outlined.PersonAdd,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    BrandQuickAction(Icons.Outlined.PersonSearch, "Find client", onFindClient, Modifier.weight(1f))
+                    BrandQuickAction(Icons.Outlined.AccountBalanceWallet, "Portfolio", onOpenPortfolio, Modifier.weight(1f))
+                    BrandQuickAction(Icons.Outlined.Inbox, "Customer requests", onOpenCustomerRequests, Modifier.weight(1f))
+                }
+            }
+        }
+
         state.error?.takeIf { it.isNotBlank() }?.let { error ->
-            item { Notice(text = error, isError = true) }
+            item { Box(Modifier.padding(horizontal = 20.dp)) { Notice(text = error, isError = true) } }
         }
         state.bannerMessage?.takeIf { it.isNotBlank() }?.let { message ->
-            item { Notice(text = message, isError = false) }
+            item { Box(Modifier.padding(horizontal = 20.dp)) { Notice(text = message, isError = false) } }
         }
 
+        item { SectionTitle("Today", Modifier.padding(horizontal = 20.dp)) }
         item {
-            Button(
-                onClick = onCreateDraft,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(60.dp),
-                shape = RoundedCornerShape(18.dp),
-                enabled = !state.isLoading,
-            ) {
-                Icon(Icons.Outlined.PersonAdd, contentDescription = null)
-                Text(
-                    "Onboard a new client",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(start = 10.dp),
-                )
-            }
-        }
-
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                QuickAction(
-                    icon = Icons.Outlined.PersonSearch,
-                    label = "Find a client",
-                    onClick = onFindClient,
-                    modifier = Modifier.weight(1f),
-                )
-                QuickAction(
-                    icon = Icons.Outlined.AccountBalanceWallet,
-                    label = "My portfolio",
-                    onClick = onOpenPortfolio,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                QuickAction(
-                    icon = Icons.Outlined.Inbox,
-                    label = "Customer loan requests",
-                    onClick = onOpenCustomerRequests,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-
-        item { SectionTitle("Today") }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 MetricRow {
                     MetricCard(
                         title = "Completed",
@@ -219,6 +204,7 @@ fun DashboardScreen(
 
         item {
             SectionTitle(
+                modifier = Modifier.padding(horizontal = 20.dp),
                 text = "Continue where you left off",
                 trailing = if (state.dashboard.clearableDrafts > 0) {
                     { TextButton(onClick = { showClearDraftsDialog = true }) { Text("Clear") } }
@@ -229,25 +215,21 @@ fun DashboardScreen(
         }
         if (state.dashboard.recentDrafts.isEmpty()) {
             item {
-                Notice(
+                Box(Modifier.padding(horizontal = 20.dp)) { Notice(
                     text = "No drafts in progress. Onboardings you start are saved here, even without signal.",
                     isError = false,
                     muted = true,
-                )
+                ) }
             }
         } else {
             items(state.dashboard.recentDrafts, key = { it.localId }) { draft ->
-                DraftCard(draft = draft, onClick = { onOpenDraft(draft.localId) })
+                Box(Modifier.padding(horizontal = 20.dp)) { DraftCard(draft = draft, onClick = { onOpenDraft(draft.localId) }) }
             }
         }
 
-        item { SectionTitle("Security") }
+        item { SectionTitle("Security", Modifier.padding(horizontal = 20.dp)) }
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-            ) {
+            BrandCard(Modifier.padding(horizontal = 20.dp), contentPadding = PaddingValues(0.dp), spacing = 0.dp) {
                 Column {
                     Row(
                         modifier = Modifier
@@ -275,7 +257,7 @@ fun DashboardScreen(
                             enabled = biometricAvailable,
                         )
                     }
-                    HorizontalDivider()
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -297,44 +279,53 @@ fun DashboardScreen(
 private fun Header(state: DashboardUiState, isOnline: Boolean) {
     val officer = state.officer
     val firstName = officer?.fullName?.trim()?.substringBefore(' ')?.ifBlank { null } ?: "Officer"
-    val greeting = when (LocalTime.now().hour) {
+    val greeting = when (LocalTime.now(ZoneId.of("Africa/Nairobi")).hour) {
         in 0..11 -> "Good morning"
         in 12..16 -> "Good afternoon"
         else -> "Good evening"
     }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(52.dp)
-                .background(MaterialTheme.colorScheme.primary, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = initials(officer?.fullName),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onPrimary,
-                fontWeight = FontWeight.Bold,
-            )
+    BrandHeader(bottomSpace = 68.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Avatar(officer?.fullName ?: "Afriserve Officer", size = 48.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(greeting, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f))
+                Text(firstName, style = MaterialTheme.typography.titleLarge, color = Color.White)
+            }
+            Row(
+                Modifier.background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(8.dp).background(if (isOnline) BrandColors.Mint else BrandColors.Gold, CircleShape))
+                Spacer(Modifier.width(6.dp))
+                Text(if (isOnline) "Online" else "Offline", style = MaterialTheme.typography.labelMedium, color = Color.White)
+            }
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(greeting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(firstName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(
-                listOfNotNull(officer?.role?.let(::humanize), officer?.branchId?.let { "Branch $it" }).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        StatusPill(
-            label = if (isOnline) "Online" else "Offline",
-            backgroundColor = if (isOnline) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = if (isOnline) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onTertiaryContainer,
+        Spacer(Modifier.height(16.dp))
+        Text(
+            listOfNotNull("LOAN OFFICER WORKSPACE", officer?.role?.let(::humanize)?.uppercase()).distinct().joinToString(" · "),
+            style = MaterialTheme.typography.labelSmall,
+            color = BrandColors.GoldSoft,
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+            HeaderFigure(state.dashboard.completedToday.toString(), "completed today")
+            HeaderFigure(state.dashboard.pendingOnboardings.toString(), "need follow-up")
+            HeaderFigure(state.dashboard.pendingSync.toString(), "to upload")
+        }
     }
+}
+
+@Composable
+private fun HeaderFigure(value: String, label: String) {
+    Column {
+        Text(value, style = MoneyLarge, color = Color.White)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.72f))
+    }
+}
+
+@Composable
+private fun BrandQuickAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    com.afriserve.loanofficer.core.ui.brand.QuickAction(icon, label, onClick, modifier)
 }
 
 @Composable
@@ -362,26 +353,13 @@ private fun QuickAction(
 @Composable
 private fun DraftCard(draft: OnboardingDraftSummary, onClick: () -> Unit) {
     val totalSteps = OnboardingStep.entries.size
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (draft.status == DraftLifecycleStatus.FAILED) {
-                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
-            } else {
-                MaterialTheme.colorScheme.surface
-            },
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    ) {
+    BrandCard(onClick = onClick, contentPadding = PaddingValues(0.dp), spacing = 0.dp) {
         Row(
             modifier = Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
+            IconBadge(
                 if (draft.status == DraftLifecycleStatus.SYNCED || draft.status == DraftLifecycleStatus.COMPLETED) {
                     Icons.Outlined.CloudDone
                 } else if (draft.status == DraftLifecycleStatus.FAILED) {
@@ -389,14 +367,16 @@ private fun DraftCard(draft: OnboardingDraftSummary, onClick: () -> Unit) {
                 } else {
                     Icons.Outlined.EditNote
                 },
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tone = when (draft.status) {
+                    DraftLifecycleStatus.FAILED -> Tone.Negative
+                    DraftLifecycleStatus.SYNCED, DraftLifecycleStatus.COMPLETED -> Tone.Positive
+                    else -> Tone.Info
+                },
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     draft.customerName.ifBlank { "Unnamed client" },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -416,26 +396,13 @@ private fun DraftCard(draft: OnboardingDraftSummary, onClick: () -> Unit) {
 
 @Composable
 private fun Notice(text: String, isError: Boolean, muted: Boolean = false) {
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = when {
-                isError -> MaterialTheme.colorScheme.errorContainer
-                muted -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                else -> MaterialTheme.colorScheme.secondaryContainer
-            },
-        ),
-    ) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(16.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = when {
-                isError -> MaterialTheme.colorScheme.onErrorContainer
-                muted -> MaterialTheme.colorScheme.onSurfaceVariant
-                else -> MaterialTheme.colorScheme.onSecondaryContainer
-            },
-        )
+    val tone = when {
+        isError -> Tone.Negative
+        muted -> Tone.Neutral
+        else -> Tone.Positive
+    }
+    BrandCard(containerColor = toneBackground(tone)) {
+        Text(text = text, style = MaterialTheme.typography.bodyMedium, color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else toneColor(tone))
     }
 }
 

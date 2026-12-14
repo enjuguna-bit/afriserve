@@ -1,5 +1,7 @@
 package com.afriserve.loanofficer.presentation.screen
 
+import com.afriserve.loanofficer.core.ui.brand.ScreenHeader
+import com.afriserve.loanofficer.core.ui.brand.brandTopAppBarColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -62,21 +64,22 @@ fun PortfolioScreen(
     onOpenLoan: (Long) -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 20.dp, end = 8.dp, top = 20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Portfolio", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            IconButton(onClick = onRefresh) { Icon(Icons.Outlined.Refresh, contentDescription = "Refresh") }
-        }
+        ScreenHeader(
+            title = "Portfolio",
+            eyebrow = "My loans",
+            subtitle = "Balances, arrears and collections",
+            bottomSpace = 20.dp,
+            trailing = {
+                IconButton(onClick = onRefresh) {
+                    Icon(Icons.Outlined.Refresh, contentDescription = "Refresh", tint = androidx.compose.ui.graphics.Color.White)
+                }
+            },
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             PortfolioFilter.entries.forEach { filter ->
@@ -173,6 +176,7 @@ fun LoanDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = brandTopAppBarColors(),
                 title = { Text("Loan #${state.loanId}") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

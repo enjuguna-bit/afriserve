@@ -1,5 +1,6 @@
 package com.afriserve.loanofficer.presentation.screen
 
+import com.afriserve.loanofficer.core.ui.brand.brandTopAppBarColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -121,6 +122,7 @@ fun CustomerRequestsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = brandTopAppBarColors(),
                 title = { Text("Customer loan requests") },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back") }

@@ -1,5 +1,8 @@
 package com.afriserve.customer.ui.loans
 
+import com.afriserve.customer.ui.brand.BrandCard
+import com.afriserve.customer.ui.brand.BrandTopBar
+import com.afriserve.customer.ui.brand.ScreenHeader
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -89,7 +92,7 @@ class LoanDetailViewModel(private val repository: CustomerRepository, private va
 @Composable
 fun LoansScreen(viewModel: LoansViewModel, onOpenLoan: (Long) -> Unit) {
     Scaffold(
-        topBar = { TopAppBar(title = { Text("My loans") }, colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)) },
+        topBar = { ScreenHeader("My loans", eyebrow = "Afriserve", subtitle = "Balances, schedules and payments", bottomSpace = 22.dp) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         Column(Modifier.padding(padding)) {
@@ -101,7 +104,7 @@ fun LoansScreen(viewModel: LoansViewModel, onOpenLoan: (Long) -> Unit) {
                 } else {
                     PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::load, modifier = Modifier.fillMaxSize()) {
                         LazyColumn(
-                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxSize(),
                         ) {
@@ -116,7 +119,7 @@ fun LoansScreen(viewModel: LoansViewModel, onOpenLoan: (Long) -> Unit) {
 
 @Composable
 private fun LoanCard(loan: LoanDto, onClick: () -> Unit) {
-    SectionCard(Modifier.clickable(onClick = onClick)) {
+    BrandCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(formatKes(loan.principal), style = MaterialTheme.typography.titleMedium)
@@ -144,13 +147,7 @@ private fun LoanCard(loan: LoanDto, onClick: () -> Unit) {
 fun LoanDetailScreen(viewModel: LoanDetailViewModel, onBack: () -> Unit) {
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Loan details") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+            BrandTopBar("Loan details", onBack = onBack)
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
@@ -170,7 +167,7 @@ fun LoanDetailScreen(viewModel: LoanDetailViewModel, onBack: () -> Unit) {
 private fun LoanDetailContent(detail: LoanDetailResponse) {
     val loan = detail.loan
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {

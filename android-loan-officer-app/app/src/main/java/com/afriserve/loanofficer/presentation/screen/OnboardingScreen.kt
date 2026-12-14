@@ -1,5 +1,6 @@
 package com.afriserve.loanofficer.presentation.screen
 
+import com.afriserve.loanofficer.core.ui.brand.brandTopAppBarColors
 import android.Manifest
 import android.content.Context
 import android.net.Uri
@@ -219,6 +220,7 @@ fun OnboardingScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = brandTopAppBarColors(),
                 title = {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -233,7 +235,7 @@ fun OnboardingScreen(
                             Text(
                                 text = draft.identity.fullName.ifBlank { "Draft ${draft.localId.take(8)}" },
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f),
                             )
                         }
                     }

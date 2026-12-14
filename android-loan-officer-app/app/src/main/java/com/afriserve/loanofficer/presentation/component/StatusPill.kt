@@ -1,5 +1,11 @@
 package com.afriserve.loanofficer.presentation.component
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,15 +27,19 @@ fun StatusPill(
     contentColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    Box(
+    Row(
         modifier = modifier
             .background(backgroundColor, RoundedCornerShape(999.dp))
-            .padding(PaddingValues(horizontal = 12.dp, vertical = 8.dp)),
+            .padding(PaddingValues(horizontal = 10.dp, vertical = 5.dp)),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(Modifier.size(6.dp).background(contentColor, CircleShape))
+        Spacer(Modifier.width(6.dp))
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
+            text = label.lowercase().replaceFirstChar { it.uppercase() },
+            style = MaterialTheme.typography.labelMedium,
             color = contentColor,
+            maxLines = 1,
         )
     }
 }

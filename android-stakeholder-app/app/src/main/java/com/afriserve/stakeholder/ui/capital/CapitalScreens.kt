@@ -1,5 +1,32 @@
 package com.afriserve.stakeholder.ui.capital
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.outlined.TrendingDown
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import com.afriserve.stakeholder.core.share
+import com.afriserve.stakeholder.ui.brand.BrandCard
+import com.afriserve.stakeholder.ui.brand.BrandColors
+import com.afriserve.stakeholder.ui.brand.EmptyState
+import com.afriserve.stakeholder.ui.brand.IconBadge
+import com.afriserve.stakeholder.ui.brand.ListRow
+import com.afriserve.stakeholder.ui.brand.MoneyLarge
+import com.afriserve.stakeholder.ui.brand.RowDivider
+import com.afriserve.stakeholder.ui.brand.ScreenHeader
+import com.afriserve.stakeholder.ui.brand.SectionHeader
+import com.afriserve.stakeholder.ui.brand.SkeletonBlock
+import com.afriserve.stakeholder.ui.brand.Tone
+import com.afriserve.stakeholder.ui.brand.ValueBar
+import com.afriserve.stakeholder.ui.brand.pullUp
+import com.afriserve.stakeholder.ui.brand.toneBackground
+import com.afriserve.stakeholder.ui.brand.toneColor
+import com.afriserve.stakeholder.ui.components.statusLabel
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -175,40 +202,98 @@ fun CapitalScreen(viewModel: CapitalViewModel, branches: List<BranchDto>, branch
     var selected by remember { mutableStateOf<CapitalTransactionDto?>(null) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             if (viewModel.capabilities.capitalSubmit) {
                 ExtendedFloatingActionButton(
                     onClick = { showSubmit = true },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
                     text = { Text("New") },
                 )
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Capital", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                branchPicker()
-            }
-            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(FILTERS) { (value, label) ->
-                    FilterChip(selected = viewModel.statusFilter == value, onClick = { viewModel.setFilter(value) }, label = { Text(label) })
+        val state = viewModel.state
+        val pendingForMe = (state as? LoadState.Ready)?.data?.transactions?.count { viewModel.canDecide(it) } ?: 0
+        PullToRefreshBox(
+            isRefreshing = (state as? LoadState.Ready)?.refreshing == true,
+            onRefresh = viewModel::load,
+            modifier = Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()),
+        ) {
+            LazyColumn(
+                contentPadding = PaddingValues(bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                item {
+                    ScreenHeader(
+                        title = "Capital",
+                        eyebrow = "Treasury",
+                        bottomSpace = 60.dp,
+                        extra = {
+                            Spacer(Modifier.height(8.dp))
+                            branchPicker()
+                            Spacer(Modifier.height(4.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FILTERS.forEach { (value, label) ->
+                                    HeaderFilter(label, viewModel.statusFilter == value) { viewModel.setFilter(value) }
+                                }
+                            }
+                        },
+                    )
                 }
-            }
-            viewModel.notice?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp).clickable { viewModel.notice = null })
-            }
-            when (val state = viewModel.state) {
-                LoadState.Loading -> LoadingState()
-                is LoadState.Error -> MessageState("Could not load capital", state.message, icon = Icons.Outlined.CloudOff, actionLabel = "Try again", onAction = viewModel::load)
-                is LoadState.Ready -> PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = viewModel::load, modifier = Modifier.fillMaxSize()) {
-                    LazyColumn(contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
-                        item { PositionCard(state.data.position) }
-                        if (state.data.transactions.isEmpty()) {
-                            item { MessageState("No transactions", "Capital deposits and withdrawals will appear here.", icon = Icons.Outlined.Inbox, modifier = Modifier.height(260.dp)) }
+                item {
+                    Column(Modifier.padding(horizontal = 20.dp).pullUp(44.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        when (state) {
+                            LoadState.Loading -> SkeletonBlock(Modifier.fillMaxWidth(), height = 170.dp, radius = 20.dp)
+                            is LoadState.Error -> BrandCard(elevated = true) {
+                                EmptyState("Could not load capital", state.message, Icons.Outlined.CloudOff, tone = Tone.Negative, actionLabel = "Try again", onAction = viewModel::load)
+                            }
+                            is LoadState.Ready -> PositionCard(state.data.position)
                         }
-                        items(state.data.transactions, key = { it.id }) { tx ->
-                            TransactionRow(tx, needsDecision = viewModel.canDecide(tx), onClick = { selected = tx })
+                        if (pendingForMe > 0) {
+                            BrandCard(containerColor = toneBackground(Tone.Accent)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconBadge(Icons.Outlined.Gavel, tone = Tone.Accent)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text("$pendingForMe waiting for your decision", style = MaterialTheme.typography.titleSmall)
+                                        Text("Tap a transaction marked \"Needs your approval\".", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                        viewModel.notice?.let {
+                            BrandCard(onClick = { viewModel.notice = null }) {
+                                Text(it, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
+                when (state) {
+                    LoadState.Loading -> items(4) {
+                        SkeletonBlock(Modifier.padding(horizontal = 20.dp).fillMaxWidth(), height = 64.dp, radius = 16.dp)
+                    }
+                    is LoadState.Error -> Unit
+                    is LoadState.Ready -> {
+                        item { SectionHeader("Transactions", Modifier.padding(horizontal = 20.dp)) }
+                        if (state.data.transactions.isEmpty()) {
+                            item {
+                                BrandCard(Modifier.padding(horizontal = 20.dp)) {
+                                    EmptyState("No transactions", "Capital deposits and withdrawals will appear here.", Icons.Outlined.Inbox)
+                                }
+                            }
+                        } else {
+                            item {
+                                BrandCard(Modifier.padding(horizontal = 20.dp), contentPadding = PaddingValues(vertical = 4.dp), spacing = 0.dp) {
+                                    state.data.transactions.forEachIndexed { index, tx ->
+                                        if (index > 0) RowDivider()
+                                        TransactionRow(tx, needsDecision = viewModel.canDecide(tx), onClick = { selected = tx })
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -222,37 +307,53 @@ fun CapitalScreen(viewModel: CapitalViewModel, branches: List<BranchDto>, branch
 }
 
 @Composable
+private fun HeaderFilter(label: String, active: Boolean, onClick: () -> Unit) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelMedium,
+        color = if (active) BrandColors.Navy else Color.White.copy(alpha = 0.85f),
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (active) Color.White else Color.White.copy(alpha = 0.10f))
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+    )
+}
+
+@Composable
 private fun PositionCard(position: CapitalPositionDto) {
-    SectionCard {
-        Text("Net cash position", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(formatMoney(position.net), style = AmountStyle, color = if (position.net < 0) ErrorRed else MaterialTheme.colorScheme.onSurface)
-        InfoRow("Pending withdrawals", formatMoney(position.pendingWithdrawals))
+    val reserved = share(position.pendingWithdrawals, position.net.coerceAtLeast(0.0) + 0.0001)
+    BrandCard(elevated = true, spacing = 12.dp) {
+        Text("Net cash position", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            formatMoney(position.net),
+            style = MoneyLarge,
+            color = if (position.net < 0) toneColor(Tone.Negative) else MaterialTheme.colorScheme.onSurface,
+        )
+        ValueBar(
+            "Reserved for pending withdrawals",
+            formatMoney(position.pendingWithdrawals),
+            reserved,
+            toneColor(Tone.Warning),
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         InfoRow("Available after pending", formatMoney(position.availableAfterPending), emphasize = true)
     }
 }
 
 @Composable
 private fun TransactionRow(tx: CapitalTransactionDto, needsDecision: Boolean, onClick: () -> Unit) {
-    SectionCard(Modifier.clickable(onClick = onClick)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(humanize(tx.type), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    listOfNotNull(tx.branchName ?: "Organisation-wide", formatDay(tx.createdAt)).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    (if (tx.type == "withdrawal") "−" else "+") + formatMoney(tx.amount, tx.currency),
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (tx.type == "withdrawal") ErrorRed else MaterialTheme.colorScheme.onSurface,
-                )
-                StatusPill(if (needsDecision) "needs_approval" else tx.status)
-            }
-        }
-    }
+    val withdrawal = tx.type == "withdrawal"
+    ListRow(
+        title = humanize(tx.type),
+        subtitle = listOfNotNull(tx.branchName ?: "Organisation-wide", formatDay(tx.createdAt)).joinToString(" · "),
+        icon = if (withdrawal) Icons.AutoMirrored.Outlined.TrendingDown else Icons.AutoMirrored.Outlined.TrendingUp,
+        iconTone = if (withdrawal) Tone.Negative else Tone.Positive,
+        trailingTitle = (if (withdrawal) "−" else "+") + formatMoney(tx.amount, tx.currency),
+        trailingTone = if (withdrawal) Tone.Negative else Tone.Positive,
+        trailingSubtitle = statusLabel(if (needsDecision) "needs_approval" else tx.status),
+        onClick = onClick,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -292,6 +393,7 @@ private fun SubmitSheet(viewModel: CapitalViewModel, branches: List<BranchDto>, 
                         selected = branch,
                         onSelect = { branch = it },
                         allLabel = if (caps.orgWideSubmit) "Organisation-wide" else "Choose a branch",
+                        onHeader = false,
                     )
                 }
             }

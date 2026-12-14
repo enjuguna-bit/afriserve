@@ -1,5 +1,17 @@
 package com.afriserve.customer.ui.auth
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import com.afriserve.customer.ui.brand.BrandButton
+import com.afriserve.customer.ui.brand.BrandCard
+import com.afriserve.customer.ui.brand.BrandColors
+import com.afriserve.customer.ui.brand.BrandHeader
+import com.afriserve.customer.ui.brand.BrandMark
+import com.afriserve.customer.ui.brand.Tone
+import com.afriserve.customer.ui.brand.TrustNote
+import com.afriserve.customer.ui.brand.pullUp
+import com.afriserve.customer.ui.brand.toneBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -144,41 +156,41 @@ fun AuthScreen(state: AuthState, viewModel: AuthViewModel) {
             .verticalScroll(rememberScrollState())
             .imePadding(),
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(MidnightBlue, Color(0xFF0B3F73))))
-                .statusBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 32.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    Modifier.size(52.dp).clip(CircleShape).background(ForestGreen),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("A", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+        BrandHeader(bottomSpace = 72.dp) {
+            Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BrandMark(size = 52.dp)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("AFRISERVE", style = MaterialTheme.typography.labelLarge, color = Color.White)
+                    Text("Customer", style = MaterialTheme.typography.bodySmall, color = BrandColors.GoldSoft)
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    if (activating) "Welcome to AfriServe" else "Welcome back",
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                Text(
-                    if (activating) {
-                        "Check your loans, see what you owe and when, and apply for your next loan."
-                    } else {
-                        "Enter your PIN to see your loans."
-                    },
-                    color = Color.White.copy(alpha = 0.85f),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
             }
+            Spacer(Modifier.height(22.dp))
+            Text(
+                if (activating) "Welcome to Afriserve" else "Welcome back",
+                color = Color.White,
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            Text(
+                if (activating) {
+                    "Check your loans, see what you owe and when, and apply for your next loan."
+                } else {
+                    "Enter your PIN to see your loans."
+                },
+                color = Color.White.copy(alpha = 0.78f),
+                style = MaterialTheme.typography.bodyLarge,
+            )
         }
 
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        BrandCard(
+            Modifier.padding(horizontal = 16.dp).pullUp(48.dp),
+            elevated = true,
+            contentPadding = PaddingValues(20.dp),
+            spacing = 14.dp,
+        ) {
             if (lockMessage != null) {
-                Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(14.dp)) {
+                Surface(color = toneBackground(Tone.Info), shape = RoundedCornerShape(14.dp)) {
                     Text(lockMessage, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -198,6 +210,7 @@ fun AuthScreen(state: AuthState, viewModel: AuthViewModel) {
                 placeholder = { Text("0712 345 678") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             if (activating) {
@@ -207,6 +220,7 @@ fun AuthScreen(state: AuthState, viewModel: AuthViewModel) {
                     label = { Text("Activation code") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Next),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -221,6 +235,7 @@ fun AuthScreen(state: AuthState, viewModel: AuthViewModel) {
                     imeAction = if (activating) ImeAction.Next else ImeAction.Done,
                 ),
                 leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             if (activating) {
@@ -231,6 +246,7 @@ fun AuthScreen(state: AuthState, viewModel: AuthViewModel) {
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -239,18 +255,11 @@ fun AuthScreen(state: AuthState, viewModel: AuthViewModel) {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
 
-            Button(
+            BrandButton(
+                text = if (activating) "Activate and sign in" else "Sign in",
                 onClick = { if (activating) viewModel.activate() else viewModel.signIn() },
-                enabled = !viewModel.busy,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-                shape = RoundedCornerShape(14.dp),
-            ) {
-                if (viewModel.busy) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                } else {
-                    Text(if (activating) "Activate and sign in" else "Sign in")
-                }
-            }
+                loading = viewModel.busy,
+            )
 
             if (activating) {
                 TextButton(onClick = viewModel::goToSignIn, modifier = Modifier.align(Alignment.CenterHorizontally)) {
@@ -264,12 +273,18 @@ fun AuthScreen(state: AuthState, viewModel: AuthViewModel) {
                     Text("Use a different phone number")
                 }
             }
+        }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            TrustNote("Encrypted connection · PIN never stored on this phone")
             Text(
-                "Never share your PIN or activation code. AfriServe staff will never ask for your PIN.",
+                "Never share your PIN or activation code. Afriserve staff will never ask for your PIN.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
         }
     }

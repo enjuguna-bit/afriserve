@@ -4,7 +4,11 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.WindowInsets
+import com.afriserve.customer.ui.brand.BrandNavigationBar
+import com.afriserve.customer.ui.brand.brandNavItemColors
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,7 +63,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Loan balances and personal details: keep them out of screenshots and the recents preview.
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
-        enableEdgeToEdge()
+        // Every screen opens on the navy brand header, so status-bar icons stay light.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
         val container = (application as CustomerApplication).container
         setContent {
             AfriserveCustomerTheme {
@@ -113,15 +121,17 @@ private fun SignedInApp(container: AppContainer) {
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (tabs.any { it.route == currentRoute }) {
-                NavigationBar {
+                BrandNavigationBar {
                     tabs.forEach { tab ->
                         NavigationBarItem(
                             selected = currentRoute == tab.route,
                             onClick = { navController.openTab(tab.route) },
                             icon = { Icon(tab.icon, contentDescription = null) },
                             label = { Text(tab.label) },
+                            colors = brandNavItemColors(),
                         )
                     }
                 }
@@ -138,6 +148,7 @@ private fun SignedInApp(container: AppContainer) {
                         onOpenLoan = { navController.navigate(Routes.loan(it)) },
                         onApply = { navController.navigate(Routes.APPLY) },
                         onOpenRequests = { navController.openTab(Routes.REQUESTS) },
+                        onOpenLoans = { navController.openTab(Routes.LOANS) },
                     )
                 }
                 composable(Routes.LOANS) {

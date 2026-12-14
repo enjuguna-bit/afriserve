@@ -1,5 +1,23 @@
 package com.afriserve.stakeholder.ui.profile
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AddCard
+import androidx.compose.material.icons.outlined.Gavel
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.afriserve.stakeholder.ui.brand.Avatar
+import com.afriserve.stakeholder.ui.brand.BrandCard
+import com.afriserve.stakeholder.ui.brand.ListRow
+import com.afriserve.stakeholder.ui.brand.RowDivider
+import com.afriserve.stakeholder.ui.brand.ScreenHeader
+import com.afriserve.stakeholder.ui.brand.StatusChip
+import com.afriserve.stakeholder.ui.brand.Tone
+import com.afriserve.stakeholder.ui.brand.TrustNote
+import com.afriserve.stakeholder.ui.brand.pullUp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,31 +54,55 @@ fun ProfileScreen(repository: StakeholderRepository, user: SignedInUser, onSignO
         (repository.me() as? ApiResult.Success)?.let { me = it.data }
     }
     val caps = user.capabilities
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("Profile", style = MaterialTheme.typography.headlineSmall)
-        SectionCard {
-            Text(user.name.ifBlank { user.email }, style = MaterialTheme.typography.titleLarge)
-            InfoRow("Role", me?.roleLabel ?: roleLabel(user.role))
-            InfoRow("E-mail", user.email)
-            me?.branchName?.let { InfoRow("Branch", it) }
-            me?.regionName?.let { InfoRow("Region", it) }
-        }
-        SectionTitle("What you can do here")
-        SectionCard {
-            InfoRow("Income and cash-flow reports", if (caps.reports) "Yes" else "No")
-            InfoRow("See capital transactions", if (caps.capitalRead) "Yes" else "No")
-            InfoRow("Submit deposits and withdrawals", if (caps.capitalSubmit) "Yes" else "No")
-            InfoRow("Approve or reject capital", if (caps.capitalApprove) "Yes" else "No")
-        }
-        Text(
-            "For your security the app signs you out after 5 minutes in the background. Screenshots are blocked.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        ScreenHeader(
+            title = user.name.ifBlank { user.email },
+            eyebrow = "Profile",
+            subtitle = me?.roleLabel ?: roleLabel(user.role),
+            bottomSpace = 56.dp,
+            trailing = { Avatar(user.name.ifBlank { user.email }, size = 52.dp) },
         )
-        OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth().height(50.dp)) { Text("Sign out") }
-        Text("Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.padding(horizontal = 20.dp).pullUp(40.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BrandCard(elevated = true) {
+                InfoRow("E-mail", user.email)
+                me?.branchName?.let { InfoRow("Branch", it) }
+                me?.regionName?.let { InfoRow("Region", it) }
+            }
+            SectionTitle("What you can do here")
+            BrandCard(contentPadding = PaddingValues(vertical = 4.dp), spacing = 0.dp) {
+                PermissionRow(Icons.Outlined.Insights, "Income and cash-flow reports", caps.reports)
+                RowDivider()
+                PermissionRow(Icons.Outlined.Visibility, "See capital transactions", caps.capitalRead)
+                RowDivider()
+                PermissionRow(Icons.Outlined.AddCard, "Submit deposits and withdrawals", caps.capitalSubmit)
+                RowDivider()
+                PermissionRow(Icons.Outlined.Gavel, "Approve or reject capital", caps.capitalApprove)
+            }
+            TrustNote("Signs out after 5 minutes in the background. Screenshots are blocked.")
+            OutlinedButton(
+                onClick = onSignOut,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+            ) { Text("Sign out") }
+            Text(
+                "Afriserve Stakeholders · version ${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 24.dp),
+            )
+        }
     }
+}
+
+@Composable
+private fun PermissionRow(icon: ImageVector, label: String, allowed: Boolean) {
+    ListRow(
+        title = label,
+        icon = icon,
+        iconTone = if (allowed) Tone.Positive else Tone.Neutral,
+        trailing = {
+            StatusChip(if (allowed) "Yes" else "No", if (allowed) Tone.Positive else Tone.Neutral)
+        },
+    )
 }

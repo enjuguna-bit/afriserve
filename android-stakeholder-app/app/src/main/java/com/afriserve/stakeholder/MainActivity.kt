@@ -6,7 +6,12 @@ import android.view.WindowManager
 import android.webkit.MimeTypeMap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.MaterialTheme
+import com.afriserve.stakeholder.ui.brand.BrandNavigationBar
+import com.afriserve.stakeholder.ui.brand.brandNavItemColors
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,7 +60,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Financial figures: keep them out of screenshots and the recents preview.
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
-        enableEdgeToEdge()
+        // Every screen opens on the navy brand header, so status-bar icons stay light.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
         val container = (application as StakeholderApplication).container
         setContent {
             AfriserveStakeholderTheme {
@@ -127,14 +136,17 @@ private fun SignedInApp(container: AppContainer, user: SignedInUser) {
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            NavigationBar {
+            BrandNavigationBar {
                 tabs.forEach { tab ->
                     NavigationBarItem(
                         selected = current == tab,
                         onClick = { current = tab },
                         icon = { Icon(tab.icon, contentDescription = null) },
                         label = { Text(tab.label) },
+                        colors = brandNavItemColors(),
                     )
                 }
             }
